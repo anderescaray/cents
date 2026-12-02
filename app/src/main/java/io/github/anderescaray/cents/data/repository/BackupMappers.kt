@@ -55,6 +55,10 @@ import java.time.LocalDate
  * bookkeeping about the row rather than about the money, and the honest answer to "when did this
  * row come into being" is *now*: the backup did not carry them, and inventing one would be
  * worse than recording the truth.
+ *
+ * **Trades and values are the exception** when the file carries theirs: when one was entered is
+ * what tells a purchase from a value typed the same day (`positionOf`), so it is kept. A file that
+ * does not carry it gets [createdAt] like everything else.
  */
 
 fun BackupAccount.toEntity(createdAt: Instant) =
@@ -143,7 +147,7 @@ fun BackupTrade.toEntity(createdAt: Instant) =
         currency = currency,
         date = LocalDate.ofEpochDay(date),
         note = note,
-        createdAt = createdAt,
+        createdAt = this.createdAt?.let(Instant::ofEpochMilli) ?: createdAt,
     )
 
 /**
@@ -203,7 +207,7 @@ fun BackupHoldingValue.toEntity(createdAt: Instant) =
         date = LocalDate.ofEpochDay(date),
         valueMinor = valueMinor,
         currency = currency,
-        createdAt = createdAt,
+        createdAt = this.createdAt?.let(Instant::ofEpochMilli) ?: createdAt,
     )
 
 private inline fun <reified T : Enum<T>> enumOrDefault(

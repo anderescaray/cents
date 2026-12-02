@@ -12,6 +12,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.time.Instant
 import java.time.LocalDate
 
 /** What an asset's purchases, sales and typed values add up to (`DECISIONS.md` D40). */
@@ -100,9 +101,51 @@ class PositionTest {
     }
 
     @Test
+    fun `a purchase entered after the day's value adds to it`() {
+        // Worth 500, valued 510, then 100 more bought the same day: 610 on a cost of 600.
+        val position =
+            positionOf(
+                fund,
+                listOf(buy(1, 50_000, day1), buy(2, 10_000, day2, at = 2)),
+                listOf(value(1, 51_000, day2, at = 1)),
+            )
+
+        assertEquals(eur(61_000), position.value)
+        assertEquals(eur(60_000), position.cost)
+        assertEquals(eur(1_000), position.profit)
+    }
+
+    @Test
+    fun `a value typed after the day's purchase already has it in it`() {
+        val position =
+            positionOf(
+                fund,
+                listOf(buy(1, 50_000, day1), buy(2, 10_000, day2, at = 1)),
+                listOf(value(1, 61_000, day2, at = 2)),
+            )
+
+        assertEquals(eur(61_000), position.value)
+        assertEquals(eur(60_000), position.cost)
+    }
+
+    @Test
+    fun `a sale is measured against the day's value whenever either was entered`() {
+        val position =
+            positionOf(
+                fund,
+                listOf(buy(1, 100_000, day1), sell(2, 30_000, day2, at = 1)),
+                listOf(value(1, 120_000, day2, at = 2)),
+            )
+
+        assertEquals(eur(25_000), position.sales.single().cost)
+        assertEquals(eur(90_000), position.value)
+    }
+
+    @Test
     fun `on one day, the purchase comes first, then the value, then the sale`() {
-        // Bought 100 000 and valued 200 000 the same day: the value already has the purchase in
-        // it. A sale that day is measured against that value, so half the worth is half the cost.
+        // Bought 100 000 and valued 200 000 the same day, with no telling which was entered first:
+        // the value already has the purchase in it. A sale that day is measured against that value,
+        // so half the worth is half the cost.
         val position =
             positionOf(fund, listOf(sell(2, 100_000, day1), buy(1, 100_000, day1)), listOf(value(1, 200_000, day1)))
 
@@ -130,20 +173,26 @@ class PositionTest {
         id: Long,
         minor: Long,
         date: LocalDate,
-    ) = Trade(id, fund.id, TradeSide.BUY, eur(minor), date, null)
+        at: Long? = null,
+    ) = Trade(id, fund.id, TradeSide.BUY, eur(minor), date, null, enteredAt = at?.let(::moment))
 
     private fun sell(
         id: Long,
         minor: Long,
         date: LocalDate,
         all: Boolean = false,
-    ) = Trade(id, fund.id, TradeSide.SELL, eur(minor), date, null, sellsAll = all)
+        at: Long? = null,
+    ) = Trade(id, fund.id, TradeSide.SELL, eur(minor), date, null, sellsAll = all, enteredAt = at?.let(::moment))
 
     private fun value(
         id: Long,
         minor: Long,
         date: LocalDate,
-    ) = HoldingValue(id, fund.id, date, eur(minor))
+        at: Long? = null,
+    ) = HoldingValue(id, fund.id, date, eur(minor), enteredAt = at?.let(::moment))
+
+    /** The [minute]th minute of the test's day of entry: only the order matters. */
+    private fun moment(minute: Long) = Instant.parse("2026-11-20T09:00:00Z").plusSeconds(minute * 60)
 
     private fun eur(minor: Long) = Money(minor, "EUR")
 }

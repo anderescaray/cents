@@ -55,6 +55,7 @@ private fun trade(row: JsonObject) =
         currency = row.requireString("currency"),
         date = row.requireLong("date"),
         note = row.string("note"),
+        createdAt = row.long("createdAt"),
     )
 
 private fun holdingValue(row: JsonObject) =
@@ -63,6 +64,7 @@ private fun holdingValue(row: JsonObject) =
         date = row.requireLong("date"),
         valueMinor = row.requireLong("valueMinor"),
         currency = row.requireString("currency"),
+        createdAt = row.long("createdAt"),
     )
 
 private fun JsonObject.legacyPortfolio(): BackupPortfolio {

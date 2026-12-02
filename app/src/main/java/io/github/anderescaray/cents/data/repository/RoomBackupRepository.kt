@@ -143,6 +143,7 @@ class RoomBackupRepository
                     currency = it.currency,
                     date = it.date.toEpochDay(),
                     note = it.note,
+                    createdAt = it.createdAt.toEpochMilli(),
                 )
             }
 
@@ -319,6 +320,7 @@ class RoomBackupRepository
                     date = it.date.toEpochDay(),
                     valueMinor = it.valueMinor,
                     currency = it.currency,
+                    createdAt = it.createdAt.toEpochMilli(),
                 )
             }
     }

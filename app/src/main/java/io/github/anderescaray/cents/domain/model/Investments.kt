@@ -1,6 +1,7 @@
 package io.github.anderescaray.cents.domain.model
 
 import java.math.BigInteger
+import java.time.Instant
 import java.time.LocalDate
 
 /*
@@ -52,14 +53,22 @@ data class Trade(
     val date: LocalDate,
     val note: String?,
     val sellsAll: Boolean = false,
+    /** When it was entered, which orders it against a value typed the same day. Null until saved. */
+    val enteredAt: Instant? = null,
 )
 
-/** What the owner said an asset was worth on [date]: all of it, not a price per unit. */
+/**
+ * What the owner said an asset was worth on [date]: all of it, not a price per unit.
+ *
+ * [enteredAt] is when it was said, typed again the same day included: a purchase entered before it
+ * is in it, one entered after it adds to it. Null until saved.
+ */
 data class HoldingValue(
     val id: Long,
     val holdingId: Long,
     val date: LocalDate,
     val value: Money,
+    val enteredAt: Instant? = null,
 )
 
 /**

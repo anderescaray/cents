@@ -119,6 +119,8 @@ data class BackupTrade(
     val currency: String,
     val date: Long,
     val note: String?,
+    /** Epoch millis it was entered, which orders it against a value the same day; may be absent. */
+    val createdAt: Long? = null,
 )
 
 data class BackupHoldingValue(
@@ -127,6 +129,8 @@ data class BackupHoldingValue(
     val date: Long,
     val valueMinor: Long,
     val currency: String,
+    /** Epoch millis it was typed, which orders it against a purchase the same day; may be absent. */
+    val createdAt: Long? = null,
 )
 
 /**

@@ -45,6 +45,7 @@ fun TradeEntity.toDomain(): Trade =
         date = date,
         note = note,
         sellsAll = sellsAll,
+        enteredAt = createdAt,
     )
 
 fun Trade.toEntity(createdAt: Instant): TradeEntity =
@@ -66,6 +67,7 @@ fun HoldingValueEntity.toDomain(): HoldingValue =
         holdingId = holdingId,
         date = date,
         value = Money(valueMinor, currency),
+        enteredAt = createdAt,
     )
 
 fun HoldingValue.toEntity(createdAt: Instant): HoldingValueEntity =

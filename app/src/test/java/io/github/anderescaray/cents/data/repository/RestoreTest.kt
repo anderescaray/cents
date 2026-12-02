@@ -14,6 +14,7 @@ import io.github.anderescaray.cents.data.local.entity.RuleReminderEntity
 import io.github.anderescaray.cents.data.local.group
 import io.github.anderescaray.cents.data.local.holding
 import io.github.anderescaray.cents.data.local.holdingValue
+import io.github.anderescaray.cents.data.local.portfolioRepository
 import io.github.anderescaray.cents.data.local.recurringRule
 import io.github.anderescaray.cents.data.local.trade
 import io.github.anderescaray.cents.data.local.tradeCashWriter
@@ -88,6 +89,27 @@ class RestoreTest {
             assertEquals(original.reminders, restored.reminders)
             assertEquals(original.budgets, restored.budgets)
             assertEquals(original.groups, restored.groups)
+        }
+
+    @Test
+    fun `a purchase entered after a value the same day still adds to it once restored`() =
+        runTest {
+            val broker = database.accountDao().insert(account(name = "Broker", type = AccountType.BROKER))
+            val holdingId = database.holdingDao().insert(holding(broker))
+            val day = LocalDate.of(2026, 9, 7)
+            database.tradeDao().insert(trade(holdingId, amountMinor = 50_000, date = day.minusDays(7)))
+            val valuedAt = Instant.parse("2026-09-07T09:00:00Z")
+            database.holdingValueDao().insert(holdingValue(holdingId, 51_000, day).copy(createdAt = valuedAt))
+            database.tradeDao().insert(
+                trade(holdingId, amountMinor = 10_000, date = day).copy(createdAt = valuedAt.plusSeconds(60)),
+            )
+            val text = BackupWriter.toJson(backups.snapshot())
+
+            wipe()
+            backups.restore(readable(text))
+
+            val position = portfolioRepository(database, clock).observePosition(holdingId).first()!!
+            assertEquals(Money(61_000, "EUR"), position.value)
         }
 
     @Test

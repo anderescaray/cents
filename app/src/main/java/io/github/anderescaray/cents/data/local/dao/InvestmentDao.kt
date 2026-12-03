@@ -123,11 +123,14 @@ interface HoldingValueDao {
     /**
      * The value for its asset and day: a second one the same day replaces the first, keeping its
      * id, which is what the unique index asks and what the owner means by typing it again.
+     *
+     * It takes the new [HoldingValueEntity.createdAt] too. A value typed again is said *now*, so
+     * a purchase entered since the first is in it rather than added on top (`positionOf`).
      */
     @Transaction
     suspend fun save(value: HoldingValueEntity) {
         val existing = findOn(value.holdingId, value.date)
-        if (existing == null) insert(value) else update(value.copy(id = existing.id, createdAt = existing.createdAt))
+        if (existing == null) insert(value) else update(value.copy(id = existing.id))
     }
 
     @Query("DELETE FROM holding_values WHERE id = :id")

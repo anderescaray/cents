@@ -26,6 +26,7 @@ import org.robolectric.RobolectricTestRunner
 import java.time.Clock
 import java.time.Instant
 import java.time.LocalDate
+import java.time.ZoneId
 import java.time.ZoneOffset
 
 /**
@@ -113,6 +114,28 @@ class InvestmentRepositoriesTest {
             val position = portfolioRepository(database, clock).observePosition(holdingId).first()!!
             assertEquals(1, position.values.size)
             assertEquals(Money(107_000, "EUR"), position.value)
+        }
+
+    @Test
+    fun `buying more on the day of a value adds to that value`() =
+        runTest {
+            val ticking = TickingClock(clock.instant())
+            val cash = tradeCashWriter(database, ticking)
+            val values =
+                RoomHoldingValueRepository(database.holdingValueDao(), database.holdingDao(), cash, database, ticking)
+            val trades = RoomTradeRepository(database.tradeDao(), database.transactionDao(), cash, database, ticking)
+            val holdingId = newFund(purchase = 50_000)
+            values.setValue(holdingId, valued, Money(51_000, "EUR"))
+            trades.addTrade(Trade(0, holdingId, TradeSide.BUY, Money(10_000, "EUR"), valued, null))
+
+            val portfolio = portfolioRepository(database, clock)
+            assertEquals(Money(61_000, "EUR"), portfolio.observePosition(holdingId).first()!!.value)
+
+            // Typed again the same day, after the purchase: the new value has the purchase in it.
+            values.setValue(holdingId, valued, Money(61_500, "EUR"))
+            val position = portfolio.observePosition(holdingId).first()!!
+            assertEquals(Money(61_500, "EUR"), position.value)
+            assertEquals(Money(60_000, "EUR"), position.cost)
         }
 
     @Test
@@ -294,5 +317,16 @@ class InvestmentRepositoriesTest {
     private suspend fun result(holdingId: Long): Long {
         val row = database.transactionDao().cashForHolding(holdingId).firstOrNull { it.tradeResult } ?: return 0
         return if (row.kind == TransactionKind.INCOME) row.amountMinor else -row.amountMinor
+    }
+
+    /** A clock a second later at every reading, so writes in one test have an order. */
+    private class TickingClock(
+        private var now: Instant,
+    ) : Clock() {
+        override fun instant(): Instant = now.also { now = now.plusSeconds(1) }
+
+        override fun getZone(): ZoneId = ZoneOffset.UTC
+
+        override fun withZone(zone: ZoneId): Clock = this
     }
 }

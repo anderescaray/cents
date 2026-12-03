@@ -154,6 +154,7 @@ object BackupWriter {
             "currency" to JsonPrimitive(row.currency),
             "date" to JsonPrimitive(row.date),
             "note" to row.note.orNull(),
+            "createdAt" to row.createdAt.orNull(),
         )
 
     private fun ruleJson(row: BackupRule) =
@@ -234,6 +235,7 @@ object BackupWriter {
             "date" to JsonPrimitive(row.date),
             "valueMinor" to JsonPrimitive(row.valueMinor),
             "currency" to JsonPrimitive(row.currency),
+            "createdAt" to row.createdAt.orNull(),
         )
 
     /**

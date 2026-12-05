@@ -14,6 +14,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -34,6 +35,7 @@ import io.github.anderescaray.cents.ui.components.CentsListRow
 import io.github.anderescaray.cents.ui.components.CentsListSection
 import io.github.anderescaray.cents.ui.components.CentsSheetAction
 import io.github.anderescaray.cents.ui.components.IconBadge
+import io.github.anderescaray.cents.ui.components.RoundIconButton
 import io.github.anderescaray.cents.ui.language.AppLanguage
 import io.github.anderescaray.cents.ui.theme.CentsDimens
 import io.github.anderescaray.cents.ui.theme.CentsTheme
@@ -42,6 +44,9 @@ import io.github.anderescaray.cents.ui.theme.CentsTheme
  * Settings, opened from any tab's header: what organises the money (categories, subscriptions,
  * groups, capture) in one card, which money figures Home shows, then the data — Drive,
  * export and restore — and last, the language the app is shown in.
+ *
+ * The screen holds names and switches only. What each one does is one tap away, behind the round
+ * *?* in the header, so the rows stay short enough to scan (`SettingsHelpSheet`).
  */
 @Composable
 fun SettingsScreen(
@@ -163,33 +168,38 @@ internal fun SettingsContent(
 ) {
     val dataIdle = export.step == ExportStep.IDLE && restore.step == RestoreStep.IDLE
     val canStartData = dataIdle && !drive.isBusy && !drive.showBackups
+    var showingHelp by rememberSaveable { mutableStateOf(false) }
     CentsLargeTitleScaffold(
         title = stringResource(R.string.tab_settings),
         leading = { CentsBackButton(label = stringResource(backLabel), onClick = onBack) },
+        trailing = {
+            RoundIconButton(
+                iconRes = R.drawable.ic_help,
+                contentDescription = stringResource(R.string.settings_help),
+                onClick = { showingHelp = true },
+                modifier = Modifier.testTag(SETTINGS_HELP_TAG),
+            )
+        },
     ) {
         item(key = "organise") {
             CentsListSection {
                 DisclosureRow(
                     R.string.settings_categories,
-                    R.string.settings_categories_footer,
                     R.drawable.ic_tab_transactions,
                     onOpenCategories,
                 )
                 DisclosureRow(
                     R.string.settings_subscriptions,
-                    R.string.settings_subscriptions_footer,
                     R.drawable.ic_calendar,
                     onOpenSubscriptions,
                 )
                 DisclosureRow(
                     R.string.settings_groups,
-                    R.string.settings_groups_footer,
                     R.drawable.ic_tab_home,
                     onOpenGroups,
                 )
                 DisclosureRow(
                     R.string.settings_capture,
-                    R.string.settings_capture_footer,
                     R.drawable.ic_arrow_down,
                     onOpenCapture,
                     last = true,
@@ -210,16 +220,19 @@ internal fun SettingsContent(
         item(key = "language") { LanguageSection(language, onChooseLanguage) }
     }
 
+    if (showingHelp) SettingsHelpSheet(onDismiss = { showingHelp = false })
     Export(state = export, actions = exportActions)
     DriveBackupPicker(state = drive, actions = driveActions)
     Restore(state = restore, actions = restoreActions)
 }
 
-/** One row that opens a screen of its own, with a line under it saying what that screen is for. */
+/**
+ * One row that opens a screen of its own: an icon and a name, nothing more. What the screen is for
+ * is in the help behind the header's *?* (`SettingsHelpSheet`).
+ */
 @Composable
 private fun DisclosureRow(
     @StringRes title: Int,
-    @StringRes subtitle: Int,
     @DrawableRes icon: Int,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
@@ -227,7 +240,6 @@ private fun DisclosureRow(
 ) {
     CentsListRow(
         title = stringResource(title),
-        subtitle = stringResource(subtitle),
         leading = { IconBadge(iconRes = icon, color = CentsTheme.colors.accent) },
         showChevron = true,
         showSeparator = !last,
@@ -246,7 +258,7 @@ private fun LanguageSection(
     onChoose: (AppLanguage) -> Unit,
 ) {
     var choosing by remember { mutableStateOf(false) }
-    CentsListSection(footer = stringResource(R.string.settings_language_footer)) {
+    CentsListSection {
         CentsListRow(
             title = stringResource(R.string.settings_language),
             value = stringResource(language.label),
@@ -299,10 +311,7 @@ private fun DataSection(
     onRestore: (() -> Unit)?,
     restore: RestoreUiState,
 ) {
-    CentsListSection(
-        header = stringResource(R.string.settings_section_data),
-        footer = stringResource(R.string.settings_data_footer),
-    ) {
+    CentsListSection(header = stringResource(R.string.settings_section_data)) {
         CentsListRow(
             title = stringResource(R.string.settings_export),
             showChevron = true,
@@ -573,3 +582,6 @@ private fun FormatSheet(actions: ExportActions) {
         onDismiss = actions.onCancel,
     )
 }
+
+/** Tags the header's *?*, which opens the help. */
+internal const val SETTINGS_HELP_TAG = "settingsHelp"

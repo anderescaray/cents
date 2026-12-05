@@ -54,13 +54,16 @@
     <string name="settings_section_data">Datos</string>
     <string name="settings_export">Exportar una copia</string>
     <string name="settings_currency">Moneda principal</string>
-    <string name="settings_data_footer">Todo vive en este dispositivo. La única copia que sale de él es la de Google Drive de abajo, y solo si la activas.</string>
+    <string name="settings_help_data">Todo vive en este dispositivo. La única copia que sale de él es la de Google Drive de abajo, y solo si la activas.</string>
     <string name="settings_categories">Categorías</string>
-    <string name="settings_categories_footer">Las categorías son tuyas: Cents no trae ninguna y nunca añade una por su cuenta.</string>
+    <string name="settings_help_categories">Las categorías son tuyas: Cents no trae ninguna y nunca añade una por su cuenta.</string>
 
     <!-- Acciones -->
     <string name="action_add">+</string>
     <string name="action_cancel">Cancelar</string>
+    <string name="action_close">Cerrar</string>
+    <string name="settings_help">Cómo funciona Ajustes</string>
+    <string name="settings_help_intro">Para qué sirve cada parte de Ajustes, en pocas líneas.</string>
     <string name="action_save">Guardar</string>
     <string name="action_delete">Eliminar</string>
     <string name="action_archive">Archivar</string>
@@ -271,7 +274,7 @@
 
     <!-- Lo que se repite (PRD 4.4) -->
     <string name="settings_subscriptions">Suscripciones</string>
-    <string name="settings_subscriptions_footer">El alquiler, Netflix, la nómina: todo lo que vuelve solo. Cents lo apunta por ti y te dice cuánto suma.</string>
+    <string name="settings_help_subscriptions">El alquiler, Netflix, la nómina: todo lo que vuelve solo. Cents lo apunta por ti y te dice cuánto suma.</string>
     <string name="subscriptions_title">Suscripciones</string>
     <string name="subscriptions_add">Añadir una suscripción</string>
     <string name="subscriptions_empty">Aún no se repite nada</string>

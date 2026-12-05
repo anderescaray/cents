@@ -11,6 +11,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
 import io.github.anderescaray.cents.domain.model.MoneyFigure
 import io.github.anderescaray.cents.domain.model.MoneyFigures
+import io.github.anderescaray.cents.ui.feature.settings.SETTINGS_HELP_SHEET_TAG
 import io.github.anderescaray.cents.ui.feature.settings.SettingsContent
 import io.github.anderescaray.cents.ui.feature.settings.switchTag
 import io.github.anderescaray.cents.ui.theme.CentsTheme
@@ -49,6 +50,22 @@ class SettingsScreenTest {
         }
 
         assertEquals(listOf("categories", "subscriptions", "groups"), opened)
+    }
+
+    @Test
+    fun `the screen holds names only, and the help behind the question mark explains them`() {
+        composeRule.setContent { CentsTheme { SettingsContent(onOpenCategories = {}) } }
+        val explanation = "The categories are yours: Cents ships with none and never adds any."
+        composeRule.onNodeWithText(explanation).assertDoesNotExist()
+
+        composeRule.onNodeWithContentDescription("How Settings works").performClick()
+        composeRule.onNodeWithText(explanation).assertExists()
+        composeRule
+            .onNodeWithTag(SETTINGS_HELP_SHEET_TAG)
+            .performScrollToNode(hasText("Language", substring = false))
+        composeRule.onNodeWithText("Close").performClick()
+
+        composeRule.onNodeWithText(explanation).assertDoesNotExist()
     }
 
     @Test

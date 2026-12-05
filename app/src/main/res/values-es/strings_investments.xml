@@ -101,5 +101,5 @@
     <string name="investment_reminder_channel_name">Inversiones</string>
     <string name="investment_reminder_channel_description">Los viernes, cuando un activo todavía no tiene valor esa semana.</string>
     <string name="settings_investment_reminder">Avisarme los viernes</string>
-    <string name="settings_investment_reminder_footer">Una notificación el viernes por la mañana si algún activo todavía no tiene valor esa semana. La semana que no pongas ninguno se queda con el último.</string>
+    <string name="settings_help_investment_reminder">Una notificación el viernes por la mañana si algún activo todavía no tiene valor esa semana. La semana que no pongas ninguno se queda con el último.</string>
 </resources>

@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="settings_capture">Capture from notifications</string>
-    <string name="settings_capture_footer">Records the payments your bank\'s app announces, into the account you choose for it.</string>
+    <string name="settings_help_capture">Records the payments your bank\'s app announces, into the account you choose for it.</string>
     <string name="capture_title">Capture</string>
     <string name="capture_switch">Read payment notifications</string>
     <string name="capture_switch_footer">Cents reads the notifications of the apps chosen below and records each payment or income without a category, waiting under To categorize. Nothing leaves the phone.</string>

@@ -56,13 +56,16 @@
     <string name="settings_section_data">Data</string>
     <string name="settings_export">Export a backup</string>
     <string name="settings_currency">Main currency</string>
-    <string name="settings_data_footer">Everything lives on this device. The only copy that leaves it is the Google Drive backup below, and only if you turn it on.</string>
+    <string name="settings_help_data">Everything lives on this device. The only copy that leaves it is the Google Drive backup below, and only if you turn it on.</string>
     <string name="settings_categories">Categories</string>
-    <string name="settings_categories_footer">The categories are yours: Cents ships with none and never adds any.</string>
+    <string name="settings_help_categories">The categories are yours: Cents ships with none and never adds any.</string>
 
     <!-- Actions -->
     <string name="action_add">+</string>
     <string name="action_cancel">Cancel</string>
+    <string name="action_close">Close</string>
+    <string name="settings_help">How Settings works</string>
+    <string name="settings_help_intro">What each part of Settings is for, in a few lines.</string>
     <string name="action_save">Save</string>
     <string name="action_delete">Delete</string>
     <string name="action_archive">Archive</string>
@@ -274,7 +277,7 @@
 
     <!-- Things that repeat (PRD 4.4) -->
     <string name="settings_subscriptions">Subscriptions</string>
-    <string name="settings_subscriptions_footer">Rent, Netflix, the salary: anything that comes round on its own. Cents records them for you and tells you what they come to.</string>
+    <string name="settings_help_subscriptions">Rent, Netflix, the salary: anything that comes round on its own. Cents records them for you and tells you what they come to.</string>
     <string name="subscriptions_title">Subscriptions</string>
     <string name="subscriptions_add">Add a subscription</string>
     <string name="subscriptions_empty">Nothing repeats yet</string>

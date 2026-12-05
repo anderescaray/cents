@@ -140,6 +140,8 @@ fun CentsPickerSheet(
 fun CentsSheet(
     title: String,
     onDismiss: () -> Unit,
+    /** The word on the left that closes it: *Cancel* for a choice, *Close* for something to read. */
+    closeLabel: String = stringResource(R.string.action_cancel),
     content: @Composable () -> Unit,
 ) {
     Dialog(
@@ -159,7 +161,7 @@ fun CentsSheet(
             contentAlignment = Alignment.BottomCenter,
         ) {
             SheetSurface(maxHeight = maxHeight, onDismiss = onDismiss) {
-                SheetBar(title = title, onCancel = onDismiss)
+                SheetBar(title = title, closeLabel = closeLabel, onCancel = onDismiss)
                 content()
             }
         }
@@ -227,6 +229,7 @@ private fun SheetSurface(
 @Composable
 private fun SheetBar(
     title: String,
+    closeLabel: String,
     onCancel: () -> Unit,
 ) {
     Box(
@@ -236,7 +239,7 @@ private fun SheetBar(
                 .padding(horizontal = CentsDimens.screenMargin),
     ) {
         Text(
-            text = stringResource(R.string.action_cancel),
+            text = closeLabel,
             style = CentsTheme.typography.callout,
             color = CentsTheme.colors.accentText,
             modifier = Modifier.align(Alignment.CenterStart).tappable(onClick = onCancel),

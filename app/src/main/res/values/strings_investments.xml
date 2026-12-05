@@ -107,5 +107,5 @@
     <string name="investment_reminder_channel_name">Investments</string>
     <string name="investment_reminder_channel_description">On Fridays, when an asset has no value yet that week.</string>
     <string name="settings_investment_reminder">Remind me on Fridays</string>
-    <string name="settings_investment_reminder_footer">A notification on Friday morning when an asset has no value yet that week. A week left without one keeps the last value.</string>
+    <string name="settings_help_investment_reminder">A notification on Friday morning when an asset has no value yet that week. A week left without one keeps the last value.</string>
 </resources>

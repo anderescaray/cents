@@ -47,10 +47,7 @@ internal fun DriveBackupSection(
     enabled: Boolean,
 ) {
     val canAct = enabled && state.canAct
-    CentsListSection(
-        header = stringResource(R.string.drive_backup_section),
-        footer = stringResource(R.string.drive_backup_footer),
-    ) {
+    CentsListSection(header = stringResource(R.string.drive_backup_section)) {
         AutomaticBackupRow(state.preferences.automaticEnabled, canAct, actions.onAutomaticChanged)
         CentsListRow(
             title = stringResource(R.string.drive_backup_now),

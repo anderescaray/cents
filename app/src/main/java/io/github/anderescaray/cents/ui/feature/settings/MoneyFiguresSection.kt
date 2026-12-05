@@ -27,10 +27,7 @@ internal fun MoneyFiguresSection(
     figures: MoneyFigures,
     onChange: (MoneyFigure, Boolean) -> Unit,
 ) {
-    CentsListSection(
-        header = stringResource(R.string.settings_figures_header),
-        footer = stringResource(R.string.settings_figures_footer),
-    ) {
+    CentsListSection(header = stringResource(R.string.settings_figures_header)) {
         MoneyFigure.entries.forEach { figure ->
             FigureRow(
                 figure = figure,

@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="settings_groups">Grupos</string>
-    <string name="settings_groups_footer">Lo que costó o dejó un viaje, una mudanza o un trabajo, en todas las categorías que tocó.</string>
+    <string name="settings_help_groups">Lo que costó o dejó un viaje, una mudanza o un trabajo, en todas las categorías que tocó.</string>
     <string name="groups_title">Grupos</string>
     <string name="groups_add">Añadir un grupo</string>
     <string name="groups_empty_title">Aún no hay grupos</string>

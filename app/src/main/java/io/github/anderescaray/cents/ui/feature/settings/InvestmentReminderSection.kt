@@ -31,10 +31,7 @@ internal fun InvestmentReminderSection(
     onChange: (Boolean) -> Unit,
 ) {
     val label = stringResource(R.string.settings_investment_reminder)
-    CentsListSection(
-        header = stringResource(R.string.tab_investments),
-        footer = stringResource(R.string.settings_investment_reminder_footer),
-    ) {
+    CentsListSection(header = stringResource(R.string.tab_investments)) {
         CentsListRow(
             title = label,
             onClick = { onChange(!enabled) },

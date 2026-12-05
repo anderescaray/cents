@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="settings_groups">Groups</string>
-    <string name="settings_groups_footer">What a trip, a move or a job cost or earned, across every category it touched.</string>
+    <string name="settings_help_groups">What a trip, a move or a job cost or earned, across every category it touched.</string>
     <string name="groups_title">Groups</string>
     <string name="groups_add">Add a group</string>
     <string name="groups_empty_title">No groups yet</string>

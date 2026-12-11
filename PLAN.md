@@ -48,6 +48,9 @@ Then read these, in this order, before writing any code:
 5. **More UI polish**, the owner's direction of 2026-10-25. The next candidate is a haptic on save.
 6. **Then, from the backlog's *Requested, not yet placed*:** the savings card on Reports,
    deleting one Drive backup, resizable Reports cards.
+7. **Future steps**, when the owner asks for them: investments tracked without typing each value,
+   and accounts shared with another person's app. Both in the backlog's *Future steps*, and both
+   start with a decision, not with code.
 
 ## 4. Waiting on the owner
 

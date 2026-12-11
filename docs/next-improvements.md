@@ -174,6 +174,25 @@ Real requests the owner has not put in the build order yet.
   the daily backup and restore stay exactly as they are.
 - **Resizable Reports cards** (D4). Reordering and hiding are built (#109).
 
+## Future steps
+
+Two larger directions the owner set down on 2026-12-11 for later. **When a session is asked for
+the future steps (*los pasos futuros*), these are them.** Neither is decided: each changes a rule
+that holds today, so each starts with the owner, not with code.
+
+1. **Investments tracked without typing each value.** Today every value is typed, for good
+   (`DECISIONS.md` D25, kept by D40). The owner wants that to stop being manual. **One option
+   they named, not the chosen one:** *custom CLIs + Open banking + Hermes*. Before building:
+   weigh the options against `CLAUDE.md` §1 (local-first, Drive the only network call) and §9 (no
+   bank APIs, no banking credentials), and record the answer as a new decision that supersedes
+   D25.
+2. **Accounts shared between two people's apps, in the manner of Tricount.** For example, the
+   owner and their partner share a joint account: in each app, that account is marked as the same
+   one as in the other's, so a spend by either shows in both. On top of that, shared expenses and
+   budgets for that account alone. **Before building: an interview with Claude using the
+   `grilling` skill** to settle the design. It reverses the PRD's non-goal of shared expenses and
+   `CLAUDE.md` §1's single user with no backend, so the answer becomes a decision and an ADR.
+
 ## Engineering follow-ups
 
 No owner request behind these; take one when it is next to related work.

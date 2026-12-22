@@ -11,14 +11,17 @@ import io.github.anderescaray.cents.domain.model.BackupBudget
 import io.github.anderescaray.cents.domain.model.BackupCaptureMatch
 import io.github.anderescaray.cents.domain.model.BackupCategory
 import io.github.anderescaray.cents.domain.model.BackupGroup
+import io.github.anderescaray.cents.domain.model.BackupGroupLimit
 import io.github.anderescaray.cents.domain.model.BackupHolding
 import io.github.anderescaray.cents.domain.model.BackupHoldingValue
 import io.github.anderescaray.cents.domain.model.BackupPostponement
+import io.github.anderescaray.cents.domain.model.BackupPot
 import io.github.anderescaray.cents.domain.model.BackupReminder
 import io.github.anderescaray.cents.domain.model.BackupRule
 import io.github.anderescaray.cents.domain.model.BackupTrade
 import io.github.anderescaray.cents.domain.model.BackupTransaction
 import io.github.anderescaray.cents.domain.repository.BackupRepository
+import io.github.anderescaray.cents.shared.SharedBackup
 import kotlinx.coroutines.flow.first
 import java.time.Clock
 import java.time.LocalDate
@@ -50,6 +53,8 @@ class RoomBackupRepository
         private val clock: Clock,
         private val cashWriter: TradeCashWriter,
     ) : BackupRepository {
+        private val sharedBackup = SharedBackup(database)
+
         override suspend fun snapshot(): Backup =
             database.withTransaction {
                 Backup(
@@ -70,6 +75,9 @@ class RoomBackupRepository
                     postponements = postponements(),
                     adjustments = adjustments(),
                     captureMatches = captureMatches(),
+                    pots = pots(),
+                    groupLimits = groupLimits(),
+                    shared = sharedBackup.read(),
                 )
             }
 
@@ -119,6 +127,7 @@ class RoomBackupRepository
                     tradeResult = it.tradeResult,
                     ruleId = it.ruleId,
                     groupId = it.groupId,
+                    potId = it.potId,
                 )
             }
         }
@@ -170,6 +179,7 @@ class RoomBackupRepository
                 database.captureMatchDao().deleteAll()
                 database.balanceAdjustmentDao().deleteAll()
                 database.transactionDao().deleteAll()
+                database.potDao().deleteAll()
                 database.groupDao().deleteAll()
                 database.budgetDao().deleteAll()
                 database.rulePostponementDao().deleteAll()
@@ -198,8 +208,11 @@ class RoomBackupRepository
                 }
                 backup.budgets.forEach { restoreBudget(it.toEntity(now)) }
                 backup.groups.forEach { database.groupDao().insert(it.toEntity(now)) }
+                backup.groupLimits.forEach { database.groupDao().insertLimit(it.toEntity()) }
+                backup.pots.forEach { database.potDao().save(it.toEntity()) }
                 restoreInvestments(backup, now)
                 backup.captureMatches.forEach { database.captureMatchDao().insert(it.toEntity(now)) }
+                sharedBackup.write(backup.shared)
             }
         }
 
@@ -316,7 +329,18 @@ class RoomBackupRepository
                     startDate = it.startDate?.toEpochDay(),
                     endDate = it.endDate?.toEpochDay(),
                     archived = it.archived,
+                    spaceId = it.spaceId,
                 )
+            }
+
+        private suspend fun pots() =
+            database.potDao().all().map {
+                BackupPot(it.id, it.accountId, it.name, it.targetMinor, it.monthlyMinor, it.currency, it.changes)
+            }
+
+        private suspend fun groupLimits() =
+            database.groupDao().allLimits().map {
+                BackupGroupLimit(it.groupId, it.categoryId, it.amountMinor, it.currency)
             }
 
         private suspend fun values() =

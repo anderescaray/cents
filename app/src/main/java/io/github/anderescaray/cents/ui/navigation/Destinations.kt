@@ -55,6 +55,8 @@ sealed interface Destination {
         val transactionId: Long = NEW,
         val amountInput: String = "",
         val kind: TransactionKind = TransactionKind.EXPENSE,
+        /** Opens on what the movement is to a shared space, which is what the notification offered. */
+        val share: Boolean = false,
     ) : Destination {
         companion object {
             const val NEW = 0L

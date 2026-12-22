@@ -2,10 +2,13 @@ package io.github.anderescaray.cents.ui
 
 import android.content.Context
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.datastore.preferences.core.booleanPreferencesKey
@@ -20,11 +23,15 @@ import androidx.navigation.compose.composable
 import dagger.hilt.android.lifecycle.HiltViewModel
 import io.github.anderescaray.cents.R
 import io.github.anderescaray.cents.domain.model.Money
+import io.github.anderescaray.cents.shared.SharedRequest
+import io.github.anderescaray.cents.shared.SharedScreen
 import io.github.anderescaray.cents.shared.SharedStore
 import io.github.anderescaray.cents.ui.components.CentsListRow
+import io.github.anderescaray.cents.ui.components.CentsTabItem
 import io.github.anderescaray.cents.ui.feature.filters.TransactionFiltersScreen
 import io.github.anderescaray.cents.ui.feature.transactions.TransactionsScreen
 import io.github.anderescaray.cents.ui.navigation.Destination
+import io.github.anderescaray.cents.ui.navigation.TopLevelTab
 import io.github.anderescaray.cents.ui.util.MoneyFormatter
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
@@ -39,7 +46,15 @@ internal data class SharingNavigation(
     val open: () -> Unit = {},
     val activate: () -> Unit = {},
     val toggle: () -> Unit = {},
-)
+    /** Where Shared should open next, set from anywhere and cleared once it has. */
+    val request: SharedRequest? = null,
+    val ask: (SharedRequest?) -> Unit = {},
+) {
+    fun openSpace(id: String) {
+        ask(SharedRequest(space = id))
+        open()
+    }
+}
 
 internal val LocalSharingNavigation = compositionLocalOf { SharingNavigation() }
 
@@ -47,6 +62,7 @@ internal val LocalSharingNavigation = compositionLocalOf { SharingNavigation() }
 internal fun rememberSharingNavigation(open: () -> Unit): SharingNavigation {
     val preferences = LocalContext.current.applicationContext.sharingPreferences
     val scope = rememberCoroutineScope()
+    var request by remember { mutableStateOf<SharedRequest?>(null) }
     val enabled by remember(
         preferences,
     ) { preferences.data.map { it[showTab] == true } }.collectAsStateWithLifecycle(false)
@@ -56,6 +72,8 @@ internal fun rememberSharingNavigation(open: () -> Unit): SharingNavigation {
         open = open,
         activate = { scope.launch { preferences.edit { if (it[showTab] == null) it[showTab] = true } } },
         toggle = { scope.launch { preferences.edit { it[showTab] = !enabled } } },
+        request = request,
+        ask = { request = it },
     )
 }
 
@@ -87,7 +105,7 @@ internal fun SharedWalletEntry(personal: Money?) {
                 title = account.name,
                 subtitle = space.name,
                 value = MoneyFormatter.format(Money(space.household.balance(account.id), "EUR")),
-                onClick = nav.open,
+                onClick = { nav.openSpace(space.id) },
             )
         }
     }
@@ -107,11 +125,15 @@ internal fun SharedTabPreference() {
     }
 }
 
-internal fun NavGraphBuilder.sharedRoute() {
+internal fun NavGraphBuilder.sharedRoute(navController: NavHostController) {
     composable<Destination.Shared> {
         val nav = LocalSharingNavigation.current
-        io.github.anderescaray.cents.shared
-            .SharedScreen(onActivated = nav.activate)
+        SharedScreen(
+            onActivated = nav.activate,
+            onOpenSettings = { navController.openSettings() },
+            request = nav.request,
+            onRequestRead = { nav.ask(null) },
+        )
     }
 }
 
@@ -151,3 +173,25 @@ internal fun NavGraphBuilder.transactionListRoute(navController: NavHostControll
         TransactionFiltersScreen(onDone = { navController.popBackStack() })
     }
 }
+
+/** Opens Shared where a notification or an invitation link asked for, once. */
+@Composable
+internal fun OpenShared(
+    request: SharedRequest?,
+    sharing: SharingNavigation,
+    onOpened: () -> Unit,
+) {
+    LaunchedEffect(request) {
+        if (request != null) {
+            sharing.ask(request)
+            sharing.open()
+            onOpened()
+        }
+    }
+}
+
+@Composable
+internal fun SharingNavigation.tabs(): List<CentsTabItem> =
+    TopLevelTab.entries.filter { visible || it != TopLevelTab.SHARED }.map { tab ->
+        CentsTabItem(key = tab.name, label = stringResource(tab.labelRes), iconRes = tab.iconRes)
+    }

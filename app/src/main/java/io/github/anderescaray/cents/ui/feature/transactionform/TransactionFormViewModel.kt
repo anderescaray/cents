@@ -56,7 +56,8 @@ data class TransactionFormUiState(
     val categories: List<Category> = emptyList(),
     val selectedAccountId: Long? = null,
     val selectedCategoryId: Long? = null,
-    val savedExpense: Transaction? = null,
+    /** The movement as it is saved, when it is one that can belong to a shared space. */
+    val savedMovement: Transaction? = null,
     val splitInputs: Map<Long, String> = emptyMap(),
     /** Every group, by name. [offeredGroups] is the order the picker shows them in. */
     val groups: List<Group> = emptyList(),
@@ -274,10 +275,9 @@ class TransactionFormViewModel
                 state
                     .copy(
                         isEditing = true,
-                        savedExpense =
+                        savedMovement =
                             transaction.takeIf {
-                                it.kind == TransactionKind.EXPENSE && it.amount.currency == DEFAULT_CURRENCY &&
-                                    !it.movesNoIncomeOrExpense
+                                !it.movesNoIncomeOrExpense
                             },
                         kind = transaction.kind,
                         amountInput = AmountEntry.fromMinorUnits(transaction.amount.minorUnits),
@@ -469,6 +469,7 @@ class TransactionFormViewModel
                         // Kept from disk: editing a generated rent is still the rent that rule
                         // wrote, and the form has no field that could have changed that.
                         ruleId = stored?.ruleId,
+                        potId = stored?.potId,
                         groupId = state.selectedGroupId,
                     )
                 val written =

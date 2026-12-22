@@ -1,0 +1,347 @@
+package io.github.anderescaray.cents.shared
+
+import androidx.room.withTransaction
+import io.github.anderescaray.cents.data.local.CentsDatabase
+import io.github.anderescaray.cents.data.local.entity.SharedLinkEntity
+import io.github.anderescaray.cents.data.local.entity.TransactionEntity
+import io.github.anderescaray.cents.domain.model.LinkRole
+import io.github.anderescaray.cents.domain.model.SharedLink
+import io.github.anderescaray.cents.domain.model.TransactionKind
+import io.github.anderescaray.cents.household.HouseEntry
+import io.github.anderescaray.cents.household.HouseKind
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
+import java.time.Clock
+import java.time.LocalDate
+import javax.inject.Inject
+import javax.inject.Singleton
+
+/** Where a payment shows up in the owner's own books, if it does. */
+sealed interface Booking {
+    /** Only in the space: cash, or an account this app does not keep. */
+    data object None : Booking
+
+    /** A new movement in one of the owner's accounts. */
+    data class Record(
+        val accountId: Long,
+        val categoryId: Long? = null,
+        val note: String = "",
+    ) : Booking
+
+    /** A movement that is already there, captured from the bank or typed. */
+    data class Existing(
+        val transactionId: Long,
+    ) : Booking
+}
+
+/** A movement of the owner's that might be the one meant. */
+data class Alike(
+    val id: Long,
+    val note: String,
+    val date: LocalDate,
+)
+
+/** Something deleted from a space, whole, and the movements it was tied to. */
+class Erased internal constructor(
+    internal val spaceId: String,
+    internal val expense: SharedExpense?,
+    internal val entry: HouseEntry?,
+    internal val links: Map<Long, SharedLink>,
+)
+
+/**
+ * Where the owner's own books and a space meet. The movement is the bank's and is never touched:
+ * what is written is that it belongs to a space, and as what (`docs/shared-finances.md`).
+ *
+ * Over detekt's function limit: one function per way a movement and a space can meet.
+ */
+@Suppress("TooManyFunctions")
+@Singleton
+class SharedLedger
+    @Inject
+    constructor(
+        private val database: CentsDatabase,
+        private val store: SharedStore,
+        private val clock: Clock,
+    ) {
+        private val dao = database.sharedDao()
+        private val transactions = database.transactionDao()
+
+        /** Which of the owner's movements each record is, by the record's id. */
+        val links: Flow<Map<String, Long>> =
+            dao.observeLinks().map { rows -> rows.associate { it.recordId to it.transactionId } }
+
+        /** The owner paid [expense] with movement [transactionId], for everyone in the space. */
+        suspend fun share(
+            transactionId: Long,
+            spaceId: String,
+            expense: SharedExpense,
+        ) = pay(spaceId, expense, Booking.Existing(transactionId))
+
+        /** Something the owner paid for the space, and the movement it is in their own books, if any. */
+        suspend fun pay(
+            spaceId: String,
+            expense: SharedExpense,
+            booking: Booking,
+        ) = database.withTransaction {
+            store.update(spaceId) { it.saveNamed(expense) }
+            val filed =
+                store
+                    .load()
+                    .spaces
+                    .getValue(spaceId)
+                    .expenses
+                    .getValue(expense.id)
+                    .category
+            book(booking, TransactionKind.EXPENSE, expense.cents, expense.date)?.let { movement ->
+                link(movement, spaceId, expense.id, LinkRole.EXPENSE)
+                val group = movement.groupId ?: database.groupDao().ofSpace(spaceId)?.id
+                transactions.update(movement.copy(groupId = group, categoryId = personalCategory(movement, filed)))
+            }
+            reconcile(spaceId)
+        }
+
+        /** The category it has, remembered for next time, or the one used last time. */
+        private suspend fun personalCategory(
+            movement: TransactionEntity,
+            spaceCategory: String,
+        ): Long? {
+            if (spaceCategory.isBlank() || transactions.isSplit(movement.id)) return movement.categoryId
+            val used = movement.categoryId
+            if (used != null) store.configure { it.copy(categories = it.categories + (spaceCategory to used)) }
+            val remembered = store.load().settings.categories[spaceCategory]
+            return used ?: remembered?.let { database.categoryDao().findById(it)?.id }
+        }
+
+        /** The movements that could be the one a record of [cents] on [date] is about. */
+        suspend fun alike(
+            cents: Long,
+            paying: Boolean,
+            date: LocalDate,
+        ): List<Alike> =
+            dao
+                .alike(
+                    if (paying) TransactionKind.EXPENSE else TransactionKind.INCOME,
+                    cents,
+                    date.minusDays(DAYS_NEAR),
+                    date.plusDays(DAYS_NEAR),
+                ).map { Alike(it.id, it.note.orEmpty(), it.date) }
+
+        /**
+         * Ties movement [transactionId] to an expense the space already has. It keeps what the
+         * space agreed on, down to who shares it.
+         */
+        suspend fun attach(
+            transactionId: Long,
+            spaceId: String,
+            expenseId: String,
+        ) = database.withTransaction {
+            val book = store.load()
+            val expense =
+                book.spaces
+                    .getValue(spaceId)
+                    .expenses
+                    .getValue(expenseId)
+            val booking = Booking.Existing(transactionId)
+            if (expense.settlement) {
+                val paying = expense.payer == book.selfId
+                repay(spaceId, expenseId, paying, expense.cents, expense.date, booking)
+            } else {
+                pay(spaceId, expense, booking)
+            }
+        }
+
+        /** The owner paid for something of the household's out of their own pocket. */
+        suspend fun advance(
+            transactionId: Long,
+            spaceId: String,
+            entry: HouseEntry,
+        ) = database.withTransaction {
+            require(entry.kind == HouseKind.ADVANCE)
+            val movement = checkNotNull(transactions.findById(transactionId))
+            link(movement, spaceId, entry.id, LinkRole.ADVANCE)
+            contribution(movement, spaceId)
+            store.update(spaceId) { it.saveNamed(entry) }
+        }
+
+        /** Money the owner put into a joint account. */
+        suspend fun contribute(
+            spaceId: String,
+            entry: HouseEntry,
+            booking: Booking,
+        ) = database.withTransaction {
+            require(entry.kind == HouseKind.DEPOSIT)
+            store.update(spaceId) { it.save(entry) }
+            book(booking, TransactionKind.EXPENSE, entry.cents, entry.date)?.let { movement ->
+                link(movement, spaceId, entry.id, LinkRole.CONTRIBUTION)
+                contribution(movement, spaceId)
+            }
+        }
+
+        /**
+         * A repayment between two people, in the space and, when the owner is one of them, in their
+         * books: spending on the day they paid, or less spent back when they paid for the others.
+         */
+        suspend fun settle(
+            spaceId: String,
+            settlement: SharedExpense,
+            booking: Booking = Booking.None,
+        ) = database.withTransaction {
+            require(settlement.settlement)
+            store.update(spaceId) { it.save(settlement) }
+            val self = store.load().selfId
+            repay(spaceId, settlement.id, settlement.payer == self, settlement.cents, settlement.date, booking)
+        }
+
+        /** The household gave the owner back what they advanced, or the owner paid it what they owed. */
+        suspend fun repayHousehold(
+            spaceId: String,
+            entry: HouseEntry,
+            booking: Booking,
+        ) = database.withTransaction {
+            require(entry.kind == HouseKind.REFUND || entry.kind == HouseKind.REPAY)
+            store.update(spaceId) { it.save(entry) }
+            repay(spaceId, entry.id, entry.kind == HouseKind.REPAY, entry.cents, entry.date, booking)
+        }
+
+        private suspend fun repay(
+            spaceId: String,
+            recordId: String,
+            paying: Boolean,
+            cents: Long,
+            date: String,
+            booking: Booking,
+        ) {
+            val kind = if (paying) TransactionKind.EXPENSE else TransactionKind.INCOME
+            val movement = book(booking, kind, cents, date) ?: return
+            link(movement, spaceId, recordId, if (paying) LinkRole.PAID else LinkRole.RECEIVED)
+            reconcile(spaceId)
+        }
+
+        /** Takes the movement out of the space's books, and with [erase] out of the space too. */
+        suspend fun unlink(
+            transactionId: Long,
+            erase: Boolean,
+        ) = database.withTransaction {
+            val link = dao.link(transactionId) ?: return@withTransaction
+            dao.unlink(transactionId)
+            dao.forgetRefunds(transactionId)
+            val movement = transactions.findById(transactionId)
+            if (movement != null && link.role in putIn) {
+                val before = link.categoryId?.takeIf { database.categoryDao().findById(it) != null }
+                transactions.update(movement.copy(categoryId = before, updatedAt = clock.instant()))
+            }
+            if (erase && link.spaceId in store.load().spaces) {
+                store.update(link.spaceId) { space ->
+                    space.without(link.recordId)
+                }
+            }
+            reconcile(link.spaceId)
+        }
+
+        /** Deletes [recordId] from the space, and hands back what it takes to undo that. */
+        suspend fun erase(
+            spaceId: String,
+            recordId: String,
+        ): Erased =
+            database.withTransaction {
+                val space = store.load().spaces.getValue(spaceId)
+                val movements =
+                    dao.linksTo(spaceId, recordId).associate {
+                        it.transactionId to
+                            checkNotNull(dao.linkOf(it.transactionId))
+                    }
+                movements.keys.forEach { unlink(it, erase = false) }
+                store.update(spaceId) { it.without(recordId) }
+                Erased(spaceId, space.expenses[recordId], space.household.entries.find { it.id == recordId }, movements)
+            }
+
+        suspend fun restore(erased: Erased) =
+            database.withTransaction {
+                store.update(erased.spaceId) { space ->
+                    val withExpense = erased.expense?.let(space::save) ?: space
+                    erased.entry?.let(withExpense::save) ?: withExpense
+                }
+                erased.links.forEach { (id, link) ->
+                    val movement = transactions.findById(id) ?: return@forEach
+                    dao.restore(id, link)
+                    if (link.role in putIn) contribution(movement, erased.spaceId)
+                }
+                reconcile(erased.spaceId)
+            }
+
+        private suspend fun reconcile(spaceId: String) {
+            val book = store.load()
+            book.spaces[spaceId]?.let { database.reconcile(spaceId, it.resolved, book.selfId) }
+        }
+
+        private suspend fun link(
+            movement: TransactionEntity,
+            spaceId: String,
+            recordId: String,
+            role: LinkRole,
+        ) {
+            check(dao.link(movement.id) == null) { "Already part of a space" }
+            check(movement.transferId == null && movement.tradeId == null)
+            require(movement.kind == if (role == LinkRole.RECEIVED) TransactionKind.INCOME else TransactionKind.EXPENSE)
+            dao.save(SharedLinkEntity(movement.id, spaceId, recordId, role, movement.categoryId))
+        }
+
+        /** Under the household's own category, whole: what it was spent on is the household's to say. */
+        private suspend fun contribution(
+            movement: TransactionEntity,
+            spaceId: String,
+        ) {
+            store.update(spaceId) { it.withContributions(database, clock) }
+            val category =
+                store
+                    .load()
+                    .spaces
+                    .getValue(spaceId)
+                    .local.contributions
+            transactions.clearAllocations(movement.id)
+            transactions.update(movement.copy(categoryId = category, updatedAt = clock.instant()))
+        }
+
+        private suspend fun book(
+            booking: Booking,
+            kind: TransactionKind,
+            cents: Long,
+            date: String,
+        ): TransactionEntity? {
+            val id =
+                when (booking) {
+                    Booking.None -> {
+                        return null
+                    }
+
+                    is Booking.Existing -> {
+                        booking.transactionId
+                    }
+
+                    is Booking.Record -> {
+                        val account = checkNotNull(database.accountDao().findById(booking.accountId))
+                        val now = clock.instant()
+                        transactions.insert(
+                            TransactionEntity(
+                                accountId = account.id,
+                                categoryId = booking.categoryId.takeIf { kind == TransactionKind.EXPENSE },
+                                kind = kind,
+                                amountMinor = cents,
+                                currency = account.currency,
+                                date = LocalDate.parse(date),
+                                note = booking.note.ifBlank { null },
+                                createdAt = now,
+                                updatedAt = now,
+                            ),
+                        )
+                    }
+                }
+            return checkNotNull(transactions.findById(id))
+        }
+
+        private companion object {
+            const val DAYS_NEAR = 7L
+            val putIn = setOf(LinkRole.ADVANCE, LinkRole.CONTRIBUTION)
+        }
+    }

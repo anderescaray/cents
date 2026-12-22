@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="fam_title">Nuestras finanzas</string>
+    <string name="fam_note">Nadie ve las tuyas si no decides mostrarlas.</string>
+    <string name="fam_show_to">Mostrar las mías a %1$s</string>
+    <string name="fam_shows_you">Te muestra sus finanzas</string>
+    <string name="fam_consent">%1$s verá tus cuentas, movimientos, inversiones, presupuestos y suscripciones, sin poder cambiarlos. No se incluyen tus notas ni tus otros espacios. Puedes dejar de hacerlo cuando quieras, pero lo que ya haya visto no se puede retirar.</string>
+    <string name="fam_share">Mostrar</string>
+    <string name="fam_together">Todo junto</string>
+    <string name="fam_together_note">Las cuentas conjuntas una vez y lo que comparte cada uno. El dinero entre vosotros no cuenta.</string>
+    <string name="fam_read_only">Puedes mirar, no cambiar.</string>
+    <string name="fam_total">Patrimonio</string>
+    <string name="fam_joint">De lo cual, conjunto</string>
+    <string name="fam_accounts">Cuentas</string>
+    <string name="fam_investments">Inversiones</string>
+    <string name="fam_spending">Gastos</string>
+    <string name="fam_budgets">Presupuestos</string>
+    <string name="fam_recurring">Suscripciones</string>
+    <string name="fam_movements">Movimientos</string>
+    <string name="fam_stop">Dejar de ver esto</string>
+</resources>

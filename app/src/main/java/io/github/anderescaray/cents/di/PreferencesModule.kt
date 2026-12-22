@@ -19,13 +19,11 @@ import io.github.anderescaray.cents.data.local.preferences.DataStoreEntryDefault
 import io.github.anderescaray.cents.data.local.preferences.DataStoreInvestmentReminderRepository
 import io.github.anderescaray.cents.data.local.preferences.DataStoreMoneyFiguresRepository
 import io.github.anderescaray.cents.data.local.preferences.DataStoreReportLayoutRepository
-import io.github.anderescaray.cents.data.pots.DataStorePots
 import io.github.anderescaray.cents.domain.repository.CaptureSettingsRepository
 import io.github.anderescaray.cents.domain.repository.ChartScaleRepository
 import io.github.anderescaray.cents.domain.repository.EntryDefaultsRepository
 import io.github.anderescaray.cents.domain.repository.InvestmentReminderRepository
 import io.github.anderescaray.cents.domain.repository.MoneyFiguresRepository
-import io.github.anderescaray.cents.domain.repository.PotRepository
 import io.github.anderescaray.cents.domain.repository.ReportLayoutRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -39,9 +37,6 @@ import javax.inject.Singleton
 @Module
 @InstallIn(SingletonComponent::class)
 abstract class PreferencesModule {
-    @Binds
-    abstract fun bindPotRepository(impl: DataStorePots): PotRepository
-
     @Binds
     abstract fun bindReportLayoutRepository(impl: DataStoreReportLayoutRepository): ReportLayoutRepository
 

@@ -11,7 +11,9 @@ import io.github.anderescaray.cents.data.repository.RoomBalanceRepository
 import io.github.anderescaray.cents.data.repository.RoomBudgetRepository
 import io.github.anderescaray.cents.data.repository.RoomCaptureRecorder
 import io.github.anderescaray.cents.data.repository.RoomCategoryRepository
+import io.github.anderescaray.cents.data.repository.RoomGroupLimits
 import io.github.anderescaray.cents.data.repository.RoomGroupRepository
+import io.github.anderescaray.cents.data.repository.RoomPots
 import io.github.anderescaray.cents.data.repository.RoomRecurringRuleRepository
 import io.github.anderescaray.cents.data.repository.RoomTransactionRepository
 import io.github.anderescaray.cents.data.repository.RoomTransferRepository
@@ -27,7 +29,9 @@ import io.github.anderescaray.cents.domain.repository.BalanceRepository
 import io.github.anderescaray.cents.domain.repository.BudgetRepository
 import io.github.anderescaray.cents.domain.repository.CaptureRecorder
 import io.github.anderescaray.cents.domain.repository.CategoryRepository
+import io.github.anderescaray.cents.domain.repository.GroupLimits
 import io.github.anderescaray.cents.domain.repository.GroupRepository
+import io.github.anderescaray.cents.domain.repository.PotRepository
 import io.github.anderescaray.cents.domain.repository.RecurringRuleRepository
 import io.github.anderescaray.cents.domain.repository.TransactionRepository
 import io.github.anderescaray.cents.domain.repository.TransferRepository
@@ -97,6 +101,12 @@ abstract class RepositoryModule {
 
     @Binds
     abstract fun bindGroupRepository(impl: RoomGroupRepository): GroupRepository
+
+    @Binds
+    abstract fun bindPotRepository(impl: RoomPots): PotRepository
+
+    @Binds
+    abstract fun bindGroupLimits(impl: RoomGroupLimits): GroupLimits
 
     @Binds
     abstract fun bindBalanceRepository(impl: RoomBalanceRepository): BalanceRepository

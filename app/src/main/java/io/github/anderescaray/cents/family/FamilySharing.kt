@@ -2,16 +2,18 @@ package io.github.anderescaray.cents.family
 
 import android.content.Context
 import dagger.hilt.android.qualifiers.ApplicationContext
-import io.github.anderescaray.cents.sharedsync.SharedCipher
+import io.github.anderescaray.cents.sharedsync.Peer
+import io.github.anderescaray.cents.sharedsync.SecretStore
 import io.github.anderescaray.cents.sharedsync.SharedSync
+import io.github.anderescaray.cents.sharedsync.SyncRefused
 import io.github.anderescaray.cents.sharedsync.SyncVault
-import io.github.anderescaray.cents.sharedsync.newSecret
-import io.github.anderescaray.cents.sharedsync.openEnvelope
-import io.github.anderescaray.cents.sharedsync.seal
-import io.github.anderescaray.cents.sharedsync.secret
-import kotlinx.coroutines.CancellationException
+import io.github.anderescaray.cents.sharedsync.sealFor
+import io.github.anderescaray.cents.sharedsync.text
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -19,186 +21,244 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.boolean
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
-import javax.crypto.spec.SecretKeySpec
+import java.io.ByteArrayOutputStream
+import java.security.MessageDigest
+import java.util.zip.GZIPInputStream
+import java.util.zip.GZIPOutputStream
 import javax.inject.Inject
 import javax.inject.Singleton
 
-internal const val PRIVATE_PREFIX = "cents-family-v1:"
-
-internal class PrivateTicket(
-    room: String,
-    token: String,
-) {
-    private val purpose = "family/v1/$room"
-    private val key = SecretKeySpec(secret(token), "AES")
-    val proof = SharedCipher(room, token).encrypt(purpose, "").first
-
-    fun encode(report: FamilyReport) = seal(key, purpose, Json.encodeToString(report).toByteArray())
-
-    fun decode(value: String): FamilyReport = Json.decodeFromString(openEnvelope(key, purpose, value).decodeToString())
-}
-
 @Serializable
-internal data class Reader(
-    val token: String,
-    val outgoing: Boolean = false,
-    val label: String = "",
-    val report: FamilyReport? = null,
-    val pendingRemoval: Boolean = false,
+internal data class Shown(
+    val version: String,
+    val report: FamilyReport,
 )
 
-internal typealias Views = Map<String, Reader>
+/** One household's private views, from this phone's side. */
+@Serializable
+internal data class Views(
+    /** The phones the owner lets look, and what each was last sent. Blank when nothing has been. */
+    val readers: Map<String, String> = emptyMap(),
+    /** What others let the owner see, by the phone it came from. */
+    val shown: Map<String, Shown> = emptyMap(),
+)
 
-/** Separate keys and recipient-specific permissions. A household member never inherits read grants. */
+/**
+ * Letting one member of a household see one's own finances: per person, one way, and read-only.
+ *
+ * Belonging to the household gives nobody any of it. Each copy is sealed to the one phone chosen,
+ * with a key the household does not have, and the service checks the grant again on every read. A
+ * grant is only ever made from [grant]: one this phone does not remember giving is taken back.
+ *
+ * Over detekt's function limit: granting, revoking and reading share one lock and one file.
+ */
+@Suppress("TooManyFunctions")
 @Singleton
-class FamilySharing
+class FamilySharing internal constructor(
+    secrets: () -> SecretStore,
+    private val transport: SharedSync,
+    private val projection: FamilyProjection,
+) {
     @Inject
     constructor(
         @ApplicationContext context: Context,
-        private val transport: SharedSync,
-        internal val projection: FamilyProjection,
-    ) {
-        private val vault by lazy { SyncVault(context, "-family") }
-        private val lock = Mutex()
-        internal val current = MutableStateFlow<Map<String, Views>>(emptyMap())
-        internal val configured get() = transport.configured
+        transport: SharedSync,
+        projection: FamilyProjection,
+    ) : this({ SyncVault(context, "-family") }, transport, projection)
 
-        private suspend fun <T> guarded(action: suspend () -> T) =
-            withContext(Dispatchers.IO) {
-                lock.withLock { action() }
-            }
+    private val vault by lazy(secrets)
+    private val lock = Mutex()
+    private val current = MutableStateFlow<Map<String, Views>>(emptyMap())
 
-        private fun load(room: String): Views {
-            val existing = current.value[room]
-            if (existing != null) return existing
-            val data = vault[room]?.let { Json.decodeFromString<Views>(it) }.orEmpty()
-            current.update { it + (room to data) }
-            return data
-        }
+    internal fun observe(space: String): Flow<Views> =
+        current
+            .onStart { guarded { load(space) } }
+            .map { it[space] ?: Views() }
 
-        private fun save(
-            room: String,
-            data: Views,
-        ) {
-            vault[room] = if (data.isEmpty()) null else Json.encodeToString(data)
-            current.update { it + (room to data) }
-        }
+    /** The owner's own, for adding up with everybody else's. It goes nowhere. */
+    internal suspend fun own(name: String): FamilyReport = withContext(Dispatchers.IO) { projection.snapshot(name) }
 
-        suspend fun forget(room: String) = guarded { save(room, emptyMap()) }
+    internal suspend fun grant(
+        space: String,
+        peer: Peer,
+        self: String,
+        name: String,
+    ) = guarded {
+        val report = projection.snapshot(name).encoded()
+        put(space, self, peer, report, isNew = true)
+        val views = load(space)
+        save(space, views.copy(readers = views.readers + (peer.user to report.digest())))
+    }
 
-        internal suspend fun request(room: String) =
-            guarded {
-                val token = newSecret()
-                val proof = PrivateTicket(room, token).proof
-                rpc(room, "request", proof)
-                val active = load(room).filterValues { it.outgoing || it.report != null || it.pendingRemoval }
-                save(room, active + (proof to Reader(token)))
-            }
+    internal suspend fun revoke(
+        space: String,
+        self: String,
+        reader: String,
+    ) = guarded {
+        // Forgotten here first: if the answer is lost, the next refresh takes the grant back.
+        val views = load(space)
+        save(space, views.copy(readers = views.readers - reader))
+        drop(space, self, reader)
+    }
 
-        internal suspend fun grant(
-            room: String,
-            token: String,
-            label: String,
-            report: FamilyReport,
-        ) = guarded {
-            val ticket = PrivateTicket(room, token)
-            require(ticket.proof !in load(room) && label.isNotBlank())
-            val payload = ticket.encode(report)
-            // Persist the revocation handle before sending, even if the response is lost.
-            save(room, load(room) + (ticket.proof to Reader(token, outgoing = true, label = label)))
-            rpc(room, "grant", ticket.proof, payload)
-        }
+    /** Stops looking at what [writer] shares, and forgets it. */
+    internal suspend fun stopSeeing(
+        space: String,
+        self: String,
+        writer: String,
+    ) = guarded {
+        drop(space, writer, self)
+        val views = load(space)
+        save(space, views.copy(shown = views.shown - writer))
+    }
 
-        internal suspend fun remove(
-            room: String,
-            proof: String,
-        ) = guarded {
-            val before = load(room)
-            val row = before.getValue(proof).copy(report = null, pendingRemoval = true)
-            save(room, before + (proof to row))
-            rpc(room, "remove", proof)
-            save(room, before - proof)
-        }
+    suspend fun forget(space: String) = guarded { save(space, Views()) }
 
-        suspend fun sync(
-            room: String,
-            selfId: String,
-            name: String,
-        ) {
-            if (!configured) return
+    /** Sends what changed to who may see it, and takes in, or drops, what others show. */
+    internal suspend fun refresh(
+        space: String,
+        self: String,
+        name: String,
+        peers: List<Peer>,
+    ) = guarded {
+        val local = load(space)
+        val answer =
             try {
-                refresh(room, selfId, name)
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (_: Exception) {
-                // The household exchange has already succeeded. Show private sync errors in its own sheet.
-                failures.update { it + room }
+                transport
+                    .call(
+                        "views",
+                        buildJsonObject {
+                            put("room", space)
+                            put("known", JsonObject(local.shown.mapValues { JsonPrimitive(it.value.version) }))
+                        },
+                    ).jsonObject
+            } catch (refused: SyncRefused) {
+                // Out of the household is out of everything it showed.
+                if (refused.denied) save(space, Views())
+                throw refused
             }
-        }
+        val allowed = answer.getValue("readers").jsonArray.mapTo(mutableSetOf()) { it.text() }
+        (allowed - local.readers.keys).forEach { drop(space, self, it) }
+        val shown = received(space, answer.getValue("writers").jsonObject, local)
+        save(space, Views(local.readers.filterKeys { it in allowed }, shown))
+        publish(space, self, name, peers)
+    }
 
-        internal val failures = MutableStateFlow(emptySet<String>())
-
-        internal suspend fun refresh(
-            room: String,
-            self: String,
-            name: String,
-        ) = guarded {
-            val local = load(room)
-            if (local.isNotEmpty()) reconcile(room, local, self, name)
-            failures.update { it - room }
-        }
-
-        private suspend fun reconcile(
-            room: String,
-            local: Views,
-            self: String,
-            name: String,
-        ) {
-            val remote = rpc(room, "list").jsonObject
-            val remaining = local.filterKeys { it in remote }.toMutableMap()
-            if (remaining.size != local.size) save(room, remaining.toMap())
-            var snapshot: FamilyReport? = null
-            for ((proof, link) in remaining.toMap()) {
-                val row = remote.getValue(proof).jsonObject
-                val ticket = PrivateTicket(room, link.token)
-                require(ticket.proof == proof)
+    private suspend fun received(
+        space: String,
+        writers: JsonObject,
+        local: Views,
+    ): Map<String, Shown> =
+        buildMap {
+            writers.forEach { (writer, row) ->
+                val sealed = row.jsonObject["payload"]?.jsonPrimitive?.contentOrNull
+                val report = sealed?.let { read(space, writer, it) }
                 when {
-                    link.pendingRemoval -> {
-                        rpc(room, "remove", proof)
-                        remaining.remove(proof)
-                    }
-
-                    link.outgoing -> {
-                        check(row.getValue("outgoing").jsonPrimitive.content == "true")
-                        val fresh = snapshot ?: projection.snapshot(self, name).also { snapshot = it }
-                        rpc(room, "publish", proof, ticket.encode(fresh))
-                    }
-
-                    row.getValue("active").jsonPrimitive.content == "true" -> {
-                        val report = ticket.decode(row.getValue("payload").jsonPrimitive.content)
-                        remaining[proof] = link.copy(report = report)
-                    }
+                    report != null -> put(writer, Shown(row.jsonObject.getValue("version").text(), report))
+                    sealed == null -> local.shown[writer]?.let { put(writer, it) }
                 }
             }
-            if (remaining != local) save(room, remaining.toMap())
         }
 
-        private suspend fun rpc(
-            room: String,
-            operation: String,
-            proof: String? = null,
-            payload: String? = null,
-        ) = transport.call(
-            "family",
+    /** Null for a copy this phone cannot read, which must not hide the others. */
+    private suspend fun read(
+        space: String,
+        writer: String,
+        sealed: String,
+    ): FamilyReport? =
+        runCatching {
+            val plain = GZIPInputStream(transport.openMine(purpose(space, writer), sealed).inputStream()).readBytes()
+            Json.decodeFromString<FamilyReport>(plain.decodeToString())
+        }.getOrNull()
+
+    private suspend fun publish(
+        space: String,
+        self: String,
+        name: String,
+        peers: List<Peer>,
+    ) {
+        val views = load(space)
+        val readers = peers.filter { it.user in views.readers }
+        if (readers.isEmpty()) return
+        val report = projection.snapshot(name).encoded()
+        val digest = report.digest()
+        readers.filter { views.readers[it.user] != digest }.forEach { peer ->
+            if (put(space, self, peer, report, isNew = false)) {
+                val latest = load(space)
+                save(space, latest.copy(readers = latest.readers + (peer.user to digest)))
+            }
+        }
+    }
+
+    private suspend fun put(
+        space: String,
+        self: String,
+        peer: Peer,
+        report: ByteArray,
+        isNew: Boolean,
+    ): Boolean =
+        transport
+            .call(
+                "view_put",
+                buildJsonObject {
+                    put("room", space)
+                    put("target", peer.user)
+                    put("sealed", sealFor(peer.key, purpose(space, self), report.zipped()))
+                    put("is_new", isNew)
+                },
+            ).jsonPrimitive.boolean
+
+    private suspend fun drop(
+        space: String,
+        from: String,
+        to: String,
+    ) {
+        transport.call(
+            "view_drop",
             buildJsonObject {
-                put("room", room)
-                put("operation", operation)
-                put("proof", proof)
-                put("sealed", payload)
+                put("room", space)
+                put("from_member", from)
+                put("to_member", to)
             },
         )
     }
+
+    private suspend fun <T> guarded(action: suspend () -> T): T =
+        withContext(Dispatchers.IO) { lock.withLock { action() } }
+
+    private fun load(space: String): Views =
+        current.value[space] ?: (vault[space]?.let { Json.decodeFromString<Views>(it) } ?: Views()).also { views ->
+            current.update { it + (space to views) }
+        }
+
+    private fun save(
+        space: String,
+        views: Views,
+    ) {
+        if (current.value[space] == views) return
+        vault[space] = if (views == Views()) null else Json.encodeToString(views)
+        current.update { it + (space to views) }
+    }
+}
+
+private fun purpose(
+    space: String,
+    writer: String,
+) = "view/$space/$writer"
+
+private fun FamilyReport.encoded() = Json.encodeToString(this).toByteArray()
+
+private fun ByteArray.digest() =
+    MessageDigest.getInstance("SHA-256").digest(this).joinToString("") { "%02x".format(it) }
+
+private fun ByteArray.zipped(): ByteArray =
+    ByteArrayOutputStream().also { out -> GZIPOutputStream(out).use { it.write(this) } }.toByteArray()

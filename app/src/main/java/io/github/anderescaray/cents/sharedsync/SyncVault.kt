@@ -12,11 +12,26 @@ import java.security.KeyStore
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 
-// Access is serialized by SharedSync. Project changes must never send another project's tokens.
+/** Small secrets by name. Access is serialized by whoever owns one. */
+internal interface SecretStore {
+    val names: Set<String>
+
+    operator fun get(name: String): String?
+
+    operator fun set(
+        name: String,
+        value: String?,
+    )
+}
+
+/**
+ * Secrets in one file under a key the phone's keystore holds, outside every backup. Each project
+ * has its own, so changing the project never sends one's tokens to another.
+ */
 internal class SyncVault(
     context: Context,
     suffix: String = "",
-) {
+) : SecretStore {
     private val alias = "cents-sync-${BuildConfig.SYNC_PROJECT}$suffix"
     private val file = AtomicFile(context.noBackupFilesDir.resolve(alias))
     private val key by lazy {
@@ -42,15 +57,11 @@ internal class SyncVault(
         }
     }
 
-    operator fun get(name: String): String? = values[name]
+    override val names: Set<String> get() = values.keys.toSet()
 
-    fun linked(): Set<String> =
-        values.keys
-            .filter { it.startsWith("key/") }
-            .map { it.removePrefix("key/") }
-            .toSet()
+    override operator fun get(name: String): String? = values[name]
 
-    operator fun set(
+    override operator fun set(
         name: String,
         value: String?,
     ) {

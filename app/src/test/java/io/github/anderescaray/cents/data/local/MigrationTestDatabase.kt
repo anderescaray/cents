@@ -5,6 +5,7 @@ import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import io.github.anderescaray.cents.data.local.migration.ALL_MIGRATIONS
 import kotlinx.coroutines.flow.first
+import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 
@@ -67,6 +68,11 @@ internal class MigrationTestDatabase {
                     )
                 }
             }
+            val views = schema.optJSONArray("views") ?: JSONArray()
+            for (index in 0 until views.length()) {
+                val view = views.getJSONObject(index)
+                database.execSQL(view.getString("createSql").replace(VIEW_PLACEHOLDER, view.getString("viewName")))
+            }
             // Room's own bookkeeping: without it the database does not look like one Room
             // wrote, and the migration would be tested against something that never existed.
             database.execSQL(ROOM_MASTER_TABLE)
@@ -95,6 +101,7 @@ internal class MigrationTestDatabase {
 
         /** The exported DDL names its own table with this, backticks already around it. */
         const val TABLE_PLACEHOLDER = "\${TABLE_NAME}"
+        const val VIEW_PLACEHOLDER = "\${VIEW_NAME}"
         val SCHEMA_DIRECTORY = File("schemas/${CentsDatabase::class.qualifiedName}")
 
         const val ROOM_MASTER_TABLE =

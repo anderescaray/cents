@@ -49,13 +49,19 @@ data class Backup(
     val adjustments: List<BackupAdjustment> = emptyList(),
     /** Empty in a file written before capture recognised a subscription's charge, read as none. */
     val captureMatches: List<BackupCaptureMatch> = emptyList(),
+    /** Pots and group limits. Empty in a file written before v17, which kept them out of it. */
+    val pots: List<BackupPot> = emptyList(),
+    val groupLimits: List<BackupGroupLimit> = emptyList(),
+    /** Everything about sharing, or null in a file from before there was any. Never a key. */
+    val shared: BackupShared? = null,
 ) {
     /** How many rows are in it, for a screen that wants to say what it just wrote. */
     val rowCount: Int
         get() =
             accounts.size + categories.size + transactions.size +
                 holdings.size + trades.size + values.size + rules.size + reminders.size + budgets.size + groups.size +
-                postponements.size + adjustments.size + captureMatches.size
+                postponements.size + adjustments.size + captureMatches.size + pots.size + groupLimits.size +
+                (shared?.spaces?.size ?: 0)
 }
 
 data class BackupAccount(
@@ -97,6 +103,7 @@ data class BackupTransaction(
     val ruleId: Long? = null,
     /** The occasion it belongs to (PRD §4.9); absent in a file written before groups existed. */
     val groupId: Long? = null,
+    val potId: String? = null,
     /** A sale's result rather than money moving to or from its asset (D40); absent before v15. */
     val tradeResult: Boolean = false,
     val allocations: List<CategoryAllocation> = emptyList(),
@@ -222,4 +229,52 @@ data class BackupGroup(
     val endDate: Long?,
     /** Absent from a file written before Room v13, and read as not archived. */
     val archived: Boolean = false,
+    val spaceId: String? = null,
+)
+
+data class BackupPot(
+    val id: String,
+    val accountId: Long,
+    val name: String,
+    val targetMinor: Long?,
+    val monthlyMinor: Long?,
+    val currency: String,
+    /** Every reservation and release, as `[[epochDay, cents], …]`. */
+    val changes: String,
+)
+
+data class BackupGroupLimit(
+    val groupId: Long,
+    val categoryId: Long?,
+    val amountMinor: Long,
+    val currency: String,
+)
+
+/** The spaces on this phone, who the owner is in them, and what ties movements to them. */
+data class BackupShared(
+    val selfId: String,
+    val settings: String,
+    val spaces: List<BackupSpace>,
+    val links: List<BackupLink>,
+    val refunds: List<BackupRefund>,
+)
+
+data class BackupSpace(
+    val id: String,
+    val state: String,
+    val records: Map<String, String>,
+)
+
+data class BackupLink(
+    val transactionId: Long,
+    val spaceId: String,
+    val recordId: String,
+    val role: String,
+    val categoryId: Long? = null,
+)
+
+data class BackupRefund(
+    val expenseId: Long,
+    val refundId: Long,
+    val amountMinor: Long,
 )

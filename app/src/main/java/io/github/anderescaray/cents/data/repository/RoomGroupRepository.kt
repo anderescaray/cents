@@ -79,6 +79,7 @@ class RoomGroupRepository
                         endDate = end,
                         createdAt = clock.instant(),
                         archived = group.archived,
+                        spaceId = group.spaceId,
                     ),
                 )
             } else {
@@ -99,11 +100,19 @@ class RoomGroupRepository
     }
 
 private fun GroupEntity.toDomain() =
-    Group(id = id, name = name, startDate = startDate, endDate = endDate, archived = archived)
+    Group(id = id, name = name, startDate = startDate, endDate = endDate, archived = archived, spaceId = spaceId)
 
 private fun GroupTotals.toSummary(currency: String) =
     GroupSummary(
-        group = Group(id = id, name = name, startDate = startDate, endDate = endDate, archived = archived),
+        group =
+            Group(
+                id = id,
+                name = name,
+                startDate = startDate,
+                endDate = endDate,
+                archived = archived,
+                spaceId = spaceId,
+            ),
         income = Money(incomeMinor, currency),
         expenses = Money(expenseMinor, currency),
         movementCount = movementCount,

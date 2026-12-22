@@ -74,6 +74,10 @@ data class Transaction(
      */
     val groupId: Long? = null,
     val allocations: List<CategoryAllocation> = emptyList(),
+    /** The [SavingsPot] it was spent from, and null for money nobody had set aside. */
+    val potId: String? = null,
+    /** What it is to a shared space. Only read with one movement at a time, and kept by an undo. */
+    val link: SharedLink? = null,
 ) {
     /** The amount as it affects a balance: negative for an expense. */
     val signedAmount: Money
@@ -106,6 +110,11 @@ data class TransactionDetails(
     val tradeResult: Boolean = false,
     /** The group it belongs to, for the row to say so. Null for most movements. */
     val groupName: String? = null,
+    /** The shared space it is part of, and as what. Null for most movements. */
+    val linkSpaceId: String? = null,
+    val linkRole: LinkRole? = null,
+    /** What other people have paid back of it. */
+    val refunded: Money? = null,
 )
 
 /**

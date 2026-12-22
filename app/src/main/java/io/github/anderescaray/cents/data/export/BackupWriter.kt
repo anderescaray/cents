@@ -7,11 +7,14 @@ import io.github.anderescaray.cents.domain.model.BackupBudget
 import io.github.anderescaray.cents.domain.model.BackupCaptureMatch
 import io.github.anderescaray.cents.domain.model.BackupCategory
 import io.github.anderescaray.cents.domain.model.BackupGroup
+import io.github.anderescaray.cents.domain.model.BackupGroupLimit
 import io.github.anderescaray.cents.domain.model.BackupHolding
 import io.github.anderescaray.cents.domain.model.BackupHoldingValue
 import io.github.anderescaray.cents.domain.model.BackupPostponement
+import io.github.anderescaray.cents.domain.model.BackupPot
 import io.github.anderescaray.cents.domain.model.BackupReminder
 import io.github.anderescaray.cents.domain.model.BackupRule
+import io.github.anderescaray.cents.domain.model.BackupShared
 import io.github.anderescaray.cents.domain.model.BackupTrade
 import io.github.anderescaray.cents.domain.model.BackupTransaction
 import kotlinx.serialization.json.Json
@@ -86,6 +89,9 @@ object BackupWriter {
                     "rulePostponements" to backup.postponements.toArray(::postponementJson),
                     "balanceAdjustments" to backup.adjustments.toArray(::adjustmentJson),
                     "captureMatches" to backup.captureMatches.toArray(::captureMatchJson),
+                    "pots" to backup.pots.toArray(::potJson),
+                    "groupLimits" to backup.groupLimits.toArray(::groupLimitJson),
+                    "shared" to (backup.shared?.let(::sharedJson) ?: JsonNull),
                 ),
             )
         return PRETTY.encodeToString(JsonElement.serializer(), root)
@@ -131,6 +137,7 @@ object BackupWriter {
             "tradeId" to row.tradeId.orNull(),
             "ruleId" to row.ruleId.orNull(),
             "groupId" to row.groupId.orNull(),
+            "potId" to row.potId.orNull(),
             "tradeResult" to JsonPrimitive(row.tradeResult),
             "allocations" to
                 row.allocations.toArray {
@@ -231,6 +238,62 @@ object BackupWriter {
             "startDate" to row.startDate.orNull(),
             "endDate" to row.endDate.orNull(),
             "archived" to JsonPrimitive(row.archived),
+            "spaceId" to row.spaceId.orNull(),
+        )
+
+    private fun potJson(row: BackupPot) =
+        mapOf(
+            "id" to JsonPrimitive(row.id),
+            "accountId" to JsonPrimitive(row.accountId),
+            "name" to JsonPrimitive(row.name),
+            "targetMinor" to row.targetMinor.orNull(),
+            "monthlyMinor" to row.monthlyMinor.orNull(),
+            "currency" to JsonPrimitive(row.currency),
+            "changes" to Json.parseToJsonElement(row.changes),
+        )
+
+    private fun groupLimitJson(row: BackupGroupLimit) =
+        mapOf(
+            "groupId" to JsonPrimitive(row.groupId),
+            "categoryId" to row.categoryId.orNull(),
+            "amountMinor" to JsonPrimitive(row.amountMinor),
+            "currency" to JsonPrimitive(row.currency),
+        )
+
+    /** A record is already JSON: it goes in as itself, so the file stays readable all the way down. */
+    private fun sharedJson(row: BackupShared) =
+        JsonObject(
+            mapOf(
+                "selfId" to JsonPrimitive(row.selfId),
+                "settings" to Json.parseToJsonElement(row.settings),
+                "spaces" to
+                    row.spaces.toArray {
+                        mapOf(
+                            "id" to JsonPrimitive(it.id),
+                            "state" to Json.parseToJsonElement(it.state),
+                            "records" to
+                                JsonObject(it.records.mapValues { (_, value) -> Json.parseToJsonElement(value) }),
+                        )
+                    },
+                "links" to
+                    row.links.toArray {
+                        mapOf(
+                            "transactionId" to JsonPrimitive(it.transactionId),
+                            "spaceId" to JsonPrimitive(it.spaceId),
+                            "recordId" to JsonPrimitive(it.recordId),
+                            "role" to JsonPrimitive(it.role),
+                            "categoryId" to it.categoryId.orNull(),
+                        )
+                    },
+                "refunds" to
+                    row.refunds.toArray {
+                        mapOf(
+                            "expenseId" to JsonPrimitive(it.expenseId),
+                            "refundId" to JsonPrimitive(it.refundId),
+                            "amountMinor" to JsonPrimitive(it.amountMinor),
+                        )
+                    },
+            ),
         )
 
     private fun valueJson(row: BackupHoldingValue) =

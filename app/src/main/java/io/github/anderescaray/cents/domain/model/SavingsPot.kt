@@ -13,9 +13,13 @@ data class SavingsPot(
     val name: String,
     val target: Money?,
     val monthly: Money?,
+    /** What was set aside and released by hand. */
     val changes: List<Reservation>,
+    /** Movements paid from it, which come off it by themselves. */
+    val spent: Money? = null,
 ) {
-    fun reserved(currency: String): Money = changes.fold(Money.zero(currency)) { total, entry -> total + entry.delta }
+    fun reserved(currency: String): Money =
+        changes.fold(-(spent ?: Money.zero(currency))) { total, entry -> total + entry.delta }
 
     fun adjust(
         day: LocalDate,

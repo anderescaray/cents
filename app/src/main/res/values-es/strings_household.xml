@@ -32,7 +32,7 @@
   <string name="hh_spending">Gasto conjunto</string>
   <string name="hh_previous">Mes anterior</string>
   <string name="hh_next">Mes siguiente</string>
-  <string name="hh_groups">Grupos de gastos · Histórico</string>
+  <string name="hh_groups">Grupos de gastos</string>
   <string name="hh_history">Historial de la cuenta</string>
   <string name="hh_delete">Eliminar registro</string>
   <string name="hh_delete_warning">Afectará a todos los participantes del espacio.</string>
@@ -59,4 +59,17 @@
   <string name="hh_available">Disponible %1$s</string>
   <string name="hh_need_pot">Primero crea una hucha.</string>
   <string name="hh_need_account">Primero añade otra cuenta.</string>
+  <string name="hh_all_accounts">Todas las cuentas</string>
+  <string name="hh_by">Añadido por %1$s</string>
+  <string name="hh_combined">Dos móviles avisaron de esto y se ha contado una vez.</string>
+  <string name="hh_different">Son distintas</string>
+  <string name="hh_even">Al día</string>
+  <string name="hh_groups_note">Histórico</string>
+  <string name="hh_missed">Falta de %1$s</string>
+  <string name="hh_plan_day">Vence cada mes en este día.</string>
+  <string name="hh_same">Es la misma compra</string>
+  <string name="hh_same_note">Si lo es, se quita una de las dos.</string>
+  <string name="hh_same_title">¿Es la misma compra?</string>
+  <string name="hh_start">Añade la cuenta que compartís y lo que hay hoy en ella.</string>
+  <string name="hh_unfiled">Por categorizar</string>
 </resources>

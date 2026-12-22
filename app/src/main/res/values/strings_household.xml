@@ -32,7 +32,7 @@
   <string name="hh_spending">Household spending</string>
   <string name="hh_previous">Previous month</string>
   <string name="hh_next">Next month</string>
-  <string name="hh_groups">Expense groups · All time</string>
+  <string name="hh_groups">Expense groups</string>
   <string name="hh_history">Account history</string>
   <string name="hh_delete">Delete entry</string>
   <string name="hh_delete_warning">This affects everyone in the space.</string>
@@ -59,4 +59,17 @@
   <string name="hh_available">Available %1$s</string>
   <string name="hh_need_pot">Create a pot first.</string>
   <string name="hh_need_account">Add another account first.</string>
+  <string name="hh_all_accounts">All accounts</string>
+  <string name="hh_by">Added by %1$s</string>
+  <string name="hh_combined">Two phones announced this and it was counted once.</string>
+  <string name="hh_different">They are different</string>
+  <string name="hh_even">Up to date</string>
+  <string name="hh_groups_note">All time</string>
+  <string name="hh_missed">Missing from %1$s</string>
+  <string name="hh_plan_day">It is due every month on this day.</string>
+  <string name="hh_same">It is the same purchase</string>
+  <string name="hh_same_note">If it is, one of them is removed.</string>
+  <string name="hh_same_title">Is this one purchase?</string>
+  <string name="hh_start">Add the account you share and what is in it today.</string>
+  <string name="hh_unfiled">To categorize</string>
 </resources>

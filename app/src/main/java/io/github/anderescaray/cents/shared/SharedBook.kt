@@ -1,19 +1,29 @@
 package io.github.anderescaray.cents.shared
 
+import io.github.anderescaray.cents.domain.model.Frequency
+import io.github.anderescaray.cents.household.HouseEntry
+import io.github.anderescaray.cents.household.HouseKind
 import io.github.anderescaray.cents.household.Household
+import io.github.anderescaray.cents.sharedsync.Batch
+import io.github.anderescaray.cents.sharedsync.Peer
 import kotlinx.serialization.Serializable
 import java.time.LocalDate
 import java.util.UUID
 
 internal fun newId() = UUID.randomUUID().toString()
 
-@Serializable
+/** The same text gives the same id on every phone, for things two of them can create at once. */
+internal fun stableId(text: String): String = UUID.nameUUIDFromBytes(text.toByteArray()).toString()
+
+/** Every space on this phone, and what this phone alone knows about them. */
 data class SharedBook(
+    /** Who the owner is in every space. Never derived from a name. */
     val selfId: String,
     val spaces: Map<String, Space> = emptyMap(),
-    // Per-device aliases are never sent to any space.
-    val aliases: Map<String, String> = emptyMap(),
+    val settings: BookSettings = BookSettings(),
 ) {
+    val aliases get() = settings.aliases
+
     fun people(): Map<String, String> =
         spaces.values
             .flatMap { it.members.entries }
@@ -28,8 +38,11 @@ data class SharedBook(
     ): SharedBook {
         val target = contact(to)
         if (from == target || selfId in setOf(from, target)) return this
-        return copy(aliases = aliases.mapValues { if (it.value == from) target else it.value } + (from to target))
+        val linked = aliases.mapValues { if (it.value == from) target else it.value } + (from to target)
+        return copy(settings = settings.copy(aliases = linked))
     }
+
+    fun unlink(person: String): SharedBook = copy(settings = settings.copy(aliases = aliases - person))
 
     /** Balances come from each group's suggested payments, not from gross shares. */
     fun balancesWith(person: String): Map<String, Long> =
@@ -43,37 +56,194 @@ data class SharedBook(
                     }
                 }
             }.filterValues { it != 0L }
+
+    /** The spaces in the owner's order: the ones never moved come after, in the order they were made. */
+    val ordered: List<Space> get() {
+        val place = settings.order.withIndex().associate { it.value to it.index }
+        return spaces.values.sortedBy { place[it.id] ?: Int.MAX_VALUE }
+    }
 }
 
+/** What this phone keeps to itself. None of it is ever sent to a space. */
 @Serializable
+data class BookSettings(
+    /** One person under two entries: the entry, and the one it is shown as. */
+    val aliases: Map<String, String> = emptyMap(),
+    val order: List<String> = emptyList(),
+    /** The personal category last used for each space category. */
+    val categories: Map<String, Long> = emptyMap(),
+    /** The name typed for the last space, to offer it for the next. */
+    val name: String = "",
+)
+
+enum class SpaceAlert { EXPENSE, PAYMENT, MEMBER }
+
+/** One space's settings on this phone. None of it is ever sent. */
+@Serializable
+data class LocalState(
+    val archived: Boolean = false,
+    val pinned: Boolean = false,
+    /** Two people's debts, listed under the person rather than as a space. */
+    val direct: Boolean = false,
+    /** The owner's own limits for their share, by category. The blank one is for everything. */
+    val budgets: Map<String, Long> = emptyMap(),
+    val alerts: Set<SpaceAlert> = SpaceAlert.entries.toSet(),
+    /** True once the space lives on the service too. */
+    val linked: Boolean = false,
+    /** The service no longer lets this phone in, or its keys are gone. What it had is kept. */
+    val lost: Boolean = false,
+    val admin: Boolean = true,
+    /** Which of [peers] this phone is. */
+    val user: String = "",
+    val peers: List<Peer> = emptyList(),
+    val cursor: Long = 0L,
+    /** Records changed here and not yet named in a batch. */
+    val dirty: Set<String> = emptySet(),
+    val outbox: Batch? = null,
+    /** Generated charges somebody deleted, so that no rule writes them again. */
+    val removed: Set<String> = emptySet(),
+    /** Generated charges changed here, which must replace what the rule wrote. */
+    val edited: Set<String> = emptySet(),
+    /** The personal category that what the owner puts into this household goes under. */
+    val contributions: Long? = null,
+)
+
+/** A name and a look shared by the space. An entry names its category by this id. */
+@Serializable
+data class SpaceCategory(
+    val id: String,
+    val name: String,
+    val emoji: String = "",
+    val color: Int = 0,
+    val archived: Boolean = false,
+)
+
+/**
+ * A space as it stands: what everybody in it has, and in [local] what only this phone knows.
+ *
+ * Over detekt's function limit: one small edit per kind of record, each a copy and nothing else.
+ */
+@Suppress("TooManyFunctions")
 data class Space(
     val id: String,
     val name: String,
     val members: Map<String, String>,
     val isHouse: Boolean = false,
+    val icon: String = "",
     val household: Household = Household(),
     val expenses: Map<String, SharedExpense> = emptyMap(),
+    val categories: Map<String, SpaceCategory> = emptyMap(),
+    val rules: Map<String, SharedRule> = emptyMap(),
+    /** A joint limit for the whole life of the space. */
     val budget: Long = 0L,
+    /** People who say they are an entry already in the space: who asks, and which entry. */
+    val claims: Map<String, String> = emptyMap(),
+    /** Entries an administrator confirmed to be a connected person: the entry, and who it is. */
+    val merges: Map<String, String> = emptyMap(),
     val currency: String = "EUR",
-    // The following fields are strictly local and must never enter the sync payload.
-    val personalBudget: Long = 0L,
-    val archived: Boolean = false,
-    val direct: Boolean = false,
-    val owner: Boolean = true,
-    val linked: Boolean = false,
-    val dirty: Set<String> = emptySet(),
+    val local: LocalState = LocalState(),
 ) {
+    val linked get() = local.linked
+    val admin get() = !linked || local.admin
+    val archived get() = local.archived
+    val direct get() = local.direct
+
+    /** Changes that have not reached the service yet. */
+    val pending get() = linked && (local.dirty.isNotEmpty() || local.outbox != null)
+
+    fun local(change: LocalState.() -> LocalState) = copy(local = local.change())
+
+    /** The same space, for an owner who was [before] in it and is [now] from here on. */
+    internal fun asPerson(
+        before: String,
+        now: String,
+    ): Space =
+        if (before == now || before !in members) {
+            this
+        } else {
+            copy(members = members + (now to members.getValue(before)), merges = merges + (before to now))
+        }
+
     fun save(expense: SharedExpense): Space {
         require(expense.payer in members && members.keys.containsAll(expense.shares.keys))
         return copy(expenses = expenses + (expense.id to expense))
     }
 
+    fun remove(expense: SharedExpense): Space = copy(expenses = expenses - expense.id)
+
+    /** Without the expense, payment or joint movement called [record]. */
+    fun without(record: String): Space =
+        copy(
+            expenses = expenses - record,
+            household = household.copy(entries = household.entries.filter { it.id != record }),
+        )
+
+    /** Saves something whose category was typed, under the category of that name. */
+    fun saveNamed(expense: SharedExpense): Space =
+        withCategory(expense.category).let { (space, id) -> space.save(expense.copy(category = id)) }
+
+    fun saveNamed(entry: HouseEntry): Space =
+        withCategory(entry.category).let { (space, id) -> space.save(entry.copy(category = id)) }
+
+    /** The people with a phone in the space. */
+    val connected: Set<String> get() = local.peers.mapTo(mutableSetOf()) { it.person }
+
+    /** Everyone whose name nothing in the space depends on. */
+    fun isUnused(person: String): Boolean =
+        person !in connected && person !in merges.values &&
+            expenses.values.none { it.payer == person || person in it.shares } &&
+            rules.values.none { it.payer == person || person in it.shares } &&
+            household.entries.none { it.memberId == person }
+
+    fun save(entry: HouseEntry): Space = copy(household = household.put(entry))
+
+    fun categoryName(id: String): String = categories[id]?.name ?: id
+
+    /** The category called [name], made if there is none. Two phones making it make the same one. */
+    fun withCategory(name: String): Pair<Space, String> {
+        val clean = name.trim()
+        val known =
+            categories[name] ?: categories.values.find { it.name.equals(clean, ignoreCase = true) && !it.archived }
+        if (known != null || clean.isEmpty()) return this to known?.id.orEmpty()
+        val made = SpaceCategory(stableId("$id/category/${clean.lowercase()}"), clean)
+        return copy(categories = categories + (made.id to made)) to made.id
+    }
+
+    /** What to show and to add up: every confirmed entry under the person it turned out to be. */
+    val resolved: Space by lazy { if (merges.isEmpty()) complete() else merged().complete() }
+
+    private fun merged(): Space {
+        fun who(id: String): String = generateSequence(id) { merges[it] }.take(merges.size + 1).last()
+
+        fun Map<String, Long>.combined() =
+            entries.groupBy({ who(it.key) }, { it.value }).mapValues { (_, amounts) -> amounts.sum() }
+        return copy(
+            members = members.filterKeys { it !in merges },
+            expenses =
+                expenses
+                    .filterValues { !it.settlement || who(it.payer) != who(it.shares.keys.first()) }
+                    .mapValues { (_, it) -> it.copy(payer = who(it.payer), shares = it.shares.combined()) },
+            rules = rules.mapValues { (_, it) -> it.copy(payer = who(it.payer), shares = it.shares.combined()) },
+            household = Household(household.entries.map { it.copy(memberId = who(it.memberId)) }),
+            claims = claims.filterValues { it !in merges },
+        )
+    }
+
+    /** An expense can arrive before, or outlive, the person it names. It still has to add up. */
+    private fun complete(): Space {
+        val named = expenses.values.flatMapTo(mutableSetOf()) { it.shares.keys + it.payer }
+        household.entries.mapNotNullTo(named) { entry -> entry.memberId.takeIf { it.isNotBlank() } }
+        val missing = named - members.keys
+        return if (missing.isEmpty()) this else copy(members = members + missing.associateWith { "?" })
+    }
+
     fun balances(): Map<String, Long> {
         val result = members.mapValues { 0L }.toMutableMap()
         expenses.values.forEach { expense ->
-            result[expense.payer] = Math.addExact(result.getValue(expense.payer), expense.cents)
+            val sign = if (expense.refund) -1 else 1
+            result[expense.payer] = Math.addExact(result.getValue(expense.payer), sign * expense.cents)
             expense.shares.forEach { (id, amount) ->
-                result[id] = Math.subtractExact(result.getValue(id), amount)
+                result[id] = Math.subtractExact(result.getValue(id), sign * amount)
             }
         }
         return result
@@ -109,6 +279,15 @@ data class Space(
                 }
         }
     }
+
+    /** Purchases less what shops gave back, for everyone or, with [person], for their share. */
+    fun spent(
+        person: String? = null,
+        category: String? = null,
+    ): Long =
+        expenses.values
+            .filter { !it.settlement && (category == null || it.category == category) }
+            .sumOf { (if (it.refund) -1 else 1) * (if (person == null) it.cents else it.shares[person] ?: 0L) }
 }
 
 data class Payment(
@@ -116,9 +295,22 @@ data class Payment(
     val to: String,
     val cents: Long,
 ) {
-    fun settle(amount: Long): SharedExpense {
+    fun settle(
+        amount: Long,
+        by: String = "",
+        date: LocalDate = LocalDate.now(),
+    ): SharedExpense {
         require(amount in 1..cents)
-        return SharedExpense(newId(), "", amount, from, mapOf(to to amount), settlement = true)
+        return SharedExpense(
+            newId(),
+            "",
+            amount,
+            from,
+            mapOf(to to amount),
+            settlement = true,
+            date = date.toString(),
+            by = by,
+        )
     }
 }
 
@@ -132,12 +324,46 @@ data class SharedExpense(
     val category: String = "",
     val settlement: Boolean = false,
     val date: String = LocalDate.now().toString(),
+    /** Money a shop gave back: [payer] received it, and everybody's share goes down. */
+    val refund: Boolean = false,
+    /** Who wrote it down, so that their own phone does not announce it to them. */
+    val by: String = "",
 ) {
     init {
         require(cents > 0 && shares.isNotEmpty())
         require(shares.values.all { it >= 0 } && shares.values.fold(0L, Math::addExact) == cents)
-        require(!settlement || (shares.size == 1 && payer !in shares))
+        require(!settlement || (shares.size == 1 && !refund))
         LocalDate.parse(date)
+    }
+
+    val day: LocalDate get() = LocalDate.parse(date)
+}
+
+/**
+ * A charge that comes round for the space. Every phone writes the ones that have fallen due, each
+ * under an id made of the rule and the day, so however many phones do it there is one charge.
+ */
+@Serializable
+data class SharedRule(
+    val id: String,
+    val title: String,
+    val cents: Long,
+    /** Who pays it. Blank when a joint account does. */
+    val payer: String,
+    val shares: Map<String, Long>,
+    val frequency: Frequency,
+    val start: String,
+    val everyDays: Int? = null,
+    /** The last day it applies, which is how it is turned off without touching what it wrote. */
+    val end: String? = null,
+    val category: String = "",
+    val accountId: String = "",
+) {
+    init {
+        require(cents > 0 && title.isNotBlank())
+        require(accountId.isNotBlank() || shares.values.fold(0L, Math::addExact) == cents)
+        LocalDate.parse(start)
+        end?.let(LocalDate::parse)
     }
 }
 
@@ -155,3 +381,7 @@ fun equalShares(
 }
 
 internal fun SharedExpense.usesExactShares(): Boolean = shares != equalShares(cents, shares.keys)
+
+/** Joint movements nobody has filed yet. */
+val Space.unfiled: List<HouseEntry>
+    get() = household.ledger.filter { it.kind == HouseKind.EXPENSE && it.category.isBlank() }

@@ -3,8 +3,10 @@ package io.github.anderescaray.cents.data.local.dao
 import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.Query
+import androidx.room.Transaction
 import androidx.room.Update
 import io.github.anderescaray.cents.data.local.entity.GroupEntity
+import io.github.anderescaray.cents.data.local.entity.GroupLimitEntity
 import kotlinx.coroutines.flow.Flow
 import java.time.Instant
 import java.time.LocalDate
@@ -33,15 +35,14 @@ interface GroupDao {
     @Query(
         """
         SELECT g.id AS id, g.name AS name, g.startDate AS startDate, g.endDate AS endDate,
-               g.createdAt AS createdAt, g.archived AS archived,
+               g.createdAt AS createdAt, g.archived AS archived, g.spaceId AS spaceId,
                COALESCE(SUM(CASE WHEN t.kind = 'INCOME' THEN t.amountMinor ELSE 0 END), 0) AS incomeMinor,
                COALESCE(SUM(CASE WHEN t.kind = 'EXPENSE' THEN t.amountMinor ELSE 0 END), 0) AS expenseMinor,
-               COUNT(t.id) AS movementCount,
+               COUNT(DISTINCT t.id) AS movementCount,
                MIN(t.date) AS firstDate,
                MAX(t.date) AS lastDate
         FROM movement_groups g
-        LEFT JOIN transactions t
-          ON t.groupId = g.id AND t.transferId IS NULL AND t.tradeId IS NULL
+        LEFT JOIN report_rows t ON t.groupId = g.id
         GROUP BY g.id
         """,
     )
@@ -51,15 +52,14 @@ interface GroupDao {
     @Query(
         """
         SELECT g.id AS id, g.name AS name, g.startDate AS startDate, g.endDate AS endDate,
-               g.createdAt AS createdAt, g.archived AS archived,
+               g.createdAt AS createdAt, g.archived AS archived, g.spaceId AS spaceId,
                COALESCE(SUM(CASE WHEN t.kind = 'INCOME' THEN t.amountMinor ELSE 0 END), 0) AS incomeMinor,
                COALESCE(SUM(CASE WHEN t.kind = 'EXPENSE' THEN t.amountMinor ELSE 0 END), 0) AS expenseMinor,
-               COUNT(t.id) AS movementCount,
+               COUNT(DISTINCT t.id) AS movementCount,
                MIN(t.date) AS firstDate,
                MAX(t.date) AS lastDate
         FROM movement_groups g
-        LEFT JOIN transactions t
-          ON t.groupId = g.id AND t.transferId IS NULL AND t.tradeId IS NULL
+        LEFT JOIN report_rows t ON t.groupId = g.id
         WHERE g.id = :id
         GROUP BY g.id
         """,
@@ -77,6 +77,35 @@ interface GroupDao {
     suspend fun deleteById(id: Long)
 
     /** Only for a restore, which replaces everything (`DECISIONS.md` D21). */
+    @Query("SELECT * FROM movement_groups WHERE spaceId = :spaceId LIMIT 1")
+    suspend fun ofSpace(spaceId: String): GroupEntity?
+
+    @Query("SELECT * FROM group_limits ORDER BY id")
+    suspend fun allLimits(): List<GroupLimitEntity>
+
+    @Query("SELECT * FROM group_limits WHERE groupId = :groupId AND currency = :currency")
+    fun observeLimits(
+        groupId: Long,
+        currency: String,
+    ): Flow<List<GroupLimitEntity>>
+
+    @Query("DELETE FROM group_limits WHERE groupId = :groupId AND categoryId IS :categoryId AND currency = :currency")
+    suspend fun deleteLimit(
+        groupId: Long,
+        categoryId: Long?,
+        currency: String,
+    )
+
+    @Insert
+    suspend fun insertLimit(limit: GroupLimitEntity)
+
+    /** Replaces the limit there was. A null category escapes the unique index, so both are one write. */
+    @Transaction
+    suspend fun setLimit(limit: GroupLimitEntity) {
+        deleteLimit(limit.groupId, limit.categoryId, limit.currency)
+        if (limit.amountMinor > 0) insertLimit(limit)
+    }
+
     @Query("DELETE FROM movement_groups")
     suspend fun deleteAll()
 }
@@ -89,6 +118,7 @@ data class GroupTotals(
     val endDate: LocalDate?,
     val createdAt: Instant,
     val archived: Boolean,
+    val spaceId: String?,
     val incomeMinor: Long,
     val expenseMinor: Long,
     val movementCount: Int,

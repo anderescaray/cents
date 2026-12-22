@@ -32,4 +32,6 @@ data class GroupEntity(
     val createdAt: Instant,
     @ColumnInfo(defaultValue = "0")
     val archived: Boolean = false,
+    /** The shared space it mirrors, and null for a group of the owner's own. */
+    val spaceId: String? = null,
 )

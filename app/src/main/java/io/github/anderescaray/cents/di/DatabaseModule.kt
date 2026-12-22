@@ -14,13 +14,17 @@ import io.github.anderescaray.cents.data.local.dao.CategoryDao
 import io.github.anderescaray.cents.data.local.dao.GroupDao
 import io.github.anderescaray.cents.data.local.dao.HoldingDao
 import io.github.anderescaray.cents.data.local.dao.HoldingValueDao
+import io.github.anderescaray.cents.data.local.dao.PotDao
 import io.github.anderescaray.cents.data.local.dao.RecurringRuleDao
 import io.github.anderescaray.cents.data.local.dao.RuleReminderDao
+import io.github.anderescaray.cents.data.local.dao.SharedDao
 import io.github.anderescaray.cents.data.local.dao.TradeDao
 import io.github.anderescaray.cents.data.local.dao.TransactionDao
 import io.github.anderescaray.cents.data.local.migration.ALL_MIGRATIONS
 import javax.inject.Singleton
 
+/** Over detekt's function limit for the reason `CentsDatabase` is: one provider per DAO. */
+@Suppress("TooManyFunctions")
 @Module
 @InstallIn(SingletonComponent::class)
 object DatabaseModule {
@@ -68,4 +72,10 @@ object DatabaseModule {
 
     @Provides
     fun provideGroupDao(database: CentsDatabase): GroupDao = database.groupDao()
+
+    @Provides
+    fun providePotDao(database: CentsDatabase): PotDao = database.potDao()
+
+    @Provides
+    fun provideSharedDao(database: CentsDatabase): SharedDao = database.sharedDao()
 }

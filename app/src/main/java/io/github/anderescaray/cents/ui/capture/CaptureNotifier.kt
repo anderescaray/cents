@@ -68,6 +68,7 @@ class CaptureNotifier
                     ).setContentText(body)
                     .setStyle(NotificationCompat.BigTextStyle().bigText(body))
                     .setContentIntent(intentFor(outcome.transactionId))
+                    .addAction(0, context.getString(R.string.sh_split), intentFor(outcome.transactionId, share = true))
                     .build()
             NotificationManagerCompat.from(context).notify("capture:${outcome.transactionId}", 0, notification)
         }
@@ -135,12 +136,16 @@ class CaptureNotifier
                 .setOnlyAlertOnce(true)
         }
 
-        private fun intentFor(transactionId: Long): PendingIntent {
+        private fun intentFor(
+            transactionId: Long,
+            share: Boolean = false,
+        ): PendingIntent {
             val intent =
                 Intent(appContext, MainActivity::class.java).apply {
-                    action = "$EXTRA_OPEN_CAPTURED.$transactionId"
+                    action = "$EXTRA_OPEN_CAPTURED.$transactionId.$share"
                     flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
                     putExtra(EXTRA_OPEN_CAPTURED, transactionId)
+                    putExtra(EXTRA_SHARE_CAPTURED, share)
                 }
             return PendingIntent.getActivity(
                 appContext,
@@ -177,6 +182,7 @@ class CaptureNotifier
         }
 
         companion object {
+            const val EXTRA_SHARE_CAPTURED = "io.github.anderescaray.cents.SHARE_CAPTURED_TRANSACTION"
             const val EXTRA_OPEN_CAPTURED = "io.github.anderescaray.cents.OPEN_CAPTURED_TRANSACTION"
             internal const val CHANNEL_ID = "captured_movements"
             internal const val ACTION_UNDO = "io.github.anderescaray.cents.UNDO_CAPTURE_MATCH"

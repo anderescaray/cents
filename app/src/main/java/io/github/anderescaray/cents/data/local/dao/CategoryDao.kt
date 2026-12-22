@@ -20,6 +20,9 @@ interface CategoryDao {
     @Query("SELECT * FROM categories WHERE parentId = :parentId ORDER BY sortOrder, name")
     fun observeChildren(parentId: Long): Flow<List<CategoryEntity>>
 
+    @Query("SELECT * FROM categories WHERE name = :name AND kind = 'EXPENSE' AND archived = 0 LIMIT 1")
+    suspend fun expenseCalled(name: String): CategoryEntity?
+
     @Query("SELECT * FROM categories WHERE id = :id")
     suspend fun findById(id: Long): CategoryEntity?
 

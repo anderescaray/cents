@@ -97,6 +97,7 @@ fun TransactionEntity.toDomain(): Transaction =
         tradeId = tradeId,
         ruleId = ruleId,
         groupId = groupId,
+        potId = potId,
     )
 
 fun Transaction.toEntity(
@@ -116,6 +117,7 @@ fun Transaction.toEntity(
         tradeId = tradeId,
         ruleId = ruleId,
         groupId = groupId,
+        potId = potId,
         createdAt = createdAt,
         updatedAt = updatedAt,
     )
@@ -144,6 +146,9 @@ fun TransactionWithNames.toDomain(): TransactionDetails =
         tradeHoldingId = tradeHoldingId,
         tradeResult = tradeResult,
         groupName = groupName,
+        linkSpaceId = linkSpaceId,
+        linkRole = linkRole,
+        refunded = refundedMinor.takeIf { it > 0 }?.let { Money(it, currency) },
     )
 
 fun PeriodTotals.toSummary(currency: String): PeriodSummary =

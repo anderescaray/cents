@@ -265,6 +265,7 @@ class RoomTransactionRepository
             database.withTransaction {
                 transactionDao.findById(id)?.toDomain()?.copy(
                     allocations = transactionDao.allocations(id).map { it.toDomain() },
+                    link = database.sharedDao().linkOf(id),
                 )
             }
 
@@ -318,6 +319,7 @@ class RoomTransactionRepository
                     val row = restored.toEntity(createdAt = now, updatedAt = now)
                     val id = transactionDao.insert(if (missing) row.copy(categoryId = null) else row)
                     if (!missing) database.writeAllocations(id, restored.allocations)
+                    restored.link?.let { database.sharedDao().restore(id, it) }
                 }
             }
         }
@@ -334,6 +336,7 @@ class RoomTransactionRepository
             copy(
                 groupId = groupId?.takeIf { database.groupDao().findById(it) != null },
                 ruleId = ruleId?.takeIf { database.recurringRuleDao().findById(it) != null },
+                potId = potId?.takeIf { database.potDao().find(it) != null },
                 categoryId = categoryId?.takeIf { database.categoryDao().findById(it) != null },
             )
     }

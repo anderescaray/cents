@@ -260,7 +260,7 @@ private fun FormBody(
 
         DetailChips(state = state, onDate = choices::date, onGroup = choices::group)
 
-        state.savedExpense?.let { shareExpense(it) }
+        state.savedMovement?.let { shareExpense(it) }
 
         NoteField(
             note = state.note,

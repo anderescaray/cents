@@ -284,8 +284,8 @@ straightened. A drill-down with one account chosen shows only that account.
 ### R4 · Income and expenses
 
 Under the chart the latest column is described. Tap an older column: it is the one drawn in full,
-and **Show movements** opens that month. **Saved** shows green and red columns; **Quarters**,
-**Years** and **24** change the columns without labels overlapping.
+and **Show movements** opens that month. **Saved** shows green and red columns; **Months**,
+**Quarters** and **Years** draw 12, 8 and 5 columns without labels overlapping.
 
 > **Wrong looks like** the chart scrolling instead of selecting. No test can check this tap.
 

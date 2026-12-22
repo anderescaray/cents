@@ -2,12 +2,10 @@ package io.github.anderescaray.cents.ui.feature.reports.section
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -26,7 +24,6 @@ import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.patrykandpatrick.vico.compose.cartesian.CartesianChartHost
@@ -85,22 +82,21 @@ enum class FlowMode {
 /**
  * Income against expenses over time, a column per month, quarter or year.
  *
- * Three choices sit on the chart itself. **What** it shows: income beside expenses, or one
+ * Two choices sit on the chart itself. **What** it shows: income beside expenses, or one
  * column of what was saved, green when something was left and red when more went out than came
- * in. **How long** a column is: a month, a quarter or a year. **How many** columns: 6, 12 or 24.
+ * in. **How long** a column is: a month, a quarter or a year, which also settles how many there are.
  *
  * **Tapping a column says what it holds** underneath: its income, its expenses and what was
  * saved or overspent, with the way into its movements. The latest column with something in
  * it is the one shown until another is tapped, and TalkBack moves between columns with two
  * custom actions, since it cannot reach the chart's taps. The figures are under the chart
- * rather than in a list of every month, which at 24 columns would be longer than the rest of
- * the tab.
+ * rather than in a list of every month, which would be longer than the rest of the tab.
  */
 data class MonthlyFlowSection(
     val flow: IncomeAndExpenses,
     /**
-     * Held on the state for the same reason the category trend's choice is: the size and count
-     * change what is read from the database, so they live in the source, and this is a stable
+     * Held on the state for the same reason the category trend's choice is: the size
+     * changes what is read from the database, so it lives in the source, and this is a stable
      * instance from it so two states still compare equal.
      */
     val onReshape: (FlowShape) -> Unit,
@@ -112,7 +108,7 @@ data class MonthlyFlowSection(
         var mode by rememberSaveable { mutableStateOf(FlowMode.IN_AND_OUT) }
         val buckets = flow.buckets
         // Back to the latest column with something in it whenever the columns themselves
-        // change: another size or count, another period, another account. December is the
+        // change: another size, another period, another account. December is the
         // last column of a year read in September, and a way into an empty list is no default.
         var selected by rememberSaveable(flow.scope, flow.shape) {
             mutableIntStateOf(buckets.indexOfLast { !it.isEmpty }.takeIf { it >= 0 } ?: buckets.lastIndex)
@@ -151,7 +147,7 @@ data class MonthlyFlowSection(
                 FlowLegend(mode)
             }
             // Below the answer rather than above it: how the chart is cut is the question asked
-            // least, and three rows of controls first pushed the figures off the card.
+            // least, and rows of controls first pushed the figures off the card.
             Column(Modifier.padding(vertical = CentsDimens.spacingM)) {
                 FlowControls(mode = mode, onMode = { mode = it }, shape = flow.shape, onReshape = onReshape)
             }
@@ -170,7 +166,6 @@ data class MonthlyFlowSection(
         const val KEY = "flow"
         const val MODE_TAG = "flow-mode"
         const val SIZE_TAG = "flow-size"
-        const val COUNT_TAG = "flow-count"
         const val OPEN_TAG = "flow-open"
     }
 }
@@ -196,7 +191,7 @@ class MonthlyFlowSectionSource
                 .map { MonthlyFlowSection(it, reshape) }
     }
 
-/** The three choices: what the columns show, how long each is, and how many there are. */
+/** The two choices: what the columns show, and how long each is. */
 @Composable
 private fun FlowControls(
     mode: FlowMode,
@@ -225,23 +220,13 @@ private fun FlowControls(
         modifier = margin.testTag(MonthlyFlowSection.MODE_TAG),
     )
     Spacer(Modifier.height(CentsDimens.spacingS))
-    Row(margin) {
-        CentsSegmentedControl(
-            options = FlowBucketSize.entries,
-            selected = shape.size,
-            onSelect = { onReshape(shape.copy(size = it)) },
-            label = { sizeLabels.getValue(it) },
-            modifier = Modifier.weight(SIZE_CONTROL_WEIGHT).testTag(MonthlyFlowSection.SIZE_TAG),
-        )
-        Spacer(Modifier.width(CentsDimens.spacingS))
-        CentsSegmentedControl(
-            options = FlowShape.COUNTS,
-            selected = shape.count,
-            onSelect = { onReshape(shape.copy(count = it)) },
-            label = { it.toString() },
-            modifier = Modifier.weight(1f).testTag(MonthlyFlowSection.COUNT_TAG),
-        )
-    }
+    CentsSegmentedControl(
+        options = FlowBucketSize.entries,
+        selected = shape.size,
+        onSelect = { onReshape(FlowShape(it)) },
+        label = { sizeLabels.getValue(it) },
+        modifier = margin.testTag(MonthlyFlowSection.SIZE_TAG),
+    )
 }
 
 /**
@@ -358,12 +343,8 @@ internal fun FlowChart(
             buckets.map { it.whole.from.format(formatter) }
         }
     val labelStyle = TextStyle(color = labelColor, fontSize = AXIS_LABEL_SIZE)
-    val width = if (buckets.size > FlowShape.DEFAULT_COUNT) NARROW_COLUMN_WIDTH else COLUMN_WIDTH
     val columns =
-        remember(selected, positive, destructive, width) { FlowColumns(selected, positive, destructive, width) }
-    // Every other label once there are more columns than fit a name each.
-    val labelSpacing = if (buckets.size > FlowShape.DEFAULT_COUNT) 2 else 1
-    val itemPlacer = remember(labelSpacing) { HorizontalAxis.ItemPlacer.aligned(spacing = { labelSpacing }) }
+        remember(selected, positive, destructive) { FlowColumns(selected, positive, destructive) }
     // Vico hands taps to a marker controller, and only when the chart has a marker, so the
     // marker is one that draws nothing and the controller reports which column was tapped.
     val marker = remember { object : CartesianMarker {} }
@@ -386,13 +367,12 @@ internal fun FlowChart(
                             CartesianValueFormatter { _, value, _ ->
                                 labels.getOrElse(value.toInt()) { "" }
                             },
-                        itemPlacer = itemPlacer,
                     ),
                 marker = marker,
                 markerController = controller,
             ),
         modelProducer = producer,
-        // Every column in the card at once: 24 of them scrolled sideways hid most of the answer.
+        // Every column in the card at once: scrolling sideways hid most of the answer.
         scrollState = rememberFixedScroll(),
         zoomState = rememberFitZoom(),
         modifier = modifier.fillMaxWidth().height(COLUMN_CHART_HEIGHT),
@@ -437,12 +417,11 @@ private class FlowColumns(
     private val selected: Int,
     positive: Color,
     destructive: Color,
-    width: Dp,
 ) : ColumnCartesianLayer.ColumnProvider {
-    private val green = LineComponent(Fill(positive), width)
-    private val red = LineComponent(Fill(destructive), width)
-    private val fadedGreen = LineComponent(Fill(positive.copy(alpha = FADED_ALPHA)), width)
-    private val fadedRed = LineComponent(Fill(destructive.copy(alpha = FADED_ALPHA)), width)
+    private val green = LineComponent(Fill(positive), COLUMN_WIDTH)
+    private val red = LineComponent(Fill(destructive), COLUMN_WIDTH)
+    private val fadedGreen = LineComponent(Fill(positive.copy(alpha = FADED_ALPHA)), COLUMN_WIDTH)
+    private val fadedRed = LineComponent(Fill(destructive.copy(alpha = FADED_ALPHA)), COLUMN_WIDTH)
 
     override fun getColumn(
         entry: ColumnCartesianLayerModel.Entry,
@@ -507,7 +486,6 @@ private fun FlowBucketSize.titlePattern(): String =
 
 private val COLUMN_CHART_HEIGHT = 180.dp
 private val COLUMN_WIDTH = 10.dp
-private val NARROW_COLUMN_WIDTH = 6.dp
 private val AXIS_LABEL_SIZE = 11.sp
 private const val FADED_ALPHA = 0.35f
 
@@ -516,4 +494,3 @@ private const val CUT_DAY_PATTERN = "d MMM"
 
 /** Which mode the numbers in a chart model were drawn for. */
 private val FLOW_MODE_KEY = ExtraStore.Key<FlowMode>()
-private const val SIZE_CONTROL_WEIGHT = 1.6f

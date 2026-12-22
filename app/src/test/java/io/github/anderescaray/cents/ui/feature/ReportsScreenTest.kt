@@ -372,7 +372,7 @@ class ReportsScreenTest {
     }
 
     @Test
-    fun `choosing quarters or a count asks the source for other columns`() {
+    fun `choosing quarters or years asks the source for other columns`() {
         val asked = mutableListOf<FlowShape>()
         setContent(
             ReportsUiState(
@@ -383,14 +383,11 @@ class ReportsScreenTest {
         )
 
         selectIn(MonthlyFlowSection.SIZE_TAG, "Quarters")
-        selectIn(MonthlyFlowSection.COUNT_TAG, "24")
+        selectIn(MonthlyFlowSection.SIZE_TAG, "Years")
 
-        // Each choice is reported on the shape the state carries. A real source would then
-        // replace the state; this fake one does not, so the count arrives with months.
-        assertEquals(
-            listOf(FlowShape(FlowBucketSize.QUARTER), FlowShape(FlowBucketSize.MONTH, count = 24)),
-            asked,
-        )
+        assertEquals(listOf(FlowShape(FlowBucketSize.QUARTER), FlowShape(FlowBucketSize.YEAR)), asked)
+        // Each size settles how many columns there are.
+        assertEquals(listOf(8, 5), asked.map { it.count })
     }
 
     @Test

@@ -4,10 +4,13 @@ import java.time.LocalDate
 import java.time.YearMonth
 
 /** How long one column of the income-and-expenses chart is. */
-enum class FlowBucketSize {
-    MONTH,
-    QUARTER,
-    YEAR,
+enum class FlowBucketSize(
+    /** How many the chart draws: a year of months, two of quarters, and five years. */
+    val columns: Int,
+) {
+    MONTH(columns = 12),
+    QUARTER(columns = 8),
+    YEAR(columns = 5),
     ;
 
     /** The whole month, quarter or year [date] falls in. */
@@ -40,21 +43,14 @@ enum class FlowBucketSize {
 /**
  * What the chart is asked to draw: columns of [size], and [count] of them.
  *
- * Chosen on the chart itself rather than taken from the period control, because the
+ * The size is chosen on the chart itself rather than taken from the period control, because the
  * question is a different one. The period says *which stretch*; this says *how finely to cut
  * the time around it*, and "the last twelve months" is worth asking with a month selected.
  */
 data class FlowShape(
     val size: FlowBucketSize = FlowBucketSize.MONTH,
-    val count: Int = DEFAULT_COUNT,
-) {
-    companion object {
-        const val DEFAULT_COUNT = 12
-
-        /** The counts offered on the chart. */
-        val COUNTS = listOf(6, DEFAULT_COUNT, 24)
-    }
-}
+    val count: Int = size.columns,
+)
 
 /**
  * One column: a month, a quarter or a year.

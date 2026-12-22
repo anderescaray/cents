@@ -27,9 +27,10 @@ private const val QR_SIZE = 640
 fun InviteQr(code: String) {
     val bitmap by produceState<ImageBitmap?>(null, code) {
         value = null
-        value = withContext(Dispatchers.Default) {
-            BarcodeEncoder().encodeBitmap(code, BarcodeFormat.QR_CODE, QR_SIZE, QR_SIZE).asImageBitmap()
-        }
+        value =
+            withContext(Dispatchers.Default) {
+                BarcodeEncoder().encodeBitmap(code, BarcodeFormat.QR_CODE, QR_SIZE, QR_SIZE).asImageBitmap()
+            }
     }
     bitmap?.let { Image(it, stringResource(R.string.sharing_qr), Modifier.size(208.dp)) }
 }
@@ -37,9 +38,13 @@ fun InviteQr(code: String) {
 @Composable
 fun ScanInvite(onCode: (String) -> Unit) {
     val prompt = stringResource(R.string.sharing_scan)
-    val scanner = rememberLauncherForActivityResult(ScanContract()) { result ->
-        result.contents?.trim()?.takeIf { it.isNotBlank() }?.let(onCode)
-    }
+    val scanner =
+        rememberLauncherForActivityResult(ScanContract()) { result ->
+            result.contents
+                ?.trim()
+                ?.takeIf { it.isNotBlank() }
+                ?.let(onCode)
+        }
     CentsButton(
         text = prompt,
         style = ButtonStyle.TINTED,

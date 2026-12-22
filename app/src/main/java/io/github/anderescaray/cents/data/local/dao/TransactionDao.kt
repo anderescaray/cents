@@ -57,7 +57,6 @@ interface TransactionDao {
     @Insert
     suspend fun insertAllocations(rows: List<AllocationEntity>)
 
-
     @Query("SELECT * FROM transactions ORDER BY date DESC, id DESC")
     fun observeAll(): Flow<List<TransactionEntity>>
 

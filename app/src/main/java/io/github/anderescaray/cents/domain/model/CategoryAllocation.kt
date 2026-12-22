@@ -10,12 +10,13 @@ internal fun List<CategoryAllocation>.covers(
     primary: Long?,
     total: Long,
 ): Boolean {
-    if (isEmpty()) return true
-    if (size < 2 || first().categoryId != primary || distinctBy { it.categoryId }.size != size) return false
     var remainder = total
-    for (part in this) {
-        if (part.amountMinor <= 0 || part.amountMinor > remainder) return false
-        remainder -= part.amountMinor
-    }
-    return remainder == 0L
+    return isEmpty() || (
+        size >= 2 && first().categoryId == primary && distinctBy { it.categoryId }.size == size &&
+            all { part ->
+                val valid = part.amountMinor in 1..remainder
+                if (valid) remainder -= part.amountMinor
+                valid
+            } && remainder == 0L
+    )
 }

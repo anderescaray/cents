@@ -8,31 +8,31 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import io.github.anderescaray.cents.R
+import io.github.anderescaray.cents.household.HouseholdPanel
+import io.github.anderescaray.cents.ui.components.CentsAlert
+import io.github.anderescaray.cents.ui.components.CentsBackButton
 import io.github.anderescaray.cents.ui.components.CentsButton
 import io.github.anderescaray.cents.ui.components.CentsCard
 import io.github.anderescaray.cents.ui.components.CentsChip
+import io.github.anderescaray.cents.ui.components.CentsLargeTitleScaffold
 import io.github.anderescaray.cents.ui.components.CentsListRow
 import io.github.anderescaray.cents.ui.components.CentsSegmentedControl
 import io.github.anderescaray.cents.ui.components.CentsSheet
 import io.github.anderescaray.cents.ui.components.CentsTextField
-import io.github.anderescaray.cents.ui.theme.CentsTheme
-import io.github.anderescaray.cents.ui.util.AmountEntry
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.saveable.rememberSaveable
-import io.github.anderescaray.cents.household.HouseholdPanel
-import io.github.anderescaray.cents.ui.components.CentsAlert
-import io.github.anderescaray.cents.ui.components.CentsBackButton
-import io.github.anderescaray.cents.ui.components.CentsLargeTitleScaffold
 import io.github.anderescaray.cents.ui.components.RoundIconButton
 import io.github.anderescaray.cents.ui.components.UndoBanner
+import io.github.anderescaray.cents.ui.theme.CentsTheme
+import io.github.anderescaray.cents.ui.util.AmountEntry
 import kotlinx.coroutines.delay
 
 @Composable
@@ -59,18 +59,7 @@ internal fun SpaceScreen(
             RoundIconButton(R.drawable.ic_tab_settings, stringResource(R.string.sh_manage), { settings = true })
         },
     ) {
-        item("participants") {
-            Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                CentsChip(space.members.values.joinToString(), { settings = true })
-                if (!space.isHouse) {
-                    Options(listOf(R.string.sh_expenses, R.string.sh_balances, R.string.sh_reports), page) { page = it }
-                    if (page == 0) {
-                        Heading(stringResource(R.string.sh_total, euros(total)))
-                        CentsButton(stringResource(R.string.sh_expense), { adding = true })
-                    }
-                }
-            }
-        }
+        item("participants") { SpaceHeader(space, page, total, { settings = true }, { page = it }, { adding = true }) }
         if (space.isHouse) {
             item("home") {
                 Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -104,16 +93,7 @@ internal fun SpaceScreen(
     if (adding) {
         ExpenseForm(space, book.selfId, { adding = false }) { expense -> vm.change(space) { it.save(expense) } }
     }
-    removed?.let { expense ->
-        LaunchedEffect(expense) {
-            delay(5_000)
-            removed = null
-        }
-        UndoBanner(stringResource(R.string.sh_removed), {
-            vm.change(space) { it.save(expense) }
-            removed = null
-        }, Modifier.padding(top = 72.dp))
-    }
+    RemovalUndo(removed, { removed = null }) { expense -> vm.change(space) { it.save(expense) } }
 }
 
 @Composable
@@ -127,11 +107,12 @@ private fun ExpenseRow(
     var editing by remember { mutableStateOf(false) }
     var deleting by remember { mutableStateOf(false) }
     val payer = space.members.getValue(expense.payer)
-    val title = if (expense.settlement) {
-        stringResource(R.string.sh_direction, payer, space.members.getValue(expense.shares.keys.first()))
-    } else {
-        expense.title
-    }
+    val title =
+        if (expense.settlement) {
+            stringResource(R.string.sh_direction, payer, space.members.getValue(expense.shares.keys.first()))
+        } else {
+            expense.title
+        }
     CentsCard(Modifier.padding(horizontal = 16.dp)) {
         CentsListRow(
             title = title,
@@ -164,7 +145,10 @@ private fun ExpenseRow(
 }
 
 @Composable
-private fun Payments(space: Space, vm: SharedViewModel) {
+private fun Payments(
+    space: Space,
+    vm: SharedViewModel,
+) {
     var selected by remember { mutableStateOf<Payment?>(null) }
     val payments = remember(space) { space.payments() }
     CentsCard(Modifier.padding(horizontal = 16.dp)) {
@@ -174,7 +158,12 @@ private fun Payments(space: Space, vm: SharedViewModel) {
         Heading(stringResource(if (payments.isEmpty()) R.string.sh_square else R.string.sh_settle))
         payments.forEach { payment ->
             CentsListRow(
-                title = stringResource(R.string.sh_direction, space.members.getValue(payment.from), space.members.getValue(payment.to)),
+                title =
+                    stringResource(
+                        R.string.sh_direction,
+                        space.members.getValue(payment.from),
+                        space.members.getValue(payment.to),
+                    ),
                 value = euros(payment.cents),
                 onClick = { selected = payment },
                 showChevron = true,
@@ -185,7 +174,13 @@ private fun Payments(space: Space, vm: SharedViewModel) {
         var amount by remember(payment) { mutableStateOf(AmountEntry.fromMinorUnits(payment.cents)) }
         val value = AmountEntry.toMinorUnits(amount)
         Form(R.string.sh_settle, { selected = null }) {
-            Heading(stringResource(R.string.sh_direction, space.members.getValue(payment.from), space.members.getValue(payment.to)))
+            Heading(
+                stringResource(
+                    R.string.sh_direction,
+                    space.members.getValue(payment.from),
+                    space.members.getValue(payment.to),
+                ),
+            )
             AmountField(amount, { amount = it }, stringResource(R.string.sh_amount))
             CentsButton(
                 stringResource(R.string.sh_paid),
@@ -203,7 +198,13 @@ private fun Payments(space: Space, vm: SharedViewModel) {
 }
 
 @Composable
-private fun Report(space: Space, self: String, purchases: List<SharedExpense>, total: Long, vm: SharedViewModel) {
+private fun Report(
+    space: Space,
+    self: String,
+    purchases: List<SharedExpense>,
+    total: Long,
+    vm: SharedViewModel,
+) {
     var editing by remember { mutableStateOf(false) }
     val mine = purchases.sumOf { it.shares[self] ?: 0L }
     CentsCard(Modifier.padding(horizontal = 16.dp)) {
@@ -227,10 +228,57 @@ private fun Report(space: Space, self: String, purchases: List<SharedExpense>, t
             AmountField(personal, { personal = it }, stringResource(R.string.sh_amount))
             CentsButton(stringResource(R.string.sh_save), {
                 vm.change(space) {
-                    it.copy(budget = AmountEntry.toMinorUnits(group), personalBudget = AmountEntry.toMinorUnits(personal))
+                    it.copy(
+                        budget = AmountEntry.toMinorUnits(group),
+                        personalBudget = AmountEntry.toMinorUnits(personal),
+                    )
                 }
                 editing = false
             })
         }
+    }
+}
+
+@Composable
+private fun SpaceHeader(
+    space: Space,
+    page: Int,
+    total: Long,
+    settings: () -> Unit,
+    switch: (Int) -> Unit,
+    add: () -> Unit,
+) {
+    androidx.compose.runtime.key(space.id) {
+        Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            CentsChip(space.members.values.joinToString(), { settings() })
+            if (!space.isHouse) {
+                Options(
+                    listOf(R.string.sh_expenses, R.string.sh_balances, R.string.sh_reports),
+                    page,
+                ) { switch(it) }
+                if (page == 0) {
+                    Heading(stringResource(R.string.sh_total, euros(total)))
+                    CentsButton(stringResource(R.string.sh_expense), { add() })
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun RemovalUndo(
+    removed: SharedExpense?,
+    clear: () -> Unit,
+    restore: (SharedExpense) -> Unit,
+) {
+    removed?.let { expense ->
+        LaunchedEffect(expense) {
+            delay(5_000)
+            clear()
+        }
+        UndoBanner(stringResource(R.string.sh_removed), {
+            restore(expense)
+            clear()
+        }, Modifier.padding(top = 72.dp))
     }
 }

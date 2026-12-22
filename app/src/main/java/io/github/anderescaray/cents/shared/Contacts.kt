@@ -16,7 +16,11 @@ import io.github.anderescaray.cents.ui.components.CentsListRow
 import io.github.anderescaray.cents.ui.components.CentsTextField
 
 @Composable
-internal fun Contacts(book: SharedBook, vm: SharedViewModel, open: (String) -> Unit) {
+internal fun Contacts(
+    book: SharedBook,
+    vm: SharedViewModel,
+    open: (String) -> Unit,
+) {
     var selected by rememberSaveable { mutableStateOf<String?>(null) }
     var name by rememberSaveable { mutableStateOf("") }
     val people = book.people()
@@ -26,8 +30,15 @@ internal fun Contacts(book: SharedBook, vm: SharedViewModel, open: (String) -> U
         CentsTextField(name, { name = it }, stringResource(R.string.sh_member_name))
         CentsChip(stringResource(R.string.sh_add_member), {
             if (name.isNotBlank()) {
-                val space = Space(newId(), name.trim(), mapOf(book.selfId to self, newId() to name.trim()), direct = true)
-                vm.perform({ name = ""; open(it) }) { add(space); space.id }
+                val space =
+                    Space(newId(), name.trim(), mapOf(book.selfId to self, newId() to name.trim()), direct = true)
+                vm.perform({
+                    name = ""
+                    open(it)
+                }) {
+                    add(space)
+                    space.id
+                }
             }
         })
         people.keys.groupBy(book::contact).forEach { (id, ids) ->
@@ -51,7 +62,10 @@ internal fun Contacts(book: SharedBook, vm: SharedViewModel, open: (String) -> U
                         val contact = ids.first()
                         val members = mapOf(book.selfId to self, contact to people.getValue(contact))
                         val space = Space(newId(), direct, members, direct = true)
-                        vm.perform(open) { add(space); space.id }
+                        vm.perform(open) {
+                            add(space)
+                            space.id
+                        }
                     })
                 }
                 ContactLinks(book, vm, id, ids)
@@ -61,16 +75,27 @@ internal fun Contacts(book: SharedBook, vm: SharedViewModel, open: (String) -> U
 }
 
 @Composable
-private fun ContactLinks(book: SharedBook, vm: SharedViewModel, id: String, ids: List<String>) {
+private fun ContactLinks(
+    book: SharedBook,
+    vm: SharedViewModel,
+    id: String,
+    ids: List<String>,
+) {
     val people = book.people()
     ids.filter { it != id }.forEach { alias ->
         CentsListRow(people.getValue(alias), subtitle = stringResource(R.string.sh_unlink), onClick = {
-            vm.perform { associate(alias, null); alias }
+            vm.perform {
+                associate(alias, null)
+                alias
+            }
         })
     }
     people.keys.filter { it != id && book.contact(it) == it }.forEach { to ->
         CentsListRow(people.getValue(to), subtitle = stringResource(R.string.sh_link), onClick = {
-            vm.perform { associate(id, to); to }
+            vm.perform {
+                associate(id, to)
+                to
+            }
         })
     }
 }

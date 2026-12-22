@@ -86,7 +86,11 @@ private fun AllocationFields(
     }
     parts.dropLast(1).forEach { part ->
         val id = part.categoryId
-        val name = state.categories.firstOrNull { it.id == id }?.name.orEmpty()
+        val name =
+            state.categories
+                .firstOrNull { it.id == id }
+                ?.name
+                .orEmpty()
         Text(name, style = CentsTheme.typography.footnote)
         CentsTextField(
             value = AmountEntry.toTypedText(inputs.getValue(id)),
@@ -97,7 +101,11 @@ private fun AllocationFields(
         )
     }
     val last = parts.last()
-    val name = state.categories.firstOrNull { it.id == last.categoryId }?.name.orEmpty()
+    val name =
+        state.categories
+            .firstOrNull { it.id == last.categoryId }
+            ?.name
+            .orEmpty()
     val remainder = MoneyFormatter.format(Money(last.amountMinor, state.currency))
     Text(stringResource(R.string.split_remainder, name, remainder), style = CentsTheme.typography.body)
     if (!state.splitValid()) {

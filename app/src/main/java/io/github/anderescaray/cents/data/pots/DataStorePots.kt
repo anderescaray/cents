@@ -71,13 +71,12 @@ private fun PotSummary.replacing(
     after: SavingsPot?,
 ): List<SavingsPot>? {
     val id = before?.id ?: after?.id ?: return null
-    if (pots.find { it.id == id } != before) return null
+    val stale = pots.find { it.id == id } != before
     val previous = before?.reserved(balance.currency) ?: Money.zero(balance.currency)
     val updated = after?.reserved(balance.currency) ?: Money.zero(balance.currency)
-    if (updated.isNegative || (updated.minorUnits > previous.minorUnits && (free + previous - updated).isNegative)) {
-        return null
-    }
+    val exceedsFree = updated.minorUnits > previous.minorUnits && (free + previous - updated).isNegative
     return when {
+        stale || updated.isNegative || exceedsFree -> null
         after == null -> pots.filterNot { it.id == id }
         before == null -> pots + after
         else -> pots.map { if (it.id == id) after else it }

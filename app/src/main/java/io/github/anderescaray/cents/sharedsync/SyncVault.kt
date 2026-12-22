@@ -13,14 +13,18 @@ import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 
 // Access is serialized by SharedSync. Project changes must never send another project's tokens.
-internal class SyncVault(context: Context, suffix: String = "") {
+internal class SyncVault(
+    context: Context,
+    suffix: String = "",
+) {
     private val alias = "cents-sync-${BuildConfig.SYNC_PROJECT}$suffix"
     private val file = AtomicFile(context.noBackupFilesDir.resolve(alias))
     private val key by lazy {
         val store = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
         store.getKey(alias, null) as? SecretKey ?: KeyGenerator.getInstance("AES", "AndroidKeyStore").run {
             init(
-                KeyGenParameterSpec.Builder(alias, KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT)
+                KeyGenParameterSpec
+                    .Builder(alias, KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT)
                     .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
                     .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
                     .build(),
@@ -40,7 +44,11 @@ internal class SyncVault(context: Context, suffix: String = "") {
 
     operator fun get(name: String): String? = values[name]
 
-    fun linked(): Set<String> = values.keys.filter { it.startsWith("key/") }.map { it.removePrefix("key/") }.toSet()
+    fun linked(): Set<String> =
+        values.keys
+            .filter { it.startsWith("key/") }
+            .map { it.removePrefix("key/") }
+            .toSet()
 
     operator fun set(
         name: String,

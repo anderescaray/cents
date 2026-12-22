@@ -36,22 +36,32 @@ internal data class HouseContext(
 )
 
 private val cash = listOf(HouseKind.EXPENSE, HouseKind.INCOME, HouseKind.TRANSFER, HouseKind.BUDGET)
-private val memberActions = listOf(
-    HouseKind.DEPOSIT, HouseKind.ADVANCE, HouseKind.PLAN, HouseKind.REFUND,
-    HouseKind.WAIVE, HouseKind.PERSONAL, HouseKind.REPAY,
-)
+private val memberActions =
+    listOf(
+        HouseKind.DEPOSIT,
+        HouseKind.ADVANCE,
+        HouseKind.PLAN,
+        HouseKind.REFUND,
+        HouseKind.WAIVE,
+        HouseKind.PERSONAL,
+        HouseKind.REPAY,
+    )
 private val potActions = listOf(HouseKind.POT, HouseKind.RESERVE, HouseKind.RELEASE, HouseKind.CLOSE_POT)
-private val sections = mapOf(
-    R.string.hh_transaction to cash,
-    R.string.hh_members to memberActions,
-    R.string.hh_savings to potActions,
-)
+private val sections =
+    mapOf(
+        R.string.hh_transaction to cash,
+        R.string.hh_members to memberActions,
+        R.string.hh_savings to potActions,
+    )
 private val categorized = setOf(HouseKind.ADVANCE, HouseKind.EXPENSE, HouseKind.BUDGET)
-private val zeroAllowed = setOf(HouseKind.BUDGET, HouseKind.PLAN, HouseKind.CLOSE_POT, HouseKind.POT)
+
 private val potRequired = setOf(HouseKind.RESERVE, HouseKind.RELEASE, HouseKind.CLOSE_POT)
 
 @Composable
-internal fun OpeningForm(today: LocalDate, submit: (HouseEntry) -> Unit) {
+internal fun OpeningForm(
+    today: LocalDate,
+    submit: (HouseEntry) -> Unit,
+) {
     var name by rememberSaveable { mutableStateOf("") }
     var raw by rememberSaveable { mutableStateOf("") }
     CentsTextField(name, { name = it }, stringResource(R.string.hh_account_name))
@@ -67,7 +77,11 @@ internal fun OpeningForm(today: LocalDate, submit: (HouseEntry) -> Unit) {
 }
 
 @Composable
-private fun EuroField(raw: String, hint: Int, update: (String) -> Unit) {
+private fun EuroField(
+    raw: String,
+    hint: Int,
+    update: (String) -> Unit,
+) {
     CentsTextField(
         AmountEntry.toTypedText(raw),
         { update(AmountEntry.sanitize(it)) },
@@ -77,7 +91,10 @@ private fun EuroField(raw: String, hint: Int, update: (String) -> Unit) {
 }
 
 @Composable
-internal fun HouseActions(scope: HouseContext, submit: (HouseEntry) -> Unit) {
+internal fun HouseActions(
+    scope: HouseContext,
+    submit: (HouseEntry) -> Unit,
+) {
     var kind by rememberSaveable { mutableStateOf<HouseKind?>(null) }
     val action = kind
     if (action == null) {
@@ -101,7 +118,11 @@ internal fun HouseActions(scope: HouseContext, submit: (HouseEntry) -> Unit) {
 }
 
 @Composable
-private fun OperationForm(scope: HouseContext, kind: HouseKind, submit: (HouseEntry) -> Unit) {
+private fun OperationForm(
+    scope: HouseContext,
+    kind: HouseKind,
+    submit: (HouseEntry) -> Unit,
+) {
     val alternatives = scope.accounts.filter { it != scope.current }
     if (kind == HouseKind.TRANSFER && alternatives.isEmpty()) {
         CentsListRow(stringResource(R.string.hh_need_account))
@@ -118,17 +139,17 @@ private fun OperationForm(scope: HouseContext, kind: HouseKind, submit: (HouseEn
         EuroField(raw, if (kind == HouseKind.POT) R.string.hh_target else R.string.hh_amount) { raw = it }
     }
     val amount = AmountEntry.toMinorUnits(raw)
-    val valid = when (kind) {
-        HouseKind.CLOSE_POT -> true
-        HouseKind.POT -> extra.name.isNotBlank()
-        else -> raw.isNotBlank() && (amount > 0L || kind in zeroAllowed)
-    }
+    val valid = validAmount(kind, raw, extra, amount)
     val complete = kind !in categorized || extra.category.isNotBlank()
     SaveEntry(extra.copy(cents = amount), valid && complete && amount <= limit, submit)
 }
 
 @Composable
-private fun SaveEntry(entry: HouseEntry, enabled: Boolean, submit: (HouseEntry) -> Unit) {
+private fun SaveEntry(
+    entry: HouseEntry,
+    enabled: Boolean,
+    submit: (HouseEntry) -> Unit,
+) {
     var confirm by remember { mutableStateOf(false) }
     val close = entry.kind == HouseKind.CLOSE_POT
     CentsButton(
@@ -155,12 +176,18 @@ private fun EntryOptions(
 ): HouseEntry {
     var name by rememberSaveable { mutableStateOf("") }
     val date = if (kind in potActions) scope.today.toString() else EntryDate(scope.today)
-    val member = if (kind in memberActions) {
-        Pick(scope.members, scope.selfId, R.string.hh_payer)
-    } else ""
-    val destination = if (kind == HouseKind.TRANSFER) {
-        Pick(alternatives.associate { it.id to it.name }, alternatives.first().id, R.string.hh_choose_account)
-    } else ""
+    val member =
+        if (kind in memberActions) {
+            Pick(scope.members, scope.selfId, R.string.hh_payer)
+        } else {
+            ""
+        }
+    val destination =
+        if (kind == HouseKind.TRANSFER) {
+            Pick(alternatives.associate { it.id to it.name }, alternatives.first().id, R.string.hh_choose_account)
+        } else {
+            ""
+        }
     val fields = CategoryAndGroup(kind, scope)
     val pot = PotChoice(kind, scope)
     if (kind in listOf(HouseKind.EXPENSE, HouseKind.INCOME, HouseKind.ADVANCE, HouseKind.POT)) {
@@ -168,12 +195,24 @@ private fun EntryOptions(
         CentsTextField(name, { name = it }, stringResource(hint))
     }
     return HouseEntry(
-        kind, scope.current.id, 0, date, name.trim(), member, fields.first, fields.second, pot, destination,
+        kind,
+        scope.current.id,
+        0,
+        date,
+        name.trim(),
+        member,
+        fields.first,
+        fields.second,
+        pot,
+        destination,
     )
 }
 
 @Composable
-private fun CategoryAndGroup(kind: HouseKind, scope: HouseContext): Pair<String, String> {
+private fun CategoryAndGroup(
+    kind: HouseKind,
+    scope: HouseContext,
+): Pair<String, String> {
     var category by rememberSaveable { mutableStateOf("") }
     var group by rememberSaveable { mutableStateOf("") }
     if (kind in categorized) {
@@ -189,20 +228,36 @@ private fun CategoryAndGroup(kind: HouseKind, scope: HouseContext): Pair<String,
 }
 
 @Composable
-private fun PotChoice(kind: HouseKind, scope: HouseContext): String {
+private fun PotChoice(
+    kind: HouseKind,
+    scope: HouseContext,
+): String {
     val pots = scope.account.pots.mapValues { it.value.name }
     return when {
-        kind == HouseKind.POT -> rememberSaveable { UUID.randomUUID().toString() }
-        kind in potRequired -> Pick(pots, pots.keys.first(), R.string.hh_pots)
+        kind == HouseKind.POT -> {
+            rememberSaveable { UUID.randomUUID().toString() }
+        }
+
+        kind in potRequired -> {
+            Pick(pots, pots.keys.first(), R.string.hh_pots)
+        }
+
         kind == HouseKind.EXPENSE && pots.isNotEmpty() -> {
             Pick(mapOf("" to stringResource(R.string.hh_none)) + pots, "", R.string.hh_pots)
         }
-        else -> ""
+
+        else -> {
+            ""
+        }
     }
 }
 
 @Composable
-private fun Pick(options: Map<String, String>, initial: String, title: Int): String {
+private fun Pick(
+    options: Map<String, String>,
+    initial: String,
+    title: Int,
+): String {
     var selected by rememberSaveable { mutableStateOf(initial) }
     val active = selected.takeIf { it in options } ?: options.keys.firstOrNull().orEmpty()
     CentsListRow(stringResource(title))
@@ -223,7 +278,10 @@ private fun EntryDate(today: LocalDate): String {
         CentsDatePicker(
             LocalDate.parse(date),
             today,
-            onSelect = { if (!it.isAfter(today)) date = it.toString(); picker = false },
+            onSelect = {
+                if (!it.isAfter(today)) date = it.toString()
+                picker = false
+            },
             onDismiss = { picker = false },
         )
     }
@@ -231,18 +289,23 @@ private fun EntryDate(today: LocalDate): String {
 }
 
 @Composable
-private fun LimitHint(scope: HouseContext, entry: HouseEntry): Long {
-    val status = remember(scope.account, entry.memberId, scope.today) {
-        scope.account.rows.contribution(entry.memberId, YearMonth.from(scope.today))
-    }
-    val max = when (entry.kind) {
-        HouseKind.REFUND -> status.credit
-        HouseKind.WAIVE -> status.due
-        HouseKind.REPAY -> status.personalDebt
-        HouseKind.RESERVE -> scope.account.free
-        HouseKind.RELEASE, HouseKind.EXPENSE -> scope.account.pots[entry.pot]?.saved ?: Long.MAX_VALUE
-        else -> Long.MAX_VALUE
-    }.coerceAtLeast(0)
+private fun LimitHint(
+    scope: HouseContext,
+    entry: HouseEntry,
+): Long {
+    val status =
+        remember(scope.account, entry.memberId, scope.today) {
+            scope.account.rows.contribution(entry.memberId, YearMonth.from(scope.today))
+        }
+    val max =
+        when (entry.kind) {
+            HouseKind.REFUND -> status.credit
+            HouseKind.WAIVE -> status.due
+            HouseKind.REPAY -> status.personalDebt
+            HouseKind.RESERVE -> scope.account.free
+            HouseKind.RELEASE, HouseKind.EXPENSE -> scope.account.pots[entry.pot]?.saved ?: Long.MAX_VALUE
+            else -> Long.MAX_VALUE
+        }.coerceAtLeast(0)
     if (entry.kind in listOf(HouseKind.PLAN, HouseKind.BUDGET)) {
         CentsListRow(stringResource(R.string.hh_zero))
     }

@@ -175,9 +175,10 @@ object BackupReader {
             ruleId = row.long("ruleId"),
             groupId = row.long("groupId"),
             tradeResult = row.boolean("tradeResult"),
-            allocations = row.rows("allocations") {
-                CategoryAllocation(it.requireLong("categoryId"), it.requireLong("amountMinor"))
-            },
+            allocations =
+                row.rows("allocations") {
+                    CategoryAllocation(it.requireLong("categoryId"), it.requireLong("amountMinor"))
+                },
         )
 
     private fun rule(row: JsonObject) =

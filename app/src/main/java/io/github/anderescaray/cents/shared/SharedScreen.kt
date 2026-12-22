@@ -1,5 +1,6 @@
 package io.github.anderescaray.cents.shared
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -8,36 +9,35 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import io.github.anderescaray.cents.R
-import io.github.anderescaray.cents.ui.components.CentsButton
-import io.github.anderescaray.cents.ui.components.CentsCard
-import io.github.anderescaray.cents.ui.components.CentsChip
-import io.github.anderescaray.cents.ui.components.CentsListRow
-import io.github.anderescaray.cents.ui.components.CentsSegmentedControl
-import io.github.anderescaray.cents.ui.components.CentsSheet
-import io.github.anderescaray.cents.ui.components.CentsTextField
-import io.github.anderescaray.cents.ui.theme.CentsTheme
-import io.github.anderescaray.cents.ui.util.AmountEntry
-import androidx.activity.compose.BackHandler
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.key
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
+import io.github.anderescaray.cents.R
 import io.github.anderescaray.cents.ui.components.CentsAlert
 import io.github.anderescaray.cents.ui.components.CentsBackButton
+import io.github.anderescaray.cents.ui.components.CentsButton
+import io.github.anderescaray.cents.ui.components.CentsCard
+import io.github.anderescaray.cents.ui.components.CentsChip
 import io.github.anderescaray.cents.ui.components.CentsLargeTitleScaffold
+import io.github.anderescaray.cents.ui.components.CentsListRow
+import io.github.anderescaray.cents.ui.components.CentsSegmentedControl
+import io.github.anderescaray.cents.ui.components.CentsSheet
+import io.github.anderescaray.cents.ui.components.CentsTextField
 import io.github.anderescaray.cents.ui.components.RoundIconButton
+import io.github.anderescaray.cents.ui.theme.CentsTheme
+import io.github.anderescaray.cents.ui.util.AmountEntry
 
 @Composable
 fun SharedScreen(
@@ -121,11 +121,12 @@ private fun SharedHome(
                     CentsCard(Modifier.padding(horizontal = 16.dp), onClick = { open(space.id) }) {
                         Heading(space.name)
                         Note(space.members.values.joinToString())
-                        val balance = if (space.isHouse) {
-                            stringResource(R.string.sh_joint, euros(space.household.balanceCents))
-                        } else {
-                            personalBalance(space.balances()[book.selfId] ?: 0L)
-                        }
+                        val balance =
+                            if (space.isHouse) {
+                                stringResource(R.string.sh_joint, euros(space.household.balanceCents))
+                            } else {
+                                personalBalance(space.balances()[book.selfId] ?: 0L)
+                            }
                         Heading(balance)
                         if (space.dirty.isNotEmpty() || space.id in pending) Note(stringResource(R.string.sh_pending))
                     }
@@ -145,11 +146,12 @@ private fun SharedHome(
 }
 
 @Composable
-internal fun personalBalance(cents: Long) = when {
-    cents == 0L -> stringResource(R.string.sh_square)
-    cents > 0L -> stringResource(R.string.sh_owed, euros(cents))
-    else -> stringResource(R.string.sh_owe, euros(-cents))
-}
+internal fun personalBalance(cents: Long) =
+    when {
+        cents == 0L -> stringResource(R.string.sh_square)
+        cents > 0L -> stringResource(R.string.sh_owed, euros(cents))
+        else -> stringResource(R.string.sh_owe, euros(-cents))
+    }
 
 @Composable
 private fun CreateForm(
@@ -163,7 +165,13 @@ private fun CreateForm(
     var type by remember { mutableStateOf(0) }
     var name by remember { mutableStateOf("") }
     var code by remember { mutableStateOf(initialCode.orEmpty()) }
-    var self by remember { mutableStateOf(book.spaces.values.firstNotNullOfOrNull { it.members[book.selfId] }.orEmpty()) }
+    var self by remember {
+        mutableStateOf(
+            book.spaces.values
+                .firstNotNullOfOrNull { it.members[book.selfId] }
+                .orEmpty(),
+        )
+    }
     val busy by vm.busy.collectAsStateWithLifecycle()
     Form(R.string.sh_shared, close) {
         Options(listOf(R.string.sh_create, R.string.sh_join), mode) { mode = it }

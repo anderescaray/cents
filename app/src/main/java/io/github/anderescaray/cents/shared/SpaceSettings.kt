@@ -1,10 +1,12 @@
 package io.github.anderescaray.cents.shared
 
+import android.content.Intent
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -13,9 +15,12 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.anderescaray.cents.R
+import io.github.anderescaray.cents.ui.components.CentsAlert
 import io.github.anderescaray.cents.ui.components.CentsButton
 import io.github.anderescaray.cents.ui.components.CentsCard
 import io.github.anderescaray.cents.ui.components.CentsChip
@@ -25,11 +30,6 @@ import io.github.anderescaray.cents.ui.components.CentsSheet
 import io.github.anderescaray.cents.ui.components.CentsTextField
 import io.github.anderescaray.cents.ui.theme.CentsTheme
 import io.github.anderescaray.cents.ui.util.AmountEntry
-import android.content.Intent
-import androidx.compose.foundation.text.selection.SelectionContainer
-import androidx.compose.ui.platform.LocalContext
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import io.github.anderescaray.cents.ui.components.CentsAlert
 
 @Composable
 internal fun SpaceSettings(
@@ -39,26 +39,13 @@ internal fun SpaceSettings(
     close: () -> Unit,
     back: () -> Unit,
 ) {
-    var member by remember { mutableStateOf("") }
     var removing by remember { mutableStateOf(false) }
     val busy by vm.busy.collectAsStateWithLifecycle()
     Form(R.string.sh_manage, close) {
         Heading(space.name)
         space.members.values.forEach { Note(it) }
         if (!space.direct) {
-            CentsTextField(member, { member = it }, stringResource(R.string.sh_member_name))
-            CentsChip(stringResource(R.string.sh_add_member), {
-                val name = member.trim()
-                if (name.isNotBlank()) {
-                    vm.change(space) { it.copy(members = it.members + (newId() to name)) }
-                    member = ""
-                }
-            })
-            Choices {
-                book.people().filterKeys { it !in space.members }.forEach { (id, name) ->
-                    CentsChip(name, { vm.change(space) { it.copy(members = it.members + (id to name)) } })
-                }
-            }
+            MemberEditor(space, book, vm)
             if (space.owner && vm.configured) Invitation(space, vm)
             if (!vm.configured) Note(stringResource(R.string.sh_local))
             if (space.linked) {
@@ -77,7 +64,10 @@ internal fun SpaceSettings(
                 back()
             },
         )
-        CentsListRow(stringResource(if (space.owner) R.string.sh_delete else R.string.sh_leave), onClick = { removing = true })
+        CentsListRow(stringResource(if (space.owner) R.string.sh_delete else R.string.sh_leave), onClick = {
+            removing =
+                true
+        })
     }
     if (removing && !busy) {
         val action = stringResource(if (space.owner) R.string.sh_delete else R.string.sh_leave)
@@ -99,7 +89,10 @@ internal fun SpaceSettings(
 }
 
 @Composable
-private fun Invitation(space: Space, vm: SharedViewModel) {
+private fun Invitation(
+    space: Space,
+    vm: SharedViewModel,
+) {
     var code by remember { mutableStateOf("") }
     val context = LocalContext.current
     CentsChip(stringResource(R.string.sh_invite), {
@@ -125,7 +118,11 @@ private fun Invitation(space: Space, vm: SharedViewModel) {
 }
 
 @Composable
-internal fun Recovery(book: SharedBook, vm: SharedViewModel, open: (String) -> Unit) {
+internal fun Recovery(
+    book: SharedBook,
+    vm: SharedViewModel,
+    open: (String) -> Unit,
+) {
     var token by remember { mutableStateOf("") }
     var visible by remember { mutableStateOf(false) }
     val restoring = book.spaces.isEmpty()
@@ -153,6 +150,28 @@ internal fun Recovery(book: SharedBook, vm: SharedViewModel, open: (String) -> U
             } else {
                 SelectionContainer { Note(token) }
             }
+        }
+    }
+}
+
+@Composable
+private fun MemberEditor(
+    space: Space,
+    book: SharedBook,
+    vm: SharedViewModel,
+) {
+    var member by remember { mutableStateOf("") }
+    CentsTextField(member, { member = it }, stringResource(R.string.sh_member_name))
+    CentsChip(stringResource(R.string.sh_add_member), {
+        val name = member.trim()
+        if (name.isNotBlank()) {
+            vm.change(space) { it.copy(members = it.members + (newId() to name)) }
+            member = ""
+        }
+    })
+    Choices {
+        book.people().filterKeys { it !in space.members }.forEach { (id, name) ->
+            CentsChip(name, { vm.change(space) { it.copy(members = it.members + (id to name)) } })
         }
     }
 }

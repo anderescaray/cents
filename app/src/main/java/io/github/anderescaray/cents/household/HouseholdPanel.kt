@@ -100,7 +100,12 @@ private fun PotRows(summary: AccountSummary) {
 }
 
 @Composable
-private fun LimitRow(name: String, amount: Long, limit: Long, budget: Boolean = false) {
+private fun LimitRow(
+    name: String,
+    amount: Long,
+    limit: Long,
+    budget: Boolean = false,
+) {
     val over = budget && limit > 0 && amount > limit
     val colors = CentsTheme.colors
     CentsListRow(
@@ -128,10 +133,11 @@ private fun MemberRows(scope: HouseContext) {
             CentsListRow(
                 name,
                 subtitle = stringResource(R.string.hh_rate, euros(position.monthly)),
-                value = when {
-                    position.credit > 0 -> stringResource(R.string.hh_credit, euros(position.credit))
-                    else -> stringResource(R.string.hh_due, euros(position.due))
-                },
+                value =
+                    when {
+                        position.credit > 0 -> stringResource(R.string.hh_credit, euros(position.credit))
+                        else -> stringResource(R.string.hh_due, euros(position.due))
+                    },
             )
             if (position.previousDue > 0) {
                 CentsListRow(stringResource(R.string.hh_prior), value = euros(position.previousDue))
@@ -144,7 +150,10 @@ private fun MemberRows(scope: HouseContext) {
 }
 
 @Composable
-private fun ReportRows(ledger: List<HouseEntry>, current: YearMonth) {
+private fun ReportRows(
+    ledger: List<HouseEntry>,
+    current: YearMonth,
+) {
     var offset by rememberSaveable { mutableStateOf(0L) }
     val month = current.plusMonths(offset)
     val report = remember(ledger, month) { ledger.report(month) }
@@ -167,7 +176,10 @@ private fun ReportRows(ledger: List<HouseEntry>, current: YearMonth) {
 private const val PAGE_SIZE = 8
 
 @Composable
-private fun RecentRows(scope: HouseContext, submit: (HouseEntry) -> Unit) {
+private fun RecentRows(
+    scope: HouseContext,
+    submit: (HouseEntry) -> Unit,
+) {
     var count by rememberSaveable { mutableStateOf(PAGE_SIZE) }
     var removing by rememberSaveable { mutableStateOf("") }
     val rows = scope.account.rows
@@ -181,7 +193,12 @@ private fun RecentRows(scope: HouseContext, submit: (HouseEntry) -> Unit) {
                 title = row.name.ifBlank { label },
                 subtitle = (listOf(label) + details).filter(String::isNotBlank).distinct().joinToString(" · "),
                 value = euros(row.cents),
-                onClick = if (canVoid) { { removing = row.id } } else null,
+                onClick =
+                    if (canVoid) {
+                        { removing = row.id }
+                    } else {
+                        null
+                    },
             )
         }
         if (count < rows.size) CentsActionRow(stringResource(R.string.hh_more), { count += PAGE_SIZE })

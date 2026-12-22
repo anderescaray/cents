@@ -26,7 +26,10 @@ private const val FLUSH = "cents-shared-flush"
 private val online = Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()
 
 /** Keep the local outbox alive across process death. Never put financial data in WorkManager. */
-class SharedRefreshWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
+class SharedRefreshWorker(
+    context: Context,
+    params: WorkerParameters,
+) : CoroutineWorker(context, params) {
     @EntryPoint
     @InstallIn(SingletonComponent::class)
     interface Dependencies {
@@ -34,10 +37,18 @@ class SharedRefreshWorker(context: Context, params: WorkerParameters) : Coroutin
     }
 
     override suspend fun doWork(): Result {
-        val store = EntryPointAccessors.fromApplication(applicationContext, Dependencies::class.java).sharedRefreshStore()
+        val store =
+            EntryPointAccessors
+                .fromApplication(
+                    applicationContext,
+                    Dependencies::class.java,
+                ).sharedRefreshStore()
         if (!store.configured) return Result.success()
         var retry = false
-        for (space in store.data.first().spaces.values.filter { it.linked }) {
+        for (space in store.data
+            .first()
+            .spaces.values
+            .filter { it.linked }) {
             try {
                 store.refresh(space.id)
             } catch (cancelled: CancellationException) {
@@ -51,23 +62,30 @@ class SharedRefreshWorker(context: Context, params: WorkerParameters) : Coroutin
     }
 }
 
-internal suspend fun scheduleSharedWork(context: Context, store: SharedStore) {
+internal suspend fun scheduleSharedWork(
+    context: Context,
+    store: SharedStore,
+) {
     if (!store.configured) return
     val manager = WorkManager.getInstance(context)
-    store.data.map { book ->
-        val linked = book.spaces.values.filter { it.linked }
-        linked.isNotEmpty() to linked.any { it.dirty.isNotEmpty() }
-    }.distinctUntilChanged().collect { (active, dirty) ->
-        if (active) {
-            val periodic = PeriodicWorkRequestBuilder<SharedRefreshWorker>(REFRESH_MINUTES, TimeUnit.MINUTES)
-                .setConstraints(online).build()
-            manager.enqueueUniquePeriodicWork(PERIODIC, ExistingPeriodicWorkPolicy.KEEP, periodic)
-        } else {
-            manager.cancelUniqueWork(PERIODIC)
+    store.data
+        .map { book ->
+            val linked = book.spaces.values.filter { it.linked }
+            linked.isNotEmpty() to linked.any { it.dirty.isNotEmpty() }
+        }.distinctUntilChanged()
+        .collect { (active, dirty) ->
+            if (active) {
+                val periodic =
+                    PeriodicWorkRequestBuilder<SharedRefreshWorker>(REFRESH_MINUTES, TimeUnit.MINUTES)
+                        .setConstraints(online)
+                        .build()
+                manager.enqueueUniquePeriodicWork(PERIODIC, ExistingPeriodicWorkPolicy.KEEP, periodic)
+            } else {
+                manager.cancelUniqueWork(PERIODIC)
+            }
+            if (dirty) {
+                val request = OneTimeWorkRequestBuilder<SharedRefreshWorker>().setConstraints(online).build()
+                manager.enqueueUniqueWork(FLUSH, ExistingWorkPolicy.KEEP, request)
+            }
         }
-        if (dirty) {
-            val request = OneTimeWorkRequestBuilder<SharedRefreshWorker>().setConstraints(online).build()
-            manager.enqueueUniqueWork(FLUSH, ExistingWorkPolicy.KEEP, request)
-        }
-    }
 }

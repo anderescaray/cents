@@ -132,9 +132,10 @@ object BackupWriter {
             "ruleId" to row.ruleId.orNull(),
             "groupId" to row.groupId.orNull(),
             "tradeResult" to JsonPrimitive(row.tradeResult),
-            "allocations" to row.allocations.toArray {
-                mapOf("categoryId" to JsonPrimitive(it.categoryId), "amountMinor" to JsonPrimitive(it.amountMinor))
-            },
+            "allocations" to
+                row.allocations.toArray {
+                    mapOf("categoryId" to JsonPrimitive(it.categoryId), "amountMinor" to JsonPrimitive(it.amountMinor))
+                },
         )
 
     private fun holdingJson(row: BackupHolding) =
@@ -261,27 +262,30 @@ object BackupWriter {
         val groups = backup.groups.associate { it.id to it.name }
         return buildString {
             appendLine(CSV_HEADER)
-            backup.transactions.asSequence().flatMap { movement ->
-                movement.allocations.map { part ->
-                    movement.copy(categoryId = part.categoryId, amountMinor = part.amountMinor)
-                }.ifEmpty { listOf(movement) }
-            }.forEach { row ->
-                appendLine(
-                    listOf(
-                        LocalDate.ofEpochDay(row.date).format(DateTimeFormatter.ISO_LOCAL_DATE),
-                        accounts[row.accountId].orEmpty(),
-                        categories[row.categoryId].orEmpty(),
-                        row.kind,
-                        majorUnits(row.amountMinor),
-                        row.currency,
-                        row.note.orEmpty(),
-                        row.transferId?.toString().orEmpty(),
-                        row.tradeId?.toString().orEmpty(),
-                        // Last, so a spreadsheet built on the columns before it still lines up.
-                        groups[row.groupId].orEmpty(),
-                    ).joinToString(",") { it.csvEscaped() },
-                )
-            }
+            backup.transactions
+                .asSequence()
+                .flatMap { movement ->
+                    movement.allocations
+                        .map { part ->
+                            movement.copy(categoryId = part.categoryId, amountMinor = part.amountMinor)
+                        }.ifEmpty { listOf(movement) }
+                }.forEach { row ->
+                    appendLine(
+                        listOf(
+                            LocalDate.ofEpochDay(row.date).format(DateTimeFormatter.ISO_LOCAL_DATE),
+                            accounts[row.accountId].orEmpty(),
+                            categories[row.categoryId].orEmpty(),
+                            row.kind,
+                            majorUnits(row.amountMinor),
+                            row.currency,
+                            row.note.orEmpty(),
+                            row.transferId?.toString().orEmpty(),
+                            row.tradeId?.toString().orEmpty(),
+                            // Last, so a spreadsheet built on the columns before it still lines up.
+                            groups[row.groupId].orEmpty(),
+                        ).joinToString(",") { it.csvEscaped() },
+                    )
+                }
         }
     }
 

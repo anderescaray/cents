@@ -82,7 +82,14 @@ internal fun SwipeableTabs(
             { towardsNext ->
                 from?.let { current ->
                     val next = swipeTarget(current, towardsNext)
-                    val destination = if (!showShared && next == TopLevelTab.SHARED) swipeTarget(next, towardsNext) else next
+                    val destination =
+                        if (!showShared &&
+                            next == TopLevelTab.SHARED
+                        ) {
+                            swipeTarget(next, towardsNext)
+                        } else {
+                            next
+                        }
                     destination?.let { to ->
                         swiping = true
                         swipes++

@@ -7,7 +7,11 @@ import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 
 @Serializable
-private data class Metadata(val name: String, val isHouse: Boolean, val budget: Long)
+private data class Metadata(
+    val name: String,
+    val isHouse: Boolean,
+    val budget: Long,
+)
 
 internal val bookJson = Json { ignoreUnknownKeys = true }
 
@@ -18,26 +22,33 @@ private const val ENTRY = "entry/"
 internal const val DELETED = "null"
 
 /** Whitelist fields. Personal budgets, aliases, archive state and ownership never leave this device. */
-internal fun Space.records(): Map<String, String> = buildMap {
-    put(HEADER, bookJson.encodeToString(Metadata(name, isHouse, budget)))
-    members.forEach { (id, name) -> put(MEMBER + id, bookJson.encodeToString(name)) }
-    expenses.forEach { (id, expense) -> put(EXPENSE + id, bookJson.encodeToString(expense)) }
-    household.entries.forEach { entry ->
-        put(ENTRY + entry.id, bookJson.encodeToString(entry))
+internal fun Space.records(): Map<String, String> =
+    buildMap {
+        put(HEADER, bookJson.encodeToString(Metadata(name, isHouse, budget)))
+        members.forEach { (id, name) -> put(MEMBER + id, bookJson.encodeToString(name)) }
+        expenses.forEach { (id, expense) -> put(EXPENSE + id, bookJson.encodeToString(expense)) }
+        household.entries.forEach { entry ->
+            put(ENTRY + entry.id, bookJson.encodeToString(entry))
+        }
     }
-}
 
-internal fun decodeSpace(spaceId: String, records: Map<String, String>): Space {
+internal fun decodeSpace(
+    spaceId: String,
+    records: Map<String, String>,
+): Space {
     val live = records.filterValues { it != DELETED }
     val header = bookJson.decodeFromString<Metadata>(live.getValue(HEADER))
     val members = live.items<String>(MEMBER)
     val expenses = live.items<SharedExpense>(EXPENSE)
-    require(expenses.all { (key, expense) ->
-        key == expense.id && expense.payer in members && members.keys.containsAll(expense.shares.keys)
-    })
-    val entries = live.items<HouseEntry>(ENTRY).values.sortedWith(
-        compareBy(HouseEntry::recordedAt, HouseEntry::id),
+    require(
+        expenses.all { (key, expense) ->
+            key == expense.id && expense.payer in members && members.keys.containsAll(expense.shares.keys)
+        },
     )
+    val entries =
+        live.items<HouseEntry>(ENTRY).values.sortedWith(
+            compareBy(HouseEntry::recordedAt, HouseEntry::id),
+        )
     return Space(
         id = spaceId,
         name = header.name,
@@ -52,7 +63,8 @@ internal fun decodeSpace(spaceId: String, records: Map<String, String>): Space {
 }
 
 private inline fun <reified T> Map<String, String>.items(prefix: String) =
-    filterKeys { it.startsWith(prefix) }.mapKeys { it.key.removePrefix(prefix) }
+    filterKeys { it.startsWith(prefix) }
+        .mapKeys { it.key.removePrefix(prefix) }
         .mapValues { bookJson.decodeFromString<T>(it.value) }
 
 internal fun Space.markChanges(previous: Space): Space {
@@ -64,7 +76,10 @@ internal fun Space.markChanges(previous: Space): Space {
 }
 
 /** A response can race with a local edit. Acknowledge only what was actually sent. */
-internal fun Space.mergeResponse(sent: Map<String, String>, response: Map<String, String>): Space {
+internal fun Space.mergeResponse(
+    sent: Map<String, String>,
+    response: Map<String, String>,
+): Space {
     val current = records()
     val outstanding = dirty.filter { key -> (current[key] ?: DELETED) != sent[key] }.toSet()
     val overlay = outstanding.associateWith { key -> current[key] ?: DELETED }

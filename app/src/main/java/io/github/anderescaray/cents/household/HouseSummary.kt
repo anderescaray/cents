@@ -2,7 +2,11 @@ package io.github.anderescaray.cents.household
 
 import java.time.YearMonth
 
-internal data class PotPosition(val name: String, val saved: Long, val target: Long)
+internal data class PotPosition(
+    val name: String,
+    val saved: Long,
+    val target: Long,
+)
 
 internal data class AccountSummary(
     val rows: List<HouseEntry>,
@@ -35,11 +39,17 @@ internal data class HouseReport(
 
 /** Caps apply to the entire household and continue until changed. Groups span multiple months. */
 internal fun List<HouseEntry>.report(month: YearMonth): HouseReport {
-    val budgets = filter { it.kind == HouseKind.BUDGET && it.month <= month }
-        .associate { it.category to it.cents }.filterValues { it > 0 }
-    val byCategory = filter { it.spent > 0 && it.month == month }
-        .groupBy { it.category }.mapValues { it.value.sumOf(HouseEntry::spent) }
-    val groups = filter { it.group.isNotBlank() && it.spent > 0 }.groupBy { it.group }
-        .mapValues { it.value.sumOf(HouseEntry::spent) }
+    val budgets =
+        filter { it.kind == HouseKind.BUDGET && it.month <= month }
+            .associate { it.category to it.cents }
+            .filterValues { it > 0 }
+    val byCategory =
+        filter { it.spent > 0 && it.month == month }
+            .groupBy { it.category }
+            .mapValues { it.value.sumOf(HouseEntry::spent) }
+    val groups =
+        filter { it.group.isNotBlank() && it.spent > 0 }
+            .groupBy { it.group }
+            .mapValues { it.value.sumOf(HouseEntry::spent) }
     return HouseReport(byCategory, budgets, groups)
 }

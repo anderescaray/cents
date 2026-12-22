@@ -18,9 +18,14 @@ plugins {
 val benchmarkBuildTypes = setOf("benchmarkRelease", "nonMinifiedRelease")
 
 // Shared spaces are optional. Only public, client-safe Supabase identifiers enter the APK.
-val syncSettings = Properties().apply {
-    rootProject.file("local.properties").takeIf { it.isFile }?.inputStream()?.use { load(it) }
-}
+val syncSettings =
+    Properties().apply {
+        rootProject
+            .file("local.properties")
+            .takeIf { it.isFile }
+            ?.inputStream()
+            ?.use { load(it) }
+    }
 val syncProject = syncSettings.getProperty("cents.supabase.project", "")
 val syncPublishable = syncSettings.getProperty("cents.supabase.publishable", "")
 require(syncProject.isEmpty() || syncProject.matches(Regex("[a-z0-9]{20}")))

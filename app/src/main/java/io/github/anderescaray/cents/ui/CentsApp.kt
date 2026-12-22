@@ -29,8 +29,8 @@ import androidx.navigation.compose.rememberNavController
 import io.github.anderescaray.cents.R
 import io.github.anderescaray.cents.domain.model.AccountType
 import io.github.anderescaray.cents.domain.model.TransactionKind
-import io.github.anderescaray.cents.ui.capture.OpenCapturedFromNotification
 import io.github.anderescaray.cents.shared.ShareExpenseButton
+import io.github.anderescaray.cents.ui.capture.OpenCapturedFromNotification
 import io.github.anderescaray.cents.ui.components.CentsTabBar
 import io.github.anderescaray.cents.ui.components.CentsTabItem
 import io.github.anderescaray.cents.ui.components.EaseOutExpo
@@ -44,7 +44,6 @@ import io.github.anderescaray.cents.ui.feature.budgets.BudgetsScreen
 import io.github.anderescaray.cents.ui.feature.capture.captureRoutes
 import io.github.anderescaray.cents.ui.feature.categories.CategoriesScreen
 import io.github.anderescaray.cents.ui.feature.categories.CategoryEditScreen
-import io.github.anderescaray.cents.ui.feature.filters.TransactionFiltersScreen
 import io.github.anderescaray.cents.ui.feature.groups.GroupDetailScreen
 import io.github.anderescaray.cents.ui.feature.groups.GroupEditScreen
 import io.github.anderescaray.cents.ui.feature.groups.GroupsScreen
@@ -65,7 +64,6 @@ import io.github.anderescaray.cents.ui.feature.reports.ReportsCustomizeScreen
 import io.github.anderescaray.cents.ui.feature.reports.ReportsScreen
 import io.github.anderescaray.cents.ui.feature.settings.SettingsScreen
 import io.github.anderescaray.cents.ui.feature.transactionform.TransactionFormScreen
-import io.github.anderescaray.cents.ui.feature.transactions.TransactionsScreen
 import io.github.anderescaray.cents.ui.feature.transferform.TransferFormScreen
 import io.github.anderescaray.cents.ui.navigation.Destination
 import io.github.anderescaray.cents.ui.navigation.FullScreenForms
@@ -129,39 +127,38 @@ fun CentsApp(
     // window showed instead, and a tab change flashed white. The window is the canvas too
     // (themes.xml), for the frames before this one exists.
     androidx.compose.runtime.CompositionLocalProvider(LocalSharingNavigation provides sharing) {
-    Column(
-        modifier =
-            Modifier
-                .fillMaxSize()
-                .background(CentsTheme.colors.groupedBackground)
-                .semantics { testTagsAsResourceId = true },
-    ) {
-        SwipeableTabs(
-            navController = navController,
-            swipeFrom = currentTab.takeIf { onTabRoot },
-            modifier = Modifier.weight(1f),
-        ) { slideTabs -> CentsNavHost(navController = navController, slideTabs = slideTabs) }
-
-        // Not under a form: its keypad or its own button is where the capsule would be.
-        AnimatedVisibility(
-            visible = currentTab != null && !formOnScreen,
-            enter =
-                fadeIn(tween(BAR_RETURN_MS)) +
-                    slideInVertically(tween(BAR_RETURN_MS, easing = EaseOutExpo)) { it / 2 },
-            // Gone at once: a form is already rising over the place it stood.
-            exit = ExitTransition.None,
+        Column(
+            modifier =
+                Modifier
+                    .fillMaxSize()
+                    .background(CentsTheme.colors.groupedBackground)
+                    .semantics { testTagsAsResourceId = true },
         ) {
-            CentsTabBar(
-                items = tabs,
-                selectedKey = currentTab?.name.orEmpty(),
-                onSelect = { key -> navController.selectTab(TopLevelTab.valueOf(key), currentTab) },
-                onAdd = if (sharing.visible) null else ({ navController.openNewMovement(TransactionKind.EXPENSE) }),
-                addLabel = stringResource(R.string.action_add_movement),
-            )
+            SwipeableTabs(
+                navController = navController,
+                swipeFrom = currentTab.takeIf { onTabRoot },
+                modifier = Modifier.weight(1f),
+            ) { slideTabs -> CentsNavHost(navController = navController, slideTabs = slideTabs) }
+
+            // Not under a form: its keypad or its own button is where the capsule would be.
+            AnimatedVisibility(
+                visible = currentTab != null && !formOnScreen,
+                enter =
+                    fadeIn(tween(BAR_RETURN_MS)) +
+                        slideInVertically(tween(BAR_RETURN_MS, easing = EaseOutExpo)) { it / 2 },
+                // Gone at once: a form is already rising over the place it stood.
+                exit = ExitTransition.None,
+            ) {
+                CentsTabBar(
+                    items = tabs,
+                    selectedKey = currentTab?.name.orEmpty(),
+                    onSelect = { key -> navController.selectTab(TopLevelTab.valueOf(key), currentTab) },
+                    onAdd = if (sharing.visible) null else ({ navController.openNewMovement(TransactionKind.EXPENSE) }),
+                    addLabel = stringResource(R.string.action_add_movement),
+                )
+            }
         }
     }
-}
-
 }
 
 private fun NavDestination.isFullScreenForm(): Boolean = FullScreenForms.any { route -> hasRoute(route) }
@@ -211,10 +208,7 @@ private fun CentsNavHost(
         popEnterTransition = { arriving(BACKWARDS, slideTabs = slideTabs()) },
         popExitTransition = { leaving(BACKWARDS, slideTabs = slideTabs()) },
     ) {
-        composable<Destination.Shared> {
-            val nav = LocalSharingNavigation.current
-            io.github.anderescaray.cents.shared.SharedScreen(onActivated = nav.activate)
-        }
+        sharedRoute()
         composable<Destination.Home> {
             HomeScreen(
                 onAdd = { kind -> navController.openNewMovement(kind) },
@@ -273,40 +267,7 @@ private fun CentsNavHost(
 
 /** The movement list and the form that adds to and edits it. */
 private fun NavGraphBuilder.transactionRoutes(navController: NavHostController) {
-    composable<Destination.Transactions> {
-        TransactionsScreen(
-            // Single top: during the push animation a second tap would otherwise stack a
-            // second copy of the form behind the first.
-            onOpenTransaction = { id ->
-                navController.navigate(Destination.TransactionForm(transactionId = id)) {
-                    launchSingleTop = true
-                }
-            },
-            // A transfer leg opens the transfer, not the movement form: editing one side of
-            // a pair on a form that knows nothing about the other is how the two stop
-            // agreeing about how much money moved.
-            onOpenTransfer = { id ->
-                navController.navigate(Destination.TransferForm(transferId = id)) {
-                    launchSingleTop = true
-                }
-            },
-            // And a purchase opens the trade behind it, for the same reason: the money is a
-            // consequence of the units, and editing it on its own would make the two disagree.
-            onOpenTrade = { holdingId, tradeId ->
-                navController.navigate(Destination.TradeForm(holdingId = holdingId, tradeId = tradeId)) {
-                    launchSingleTop = true
-                }
-            },
-            onOpenFilters = {
-                navController.navigate(Destination.TransactionFilters) { launchSingleTop = true }
-            },
-            onOpenInbox = { navController.navigate(Destination.Inbox) { launchSingleTop = true } },
-            onOpenSettings = { navController.openSettings() },
-        )
-    }
-    composable<Destination.TransactionFilters> {
-        TransactionFiltersScreen(onDone = { navController.popBackStack() })
-    }
+    transactionListRoute(navController)
     composable<Destination.TransactionForm> {
         TransactionFormScreen(
             shareExpense = { saved ->

@@ -60,13 +60,15 @@ class HouseholdTest {
 
     @Test
     fun spendingCanCreateAShortfallWithoutSilentlyTakingMoneyFromOtherPots() {
-        val reserved = start
-            .append(HouseEntry(HouseKind.POT, "a", 100_000, first, pot = "p", recordedAt = 1))
-            .append(HouseEntry(HouseKind.RESERVE, "a", 80_000, first, pot = "p", recordedAt = 2))
+        val reserved =
+            start
+                .append(HouseEntry(HouseKind.POT, "a", 100_000, first, pot = "p", recordedAt = 1))
+                .append(HouseEntry(HouseKind.RESERVE, "a", 80_000, first, pot = "p", recordedAt = 2))
         assertEquals(start.balanceCents, reserved.balanceCents)
-        val spent = reserved
-            .append(HouseEntry(HouseKind.EXPENSE, "a", 25_000, "2026-03-10", category = "Food"))
-            .append(HouseEntry(HouseKind.EXPENSE, "a", 5_000, "2026-03-11", category = "Train", pot = "p"))
+        val spent =
+            reserved
+                .append(HouseEntry(HouseKind.EXPENSE, "a", 25_000, "2026-03-10", category = "Food"))
+                .append(HouseEntry(HouseKind.EXPENSE, "a", 5_000, "2026-03-11", category = "Train", pot = "p"))
         val summary = spent.ledger.summary("a")
         assertEquals(70_000L, spent.balanceCents)
         assertEquals(-5_000L, summary.free)

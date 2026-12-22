@@ -16,9 +16,10 @@ internal suspend fun CentsDatabase.writeAllocations(
     val transaction = requireNotNull(transactionDao().findById(id))
     require(transaction.tradeId == null && transaction.transferId == null)
     require(parts.covers(transaction.categoryId, transaction.amountMinor))
-    val rows = parts.mapIndexed { index, part ->
-        require(categoryDao().findById(part.categoryId)?.kind?.name == transaction.kind.name)
-        AllocationEntity(id, index, part.categoryId, part.amountMinor)
-    }
+    val rows =
+        parts.mapIndexed { index, part ->
+            require(categoryDao().findById(part.categoryId)?.kind?.name == transaction.kind.name)
+            AllocationEntity(id, index, part.categoryId, part.amountMinor)
+        }
     transactionDao().insertAllocations(rows)
 }

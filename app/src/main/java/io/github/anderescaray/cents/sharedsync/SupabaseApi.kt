@@ -20,13 +20,22 @@ import java.util.concurrent.TimeUnit
 private const val REFRESH_MARGIN_SECONDS = 60L
 private const val TIMEOUT_SECONDS = 30L
 
-internal class SupabaseApi(private val vault: SyncVault) {
-    private val client = OkHttpClient.Builder()
-        .callTimeout(TIMEOUT_SECONDS, TimeUnit.SECONDS)
-        .followRedirects(false)
-        .build()
+internal class SupabaseApi(
+    private val vault: SyncVault,
+) {
+    private val client =
+        OkHttpClient
+            .Builder()
+            .callTimeout(TIMEOUT_SECONDS, TimeUnit.SECONDS)
+            .followRedirects(false)
+            .build()
 
-    fun userId(): String = session().getValue("user").jsonObject.getValue("id").jsonPrimitive.content
+    fun userId(): String =
+        session()
+            .getValue("user")
+            .jsonObject
+            .getValue("id")
+            .jsonPrimitive.content
 
     fun rpc(
         name: String,
@@ -40,14 +49,15 @@ internal class SupabaseApi(private val vault: SyncVault) {
         val previous = vault["session"]?.let { Json.parseToJsonElement(it).jsonObject }
         val expiresAt = previous?.get("expires_at")?.jsonPrimitive?.long ?: 0L
         if (previous != null && expiresAt > Instant.now().epochSecond + REFRESH_MARGIN_SECONDS) return previous
-        val result = if (previous == null) {
-            post("auth/v1/signup", buildJsonObject { put("data", buildJsonObject {}) })
-        } else {
-            post(
-                "auth/v1/token?grant_type=refresh_token",
-                buildJsonObject { put("refresh_token", previous.getValue("refresh_token")) },
-            )
-        }.jsonObject
+        val result =
+            if (previous == null) {
+                post("auth/v1/signup", buildJsonObject { put("data", buildJsonObject {}) })
+            } else {
+                post(
+                    "auth/v1/token?grant_type=refresh_token",
+                    buildJsonObject { put("refresh_token", previous.getValue("refresh_token")) },
+                )
+            }.jsonObject
         check(!result["access_token"]?.jsonPrimitive?.contentOrNull.isNullOrBlank())
         check(!result["refresh_token"]?.jsonPrimitive?.contentOrNull.isNullOrBlank())
         vault["session"] = result.toString()
@@ -59,13 +69,15 @@ internal class SupabaseApi(private val vault: SyncVault) {
         body: JsonObject,
         token: String? = null,
     ): JsonElement {
-        val request = Request.Builder()
-            .url("https://${BuildConfig.SYNC_PROJECT}.supabase.co/$path")
-            .header("apikey", BuildConfig.SYNC_PUBLISHABLE)
-            .header("Content-Type", "application/json")
-            .apply { if (token != null) header("Authorization", "Bearer $token") }
-            .post(body.toString().toRequestBody())
-            .build()
+        val request =
+            Request
+                .Builder()
+                .url("https://${BuildConfig.SYNC_PROJECT}.supabase.co/$path")
+                .header("apikey", BuildConfig.SYNC_PUBLISHABLE)
+                .header("Content-Type", "application/json")
+                .apply { if (token != null) header("Authorization", "Bearer $token") }
+                .post(body.toString().toRequestBody())
+                .build()
         return client.newCall(request).execute().use {
             if (!it.isSuccessful) throw IOException("Sync HTTP ${it.code}")
             Json.parseToJsonElement(it.body.string())

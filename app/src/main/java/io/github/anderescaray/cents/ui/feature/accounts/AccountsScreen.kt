@@ -66,7 +66,10 @@ fun AccountsScreen(
             SettingsButton(onClick = onOpenSettings)
         },
     ) {
-        item(key = "shared-wallet") { io.github.anderescaray.cents.ui.SharedWalletEntry(state.netWorth?.total) }
+        item(key = "shared-wallet") {
+            io.github.anderescaray.cents.ui
+                .SharedWalletEntry(state.netWorth?.total)
+        }
         if (state.showEmptyState) {
             emptyState()
         } else {

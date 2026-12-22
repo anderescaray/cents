@@ -14,27 +14,35 @@ data class SharedBook(
     // Per-device aliases are never sent to any space.
     val aliases: Map<String, String> = emptyMap(),
 ) {
-    fun people(): Map<String, String> = spaces.values.flatMap { it.members.entries }
-        .associate { it.toPair() }.minus(selfId)
+    fun people(): Map<String, String> =
+        spaces.values
+            .flatMap { it.members.entries }
+            .associate { it.toPair() }
+            .minus(selfId)
 
     fun contact(id: String) = aliases[id] ?: id
 
-    fun link(from: String, to: String): SharedBook {
+    fun link(
+        from: String,
+        to: String,
+    ): SharedBook {
         val target = contact(to)
         if (from == target || selfId in setOf(from, target)) return this
         return copy(aliases = aliases.mapValues { if (it.value == from) target else it.value } + (from to target))
     }
 
     /** Balances come from each group's suggested payments, not from gross shares. */
-    fun balancesWith(person: String): Map<String, Long> = spaces.mapValues { (_, space) ->
-        space.payments().sumOf { payment ->
-            when {
-                payment.from == selfId && contact(payment.to) == person -> -payment.cents
-                payment.to == selfId && contact(payment.from) == person -> payment.cents
-                else -> 0L
-            }
-        }
-    }.filterValues { it != 0L }
+    fun balancesWith(person: String): Map<String, Long> =
+        spaces
+            .mapValues { (_, space) ->
+                space.payments().sumOf { payment ->
+                    when {
+                        payment.from == selfId && contact(payment.to) == person -> -payment.cents
+                        payment.to == selfId && contact(payment.from) == person -> payment.cents
+                        else -> 0L
+                    }
+                }
+            }.filterValues { it != 0L }
 }
 
 @Serializable
@@ -75,25 +83,39 @@ data class Space(
         val amounts = balances()
         val creditors = amounts.filterValues { it > 0 }.toMutableMap()
         return buildList {
-            amounts.filterValues { it < 0 }.entries.sortedWith(
-                compareBy<Map.Entry<String, Long>> { it.value }.thenBy { it.key },
-            ).forEach { (debtor, balance) ->
-                var owed = -balance
-                while (owed > 0) {
-                    val creditor = creditors.entries.maxWith(
-                        compareBy<Map.Entry<String, Long>> { it.value == owed }.thenBy { it.value }.thenBy { it.key },
-                    )
-                    val payment = minOf(creditor.value, owed)
-                    add(Payment(debtor, creditor.key, payment))
-                    owed -= payment
-                    if (creditor.value == payment) creditors.remove(creditor.key) else creditor.setValue(creditor.value - payment)
+            amounts
+                .filterValues { it < 0 }
+                .entries
+                .sortedWith(
+                    compareBy<Map.Entry<String, Long>> { it.value }.thenBy { it.key },
+                ).forEach { (debtor, balance) ->
+                    var owed = -balance
+                    while (owed > 0) {
+                        val creditor =
+                            creditors.entries.maxWith(
+                                compareBy<Map.Entry<String, Long>> { it.value == owed }
+                                    .thenBy { it.value }
+                                    .thenBy { it.key },
+                            )
+                        val payment = minOf(creditor.value, owed)
+                        add(Payment(debtor, creditor.key, payment))
+                        owed -= payment
+                        if (creditor.value == payment) {
+                            creditors.remove(creditor.key)
+                        } else {
+                            creditor.setValue(creditor.value - payment)
+                        }
+                    }
                 }
-            }
         }
     }
 }
 
-data class Payment(val from: String, val to: String, val cents: Long) {
+data class Payment(
+    val from: String,
+    val to: String,
+    val cents: Long,
+) {
     fun settle(amount: Long): SharedExpense {
         require(amount in 1..cents)
         return SharedExpense(newId(), "", amount, from, mapOf(to to amount), settlement = true)
@@ -120,9 +142,14 @@ data class SharedExpense(
 }
 
 /** Allocate remainder cents in the same order on every phone. */
-fun equalShares(cents: Long, participants: Set<String>): Map<String, Long> {
+fun equalShares(
+    cents: Long,
+    participants: Set<String>,
+): Map<String, Long> {
     require(cents >= 0 && participants.isNotEmpty())
-    return participants.sorted().mapIndexed { index, id ->
-        id to cents / participants.size + if (index < cents % participants.size) 1L else 0L
-    }.toMap()
+    return participants
+        .sorted()
+        .mapIndexed { index, id ->
+            id to cents / participants.size + if (index < cents % participants.size) 1L else 0L
+        }.toMap()
 }

@@ -274,17 +274,19 @@ class TransactionFormViewModel
                 state
                     .copy(
                         isEditing = true,
-                        savedExpense = transaction.takeIf {
-                            it.kind == TransactionKind.EXPENSE && it.amount.currency == DEFAULT_CURRENCY &&
-                                !it.movesNoIncomeOrExpense
-                        },
+                        savedExpense =
+                            transaction.takeIf {
+                                it.kind == TransactionKind.EXPENSE && it.amount.currency == DEFAULT_CURRENCY &&
+                                    !it.movesNoIncomeOrExpense
+                            },
                         kind = transaction.kind,
                         amountInput = AmountEntry.fromMinorUnits(transaction.amount.minorUnits),
                         selectedAccountId = transaction.accountId,
                         selectedCategoryId = transaction.categoryId,
-                        splitInputs = transaction.allocations.associate {
-                            it.categoryId to AmountEntry.fromMinorUnits(it.amountMinor)
-                        },
+                        splitInputs =
+                            transaction.allocations.associate {
+                                it.categoryId to AmountEntry.fromMinorUnits(it.amountMinor)
+                            },
                         date = transaction.date,
                         note = transaction.note.orEmpty(),
                         currency = transaction.amount.currency,
@@ -304,12 +306,14 @@ class TransactionFormViewModel
          * archiving keeps a category off *new* movements, and silently dropping it here
          * would uncategorize an old one on the next save. Its account stays the same way.
          */
+        private fun TransactionFormUiState.offeredCategories() =
+            allCategories.filter { category ->
+                category.kind == kind.toCategoryKind() &&
+                    (!category.archived || category.id == selectedCategoryId || category.id in splitInputs)
+            }
+
         private fun TransactionFormUiState.withOptions(): TransactionFormUiState {
-            val offered =
-                allCategories.filter { category ->
-                    category.kind == kind.toCategoryKind() &&
-                        (!category.archived || category.id == selectedCategoryId || category.id in splitInputs)
-                }
+            val offered = offeredCategories()
             val ownAccountId = stored?.accountId
             // An old movement keeps the account it is in, unless its kind changes to one that account
             // cannot take: an income in a broker turned into an expense would be a new expense there.
@@ -410,9 +414,10 @@ class TransactionFormViewModel
             }
 
         /** Choosing the category already chosen keeps it; leaving one out is [clearCategory]. */
-        fun selectCategory(id: Long) = form.update {
-            if (it.selectedCategoryId == id) it else it.copy(selectedCategoryId = id, splitInputs = emptyMap())
-        }
+        fun selectCategory(id: Long) =
+            form.update {
+                if (it.selectedCategoryId == id) it else it.copy(selectedCategoryId = id, splitInputs = emptyMap())
+            }
 
         fun setSplit(inputs: Map<Long, String>) = form.update { it.copy(splitInputs = inputs) }
 

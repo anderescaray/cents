@@ -1,0 +1,9 @@
+<resources>
+    <string name="sharing_tab">Shared</string>
+    <string name="sharing_enable">Show Shared in the tab bar</string>
+    <string name="sharing_disable">Restore the add button</string>
+    <string name="sharing_scan">Scan invitation</string>
+    <string name="sharing_qr">Invitation QR code</string>
+    <string name="sharing_joint">Joint accounts · %1$s</string>
+    <string name="sharing_total">Including joint balances · %1$s</string>
+</resources>

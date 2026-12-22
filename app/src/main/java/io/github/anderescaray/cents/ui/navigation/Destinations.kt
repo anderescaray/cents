@@ -24,6 +24,9 @@ sealed interface Destination {
     data object Home : Destination
 
     @Serializable
+    data object Shared : Destination
+
+    @Serializable
     data object Transactions : Destination
 
     @Serializable
@@ -326,6 +329,7 @@ enum class TopLevelTab(
         labelRes = R.string.tab_transactions,
         iconRes = R.drawable.ic_tab_transactions,
     ),
+    SHARED(Destination.Shared, emptyList(), R.string.sharing_tab, R.drawable.ic_shared_people),
     REPORTS(
         destination = Destination.Reports,
         // Budgets are a report about the month rather than a setting (the owner, 2026-10-01).

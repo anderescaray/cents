@@ -30,6 +30,7 @@ import io.github.anderescaray.cents.R
 import io.github.anderescaray.cents.domain.model.AccountType
 import io.github.anderescaray.cents.domain.model.TransactionKind
 import io.github.anderescaray.cents.ui.capture.OpenCapturedFromNotification
+import io.github.anderescaray.cents.shared.ShareExpenseButton
 import io.github.anderescaray.cents.ui.components.CentsTabBar
 import io.github.anderescaray.cents.ui.components.CentsTabItem
 import io.github.anderescaray.cents.ui.components.EaseOutExpo
@@ -111,8 +112,9 @@ fun CentsApp(
         onOpened = onCapturedOpened,
     )
 
+    val sharing = rememberSharingNavigation { navController.navigate(Destination.Shared) { launchSingleTop = true } }
     val tabs =
-        TopLevelTab.entries.map { tab ->
+        TopLevelTab.entries.filter { sharing.visible || it != TopLevelTab.SHARED }.map { tab ->
             CentsTabItem(
                 key = tab.name,
                 label = stringResource(tab.labelRes),
@@ -126,6 +128,7 @@ fun CentsApp(
     // opaque edge to edge: a tab change's cross-fade, a sheet's rounded corners. Without it the
     // window showed instead, and a tab change flashed white. The window is the canvas too
     // (themes.xml), for the frames before this one exists.
+    androidx.compose.runtime.CompositionLocalProvider(LocalSharingNavigation provides sharing) {
     Column(
         modifier =
             Modifier
@@ -152,11 +155,13 @@ fun CentsApp(
                 items = tabs,
                 selectedKey = currentTab?.name.orEmpty(),
                 onSelect = { key -> navController.selectTab(TopLevelTab.valueOf(key), currentTab) },
-                onAdd = { navController.openNewMovement(TransactionKind.EXPENSE) },
+                onAdd = if (sharing.visible) null else ({ navController.openNewMovement(TransactionKind.EXPENSE) }),
                 addLabel = stringResource(R.string.action_add_movement),
             )
         }
     }
+}
+
 }
 
 private fun NavDestination.isFullScreenForm(): Boolean = FullScreenForms.any { route -> hasRoute(route) }
@@ -206,6 +211,10 @@ private fun CentsNavHost(
         popEnterTransition = { arriving(BACKWARDS, slideTabs = slideTabs()) },
         popExitTransition = { leaving(BACKWARDS, slideTabs = slideTabs()) },
     ) {
+        composable<Destination.Shared> {
+            val nav = LocalSharingNavigation.current
+            io.github.anderescaray.cents.shared.SharedScreen(onActivated = nav.activate)
+        }
         composable<Destination.Home> {
             HomeScreen(
                 onAdd = { kind -> navController.openNewMovement(kind) },
@@ -300,6 +309,14 @@ private fun NavGraphBuilder.transactionRoutes(navController: NavHostController) 
     }
     composable<Destination.TransactionForm> {
         TransactionFormScreen(
+            shareExpense = { saved ->
+                ShareExpenseButton(
+                    title = saved.note.orEmpty(),
+                    cents = saved.amount.minorUnits,
+                    transactionId = saved.id,
+                    date = saved.date,
+                )
+            },
             onDone = { navController.popBackStack() },
             // Straight to the editor: with nothing to pick from, the list would be one
             // more empty screen between the owner and their first category.

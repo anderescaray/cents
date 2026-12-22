@@ -217,6 +217,7 @@ internal fun SettingsContent(
             )
         }
         item(key = "driveBackup") { DriveBackupSection(drive, driveActions, enabled = dataIdle) }
+        item(key = "shared-tab") { io.github.anderescaray.cents.ui.SharedTabPreference() }
         item(key = "language") { LanguageSection(language, onChooseLanguage) }
     }
 

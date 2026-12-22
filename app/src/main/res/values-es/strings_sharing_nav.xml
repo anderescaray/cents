@@ -1,0 +1,9 @@
+<resources>
+    <string name="sharing_tab">Compartido</string>
+    <string name="sharing_enable">Mostrar Compartido en la barra inferior</string>
+    <string name="sharing_disable">Recuperar el botón de añadir</string>
+    <string name="sharing_scan">Escanear invitación</string>
+    <string name="sharing_qr">Código QR de invitación</string>
+    <string name="sharing_joint">Cuentas conjuntas · %1$s</string>
+    <string name="sharing_total">Total con cuentas conjuntas · %1$s</string>
+</resources>

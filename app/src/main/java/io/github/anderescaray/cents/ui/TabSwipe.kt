@@ -76,11 +76,14 @@ internal fun SwipeableTabs(
     // Read through the latest values, so the gesture handler is not restarted mid-swipe by every
     // recomposition that hands it a new lambda.
     val from by rememberUpdatedState(swipeFrom)
+    val showShared by rememberUpdatedState(LocalSharingNavigation.current.visible)
     val onSwipe: (Boolean) -> Unit =
         remember(navController) {
             { towardsNext ->
                 from?.let { current ->
-                    swipeTarget(current, towardsNext)?.let { to ->
+                    val next = swipeTarget(current, towardsNext)
+                    val destination = if (!showShared && next == TopLevelTab.SHARED) swipeTarget(next, towardsNext) else next
+                    destination?.let { to ->
                         swiping = true
                         swipes++
                         navController.selectTab(to, current)

@@ -255,29 +255,31 @@ class SharedSync internal constructor(
         if (peers.size != members.count { it.textOrNull("card") != null }) return false
         val next = ring(space) + newSecret()
         val text = Json.encodeToString(next).toByteArray()
-        try {
-            api.rpc(
-                "rotate",
-                buildJsonObject {
-                    put("room", space)
-                    put("known_epoch", next.size - 1)
-                    put(
-                        "envelopes",
-                        JsonObject(
-                            peers.associate {
-                                it.user to
-                                    JsonPrimitive(sealFor(it.key, "ring/$space", text))
-                            },
-                        ),
-                    )
-                },
-            )
-        } catch (_: IOException) {
-            // If it did go through and only the answer was lost, the envelope brings the new key back.
-            return false
-        }
-        storeRing(space, next)
-        return true
+        val sent =
+            try {
+                api.rpc(
+                    "rotate",
+                    buildJsonObject {
+                        put("room", space)
+                        put("known_epoch", next.size - 1)
+                        put(
+                            "envelopes",
+                            JsonObject(
+                                peers.associate {
+                                    it.user to
+                                        JsonPrimitive(sealFor(it.key, "ring/$space", text))
+                                },
+                            ),
+                        )
+                    },
+                )
+                true
+            } catch (_: IOException) {
+                // If only the answer was lost, the envelope brings the new key back.
+                false
+            }
+        if (sent) storeRing(space, next)
+        return sent
     }
 
     suspend fun setAdmin(

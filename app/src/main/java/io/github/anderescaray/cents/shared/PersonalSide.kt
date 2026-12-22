@@ -30,11 +30,13 @@ internal suspend fun CentsDatabase.reconcile(
     // Household reimbursements and personal settlements pay down different debts.
     // movements() returns each queue oldest first, including across month boundaries.
     val expenses =
-        dao.movements(spaceId, LinkRole.EXPENSE).associate { paid ->
-            val expense = space.expenses[records[paid.id]]
-            val others = expense?.let { it.cents - (it.shares[selfId] ?: 0L) } ?: 0L
-            paid.id to minOf(paid.amountMinor, others)
-        }.toMutableMap()
+        dao
+            .movements(spaceId, LinkRole.EXPENSE)
+            .associate { paid ->
+                val expense = space.expenses[records[paid.id]]
+                val others = expense?.let { it.cents - (it.shares[selfId] ?: 0L) } ?: 0L
+                paid.id to minOf(paid.amountMinor, others)
+            }.toMutableMap()
     val advances = dao.movements(spaceId, LinkRole.ADVANCE).associate { it.id to it.amountMinor }.toMutableMap()
     val reimbursements = space.household.entries.mapTo(mutableSetOf()) { it.id }
     received.forEach { refund ->

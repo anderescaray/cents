@@ -217,6 +217,7 @@ internal fun SettingsContent(
             )
         }
         item(key = "driveBackup") { DriveBackupSection(drive, driveActions, enabled = dataIdle) }
+        sharingPreference()
         item(key = "language") { LanguageSection(language, onChooseLanguage) }
     }
 
@@ -585,3 +586,10 @@ private fun FormatSheet(actions: ExportActions) {
 
 /** Tags the header's *?*, which opens the help. */
 internal const val SETTINGS_HELP_TAG = "settingsHelp"
+
+private fun androidx.compose.foundation.lazy.LazyListScope.sharingPreference() {
+    item(key = "shared-tab") {
+        io.github.anderescaray.cents.ui
+            .SharedTabPreference()
+    }
+}

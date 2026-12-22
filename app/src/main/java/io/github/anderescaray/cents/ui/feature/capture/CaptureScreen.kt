@@ -25,6 +25,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.anderescaray.cents.R
+import io.github.anderescaray.cents.domain.model.JointTarget
 import io.github.anderescaray.cents.domain.model.TransactionKind
 import io.github.anderescaray.cents.ui.capture.CaptureNotifier
 import io.github.anderescaray.cents.ui.components.CentsActionSheet
@@ -105,7 +106,8 @@ fun CaptureScreen(
                 onOpenWords = onOpenWords,
                 onOpenIgnoreWords = onOpenIgnoreWords,
                 onTry = onTry,
-                onMoveTo = viewModel::moveTo,
+                onMoveTo = { viewModel.moveTo(it) },
+                onMoveToJoint = { viewModel.moveTo(NO_ACCOUNT, it) },
                 onStop = viewModel::requestStop,
                 onConfirmStop = viewModel::confirmStop,
                 onCancelStop = viewModel::cancelStop,
@@ -127,6 +129,7 @@ internal data class CaptureActions(
     val onOpenIgnoreWords: () -> Unit = {},
     val onTry: () -> Unit = {},
     val onMoveTo: (Long) -> Unit = {},
+    val onMoveToJoint: (JointTarget) -> Unit = {},
     val onStop: () -> Unit = {},
     val onConfirmStop: () -> Unit = {},
     val onCancelStop: () -> Unit = {},
@@ -368,11 +371,19 @@ private fun EditAppSheet(
                     onClick = { if (account.id == current) actions.onCloseEditor() else actions.onMoveTo(account.id) },
                 )
             }
+    val joint =
+        state.joint.map { option ->
+            val chosen = option.target == editing.source.joint
+            CentsSheetAction(
+                label = if (chosen) stringResource(R.string.capture_account_current, option.name) else option.name,
+                onClick = { if (chosen) actions.onCloseEditor() else actions.onMoveToJoint(option.target) },
+            )
+        }
     CentsActionSheet(
         title = editing.source.label,
         message = stringResource(R.string.capture_edit_message),
         actions =
-            accounts +
+            accounts + joint +
                 CentsSheetAction(
                     label = stringResource(R.string.capture_stop_reading),
                     onClick = actions.onStop,

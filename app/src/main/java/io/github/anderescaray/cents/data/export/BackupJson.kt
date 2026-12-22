@@ -43,3 +43,5 @@ internal fun JsonObject.string(name: String): String? =
     this[name]?.jsonPrimitive?.takeUnless { it.toString() == "null" }?.content
 
 internal fun JsonObject.boolean(name: String): Boolean = this[name]?.jsonPrimitive?.booleanOrNull ?: false
+
+internal fun JsonObject.element(name: String): JsonElement = this[name] ?: error("$name is missing")

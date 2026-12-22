@@ -13,6 +13,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.core.content.ContextCompat
 import dagger.hilt.android.AndroidEntryPoint
+import io.github.anderescaray.cents.shared.SharedNotifier
+import io.github.anderescaray.cents.shared.SharedRequest
 import io.github.anderescaray.cents.ui.CentsApp
 import io.github.anderescaray.cents.ui.capture.CaptureNotifier
 import io.github.anderescaray.cents.ui.language.AppLanguages
@@ -39,6 +41,12 @@ class MainActivity : ComponentActivity() {
 
     /** True when the Friday reminder was tapped: Invested opens, the same way. */
     private var openInvestments by mutableStateOf(false)
+
+    /** Whether that movement was tapped to be shared. */
+    private var shareCaptured by mutableStateOf(false)
+
+    /** The space a notification was about, or an invitation somebody sent as a link. */
+    private var sharedRequest by mutableStateOf<SharedRequest?>(null)
 
     @Inject
     lateinit var today: Today
@@ -69,9 +77,15 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
+        read(intent)
+    }
+
+    private fun read(intent: Intent) {
         openPending = intent.wantsPending
         openCapturedTransactionId = intent.capturedTransactionId
+        shareCaptured = intent.getBooleanExtra(CaptureNotifier.EXTRA_SHARE_CAPTURED, false)
         openInvestments = intent.wantsInvestments
+        sharedRequest = intent.sharedRequest
     }
 
     override fun onStart() {
@@ -100,9 +114,7 @@ class MainActivity : ComponentActivity() {
         // language change recreates it, so opening Settings from a reminder and changing the
         // language would otherwise land on the pending charges.
         if (savedInstanceState == null) {
-            openPending = intent.wantsPending
-            openCapturedTransactionId = intent.capturedTransactionId
-            openInvestments = intent.wantsInvestments
+            read(intent)
         }
         enableEdgeToEdge()
         setContent {
@@ -115,6 +127,13 @@ class MainActivity : ComponentActivity() {
                         openCapturedTransactionId = null
                         // Or a recreated activity would read the old intent and open it again.
                         intent.removeExtra(CaptureNotifier.EXTRA_OPEN_CAPTURED)
+                    },
+                    shareCaptured = shareCaptured,
+                    sharedRequest = sharedRequest,
+                    onSharedOpened = {
+                        sharedRequest = null
+                        intent.removeExtra(SharedNotifier.EXTRA_OPEN_SPACE)
+                        intent.data = null
                     },
                 )
             }
@@ -133,3 +152,11 @@ private val Intent.wantsInvestments: Boolean
 /** The movement [CaptureNotifier] names when its notification was tapped, if it was one of those. */
 private val Intent.capturedTransactionId: Long?
     get() = getLongExtra(CaptureNotifier.EXTRA_OPEN_CAPTURED, 0L).takeIf { it > 0L }
+
+/** A notification's space, or the code after the `#` of an invitation link. */
+private val Intent.sharedRequest: SharedRequest?
+    get() {
+        val space = getStringExtra(SharedNotifier.EXTRA_OPEN_SPACE)
+        val code = data?.takeIf { it.scheme == "cents" }?.fragment
+        return if (space == null && code.isNullOrBlank()) null else SharedRequest(space, code)
+    }

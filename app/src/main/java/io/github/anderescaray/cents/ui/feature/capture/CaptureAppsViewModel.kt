@@ -6,9 +6,12 @@ import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import io.github.anderescaray.cents.domain.model.Account
 import io.github.anderescaray.cents.domain.model.CaptureSource
+import io.github.anderescaray.cents.domain.model.JointTarget
 import io.github.anderescaray.cents.domain.model.takesIncomeAndExpenses
 import io.github.anderescaray.cents.domain.repository.AccountRepository
 import io.github.anderescaray.cents.domain.repository.CaptureSettingsRepository
+import io.github.anderescaray.cents.domain.repository.JointAccounts
+import io.github.anderescaray.cents.domain.repository.JointOption
 import io.github.anderescaray.cents.domain.usecase.CaptureParser
 import io.github.anderescaray.cents.ui.capture.InstalledApp
 import io.github.anderescaray.cents.ui.capture.InstalledApps
@@ -32,6 +35,7 @@ data class CaptureAppsUiState(
     val apps: List<InstalledApp> = emptyList(),
     val query: String = "",
     val accounts: List<Account> = emptyList(),
+    val joint: List<JointOption> = emptyList(),
     /** The app picked, while the sheet asks which account it writes to. */
     val choosing: InstalledApp? = null,
     val finished: Boolean = false,
@@ -49,6 +53,7 @@ class CaptureAppsViewModel
         private val settings: CaptureSettingsRepository,
         accounts: AccountRepository,
         installed: InstalledApps,
+        joint: JointAccounts = JointAccounts.None,
     ) : ViewModel() {
         private val form = MutableStateFlow(Form())
 
@@ -72,7 +77,8 @@ class CaptureAppsViewModel
                 settings.observe(),
                 accounts.observeAccounts(),
                 form,
-            ) { apps, setup, active, current ->
+                joint.observe(),
+            ) { apps, setup, active, current, shared ->
                 val chosen = setup.sources.map { it.packageName }.toSet()
                 val needle = CaptureParser.fold(current.query.trim())
                 CaptureAppsUiState(
@@ -83,6 +89,7 @@ class CaptureAppsViewModel
                     query = current.query,
                     // Not a broker (D32): capture writes ordinary incomes and expenses.
                     accounts = active.filter { it.takesIncomeAndExpenses },
+                    joint = shared,
                     choosing = current.choosing,
                     finished = current.finished,
                     isLoading = false,
@@ -111,11 +118,14 @@ class CaptureAppsViewModel
         }
 
         /** Ties the app being chosen to [accountId], and closes the picker once it is saved. */
-        fun assign(accountId: Long) {
+        fun assign(
+            accountId: Long,
+            joint: JointTarget? = null,
+        ) {
             val app = form.value.choosing ?: return
             form.update { it.copy(choosing = null) }
             viewModelScope.launch {
-                settings.putSource(CaptureSource(app.packageName, app.label, accountId))
+                settings.putSource(CaptureSource(app.packageName, app.label, accountId, joint))
                 form.update { it.copy(finished = true) }
             }
         }

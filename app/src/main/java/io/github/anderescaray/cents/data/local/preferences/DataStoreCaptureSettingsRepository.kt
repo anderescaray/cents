@@ -10,6 +10,7 @@ import androidx.datastore.preferences.core.stringSetPreferencesKey
 import io.github.anderescaray.cents.domain.model.AppWords
 import io.github.anderescaray.cents.domain.model.CaptureSettings
 import io.github.anderescaray.cents.domain.model.CaptureSource
+import io.github.anderescaray.cents.domain.model.JointTarget
 import io.github.anderescaray.cents.domain.model.TransactionKind
 import io.github.anderescaray.cents.domain.repository.CaptureSettingsRepository
 import kotlinx.coroutines.flow.Flow
@@ -136,17 +137,26 @@ class DataStoreCaptureSettingsRepository
 
         /**
          * One app as one string: `package|account|label`. The package name and the id cannot
-         * hold the separator, and the label goes last so that one holding it still reads back.
+         * hold the separator, and the label goes last so that one holding it still reads back. A
+         * joint account is `space/account` where the id would be.
          */
-        private fun encode(source: CaptureSource): String = "${source.packageName}|${source.accountId}|${source.label}"
+        private fun encode(source: CaptureSource): String {
+            val target = source.joint?.let { "${it.spaceId}/${it.accountId}" } ?: source.accountId
+            return "${source.packageName}|$target|${source.label}"
+        }
 
         private fun decode(value: String): CaptureSource? {
             val parts = value.split('|', limit = PARTS)
-            val accountId = parts.getOrNull(1)?.toLongOrNull()
-            return if (parts.size == PARTS && accountId != null) {
-                CaptureSource(packageName = parts[0], label = parts[2], accountId = accountId)
-            } else {
+            if (parts.size != PARTS) return null
+            val accountId = parts[1].toLongOrNull()
+            val joint =
+                parts[1].split('/').takeIf { it.size == 2 && it.none(String::isBlank) }?.let { (space, account) ->
+                    JointTarget(space, account)
+                }
+            return if (accountId == null && joint == null) {
                 null
+            } else {
+                CaptureSource(packageName = parts[0], label = parts[2], accountId = accountId ?: 0L, joint = joint)
             }
         }
 

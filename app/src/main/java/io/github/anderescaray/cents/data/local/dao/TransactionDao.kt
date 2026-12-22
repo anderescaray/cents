@@ -5,6 +5,7 @@ import androidx.room.Delete
 import androidx.room.Insert
 import androidx.room.Query
 import androidx.room.Update
+import io.github.anderescaray.cents.data.local.entity.AllocationEntity
 import io.github.anderescaray.cents.data.local.entity.TransactionEntity
 import io.github.anderescaray.cents.domain.model.TransactionKind
 import kotlinx.coroutines.flow.Flow
@@ -44,6 +45,21 @@ import java.time.LocalDate
 @Dao
 @Suppress("TooManyFunctions")
 interface TransactionDao {
+    @Query("SELECT * FROM category_allocations WHERE transactionId = :id ORDER BY position")
+    suspend fun allocations(id: Long): List<AllocationEntity>
+
+    @Query("SELECT * FROM category_allocations ORDER BY transactionId, position")
+    suspend fun allAllocations(): List<AllocationEntity>
+
+    @Query("SELECT EXISTS(SELECT 1 FROM category_allocations WHERE transactionId = :id)")
+    suspend fun isSplit(id: Long): Boolean
+
+    @Query("DELETE FROM category_allocations WHERE transactionId = :id")
+    suspend fun clearAllocations(id: Long)
+
+    @Insert
+    suspend fun insertAllocations(rows: List<AllocationEntity>)
+
     @Query("SELECT * FROM transactions ORDER BY date DESC, id DESC")
     fun observeAll(): Flow<List<TransactionEntity>>
 
@@ -62,7 +78,13 @@ interface TransactionDao {
         to: LocalDate,
     ): Flow<List<TransactionEntity>>
 
-    @Query("SELECT * FROM transactions WHERE categoryId = :categoryId ORDER BY date DESC, id DESC")
+    @Query(
+        """
+        SELECT * FROM transactions WHERE categoryId = :categoryId OR id IN
+        (SELECT transactionId FROM category_allocations WHERE categoryId = :categoryId)
+        ORDER BY date DESC, id DESC
+        """,
+    )
     fun observeByCategory(categoryId: Long): Flow<List<TransactionEntity>>
 
     /** The inbox: everything captured but not yet classified. */
@@ -268,13 +290,20 @@ interface TransactionDao {
      */
     @Query(
         """
-        SELECT t.id AS id, t.accountId AS accountId, t.categoryId AS categoryId,
-               t.kind AS kind, t.amountMinor AS amountMinor, t.currency AS currency,
+        SELECT t.id AS id, t.accountId AS accountId, COALESCE(p.categoryId, t.categoryId) AS categoryId,
+               t.kind AS kind, COALESCE(p.amountMinor, t.amountMinor) AS amountMinor, t.currency AS currency,
                t.date AS date, t.note AS note,
                t.transferId AS transferId, t.tradeId AS tradeId, t.tradeResult AS tradeResult,
                t.groupId AS groupId, g.name AS groupName,
+               l.spaceId AS linkSpaceId, l.role AS linkRole,
+               COALESCE((SELECT SUM(r.amountMinor) FROM expense_refunds r WHERE r.expenseId = t.id), 0)
+                   AS refundedMinor,
                a.name AS accountName,
-               c.name AS categoryName,
+               CASE WHEN :categoryId IS NULL THEN COALESCE(
+                   (SELECT GROUP_CONCAT(c2.name, ' / ') FROM category_allocations p2
+                    JOIN categories c2 ON c2.id = p2.categoryId WHERE p2.transactionId = t.id),
+                   c.name
+               ) ELSE c.name END AS categoryName,
                c.colorArgb AS categoryColorArgb,
                c.iconKey AS categoryEmoji,
                CASE
@@ -301,17 +330,23 @@ interface TransactionDao {
                    ELSE (SELECT tr.holdingId FROM trades tr WHERE tr.id = t.tradeId)
                END AS tradeHoldingId
         FROM transactions t
+        LEFT JOIN category_allocations p ON p.transactionId = t.id AND p.categoryId = :categoryId
         INNER JOIN accounts a ON a.id = t.accountId
-        LEFT JOIN categories c ON c.id = t.categoryId
+        LEFT JOIN categories c ON c.id = COALESCE(p.categoryId, t.categoryId)
         LEFT JOIN movement_groups g ON g.id = t.groupId
+        LEFT JOIN shared_links l ON l.transactionId = t.id
         WHERE (:accountId IS NULL OR t.accountId = :accountId)
           AND (t.tradeId IS NULL OR t.tradeResult = 1)
-          AND (:categoryId IS NULL OR t.categoryId = :categoryId)
+          AND (:categoryId IS NULL OR COALESCE(p.categoryId, t.categoryId) = :categoryId)
           AND (
             :uncategorized = 0
-            OR (t.categoryId IS NULL AND t.transferId IS NULL AND t.tradeId IS NULL)
+            OR (COALESCE(p.categoryId, t.categoryId) IS NULL AND t.transferId IS NULL AND t.tradeId IS NULL
+                AND COALESCE(l.role, '') <> 'RECEIVED')
           )
-          AND (:kind IS NULL OR (t.kind = :kind AND t.transferId IS NULL AND t.tradeId IS NULL))
+          AND (
+            :kind IS NULL
+            OR (t.kind = :kind AND t.transferId IS NULL AND t.tradeId IS NULL AND COALESCE(l.role, '') <> 'RECEIVED')
+          )
           AND (:groupId IS NULL OR t.groupId = :groupId)
           AND (:from IS NULL OR t.date >= :from)
           AND (:to IS NULL OR t.date <= :to)
@@ -319,8 +354,8 @@ interface TransactionDao {
             :weekday IS NULL
             OR ((CAST(strftime('%w', t.date * 86400, 'unixepoch') AS INTEGER) + 6) % 7) + 1 = :weekday
           )
-          AND (:minAmountMinor IS NULL OR t.amountMinor >= :minAmountMinor)
-          AND (:maxAmountMinor IS NULL OR t.amountMinor <= :maxAmountMinor)
+          AND (:minAmountMinor IS NULL OR COALESCE(p.amountMinor, t.amountMinor) >= :minAmountMinor)
+          AND (:maxAmountMinor IS NULL OR COALESCE(p.amountMinor, t.amountMinor) <= :maxAmountMinor)
           AND (
             :query IS NULL
             OR t.note LIKE :query ESCAPE '\'
@@ -354,8 +389,15 @@ interface TransactionDao {
                t.date AS date, t.note AS note,
                t.transferId AS transferId, t.tradeId AS tradeId, t.tradeResult AS tradeResult,
                t.groupId AS groupId, g.name AS groupName,
+               l.spaceId AS linkSpaceId, l.role AS linkRole,
+               COALESCE((SELECT SUM(r.amountMinor) FROM expense_refunds r WHERE r.expenseId = t.id), 0)
+                   AS refundedMinor,
                a.name AS accountName,
-               c.name AS categoryName,
+               COALESCE(
+                   (SELECT GROUP_CONCAT(c2.name, ' / ') FROM category_allocations p2
+                    JOIN categories c2 ON c2.id = p2.categoryId WHERE p2.transactionId = t.id),
+                   c.name
+               ) AS categoryName,
                c.colorArgb AS categoryColorArgb,
                c.iconKey AS categoryEmoji,
                CASE
@@ -385,6 +427,7 @@ interface TransactionDao {
         INNER JOIN accounts a ON a.id = t.accountId
         LEFT JOIN categories c ON c.id = t.categoryId
         LEFT JOIN movement_groups g ON g.id = t.groupId
+        LEFT JOIN shared_links l ON l.transactionId = t.id
         WHERE t.accountId = :accountId
           AND (t.tradeId IS NULL OR t.tradeResult = 1)
         ORDER BY t.date DESC, t.id DESC
@@ -396,10 +439,8 @@ interface TransactionDao {
         """
         SELECT COALESCE(SUM(CASE WHEN kind = 'INCOME' THEN amountMinor ELSE 0 END), 0) AS incomeMinor,
                COALESCE(SUM(CASE WHEN kind = 'EXPENSE' THEN amountMinor ELSE 0 END), 0) AS expenseMinor
-        FROM transactions
+        FROM report_rows
         WHERE date BETWEEN :from AND :to
-          AND transferId IS NULL
-          AND tradeId IS NULL
         """,
     )
     fun observeTotalsBetween(
@@ -411,10 +452,8 @@ interface TransactionDao {
         """
         SELECT COALESCE(SUM(CASE WHEN kind = 'INCOME' THEN amountMinor ELSE 0 END), 0) AS incomeMinor,
                COALESCE(SUM(CASE WHEN kind = 'EXPENSE' THEN amountMinor ELSE 0 END), 0) AS expenseMinor
-        FROM transactions
+        FROM report_rows
         WHERE accountId = :accountId AND date BETWEEN :from AND :to
-          AND transferId IS NULL
-          AND tradeId IS NULL
         """,
     )
     fun observeAccountTotalsBetween(
@@ -455,14 +494,12 @@ interface TransactionDao {
                c.colorArgb AS categoryColorArgb,
                c.iconKey AS categoryEmoji,
                SUM(t.amountMinor) AS totalMinor,
-               COUNT(*) AS transactionCount
-        FROM transactions t
+               COUNT(DISTINCT t.id) AS transactionCount
+        FROM report_rows t
         LEFT JOIN categories c ON c.id = t.categoryId
         WHERE t.kind = :kind
           AND t.date BETWEEN :from AND :to
           AND (:accountId IS NULL OR t.accountId = :accountId)
-          AND t.transferId IS NULL
-          AND t.tradeId IS NULL
         GROUP BY t.categoryId
         ORDER BY totalMinor DESC, categoryName ASC
         """,
@@ -488,13 +525,11 @@ interface TransactionDao {
                c.colorArgb AS categoryColorArgb,
                c.iconKey AS categoryEmoji,
                SUM(t.amountMinor) AS totalMinor,
-               COUNT(*) AS transactionCount
-        FROM transactions t
+               COUNT(DISTINCT t.id) AS transactionCount
+        FROM report_rows t
         LEFT JOIN categories c ON c.id = t.categoryId
         WHERE t.kind = :kind
           AND t.groupId = :groupId
-          AND t.transferId IS NULL
-          AND t.tradeId IS NULL
         GROUP BY t.categoryId
         ORDER BY totalMinor DESC, categoryName ASC
         """,
@@ -521,11 +556,9 @@ interface TransactionDao {
         SELECT strftime('%Y-%m', t.date * 86400, 'unixepoch') AS month,
                COALESCE(SUM(CASE WHEN t.kind = 'INCOME' THEN t.amountMinor ELSE 0 END), 0) AS incomeMinor,
                COALESCE(SUM(CASE WHEN t.kind = 'EXPENSE' THEN t.amountMinor ELSE 0 END), 0) AS expenseMinor
-        FROM transactions t
+        FROM report_rows t
         WHERE t.date BETWEEN :from AND :to
           AND (:accountId IS NULL OR t.accountId = :accountId)
-          AND t.transferId IS NULL
-          AND t.tradeId IS NULL
         GROUP BY month
         ORDER BY month
         """,
@@ -553,13 +586,11 @@ interface TransactionDao {
         """
         SELECT (((CAST(strftime('%w', t.date * 86400, 'unixepoch') AS INTEGER) + 6) % 7) + 1) AS weekday,
                SUM(t.amountMinor) AS totalMinor,
-               COUNT(*) AS transactionCount
-        FROM transactions t
+               COUNT(DISTINCT t.id) AS transactionCount
+        FROM report_rows t
         WHERE t.kind = :kind
           AND t.date BETWEEN :from AND :to
           AND (:accountId IS NULL OR t.accountId = :accountId)
-          AND t.transferId IS NULL
-          AND t.tradeId IS NULL
         GROUP BY weekday
         ORDER BY weekday
         """,
@@ -755,13 +786,11 @@ interface TransactionDao {
                c.colorArgb AS categoryColorArgb,
                c.iconKey AS categoryEmoji,
                COALESCE(SUM(CASE WHEN t.kind = c.kind THEN t.amountMinor ELSE -t.amountMinor END), 0) AS totalMinor,
-               COUNT(*) AS transactionCount
-        FROM transactions t
+               COUNT(DISTINCT t.id) AS transactionCount
+        FROM report_rows t
         INNER JOIN categories c ON c.id = t.categoryId
         WHERE t.date BETWEEN :from AND :to
           AND (:accountId IS NULL OR t.accountId = :accountId)
-          AND t.transferId IS NULL
-          AND t.tradeId IS NULL
         GROUP BY t.categoryId
         ORDER BY totalMinor DESC, categoryName ASC
         """,
@@ -788,13 +817,11 @@ interface TransactionDao {
         """
         SELECT t.date AS date,
                COALESCE(SUM(CASE WHEN t.kind = c.kind THEN t.amountMinor ELSE -t.amountMinor END), 0) AS totalMinor
-        FROM transactions t
+        FROM report_rows t
         INNER JOIN categories c ON c.id = t.categoryId
         WHERE t.categoryId = :categoryId
           AND t.date BETWEEN :from AND :to
           AND (:accountId IS NULL OR t.accountId = :accountId)
-          AND t.transferId IS NULL
-          AND t.tradeId IS NULL
         GROUP BY t.date
         ORDER BY t.date
         """,
@@ -818,6 +845,7 @@ interface TransactionDao {
         """
         SELECT COUNT(*) FROM transactions
         WHERE categoryId IS NULL AND transferId IS NULL AND tradeId IS NULL
+          AND id NOT IN (SELECT transactionId FROM shared_links WHERE role = 'RECEIVED')
         """,
     )
     fun observeUncategorizedCount(): Flow<Int>
@@ -915,6 +943,11 @@ data class TransactionWithNames(
     val tradeHoldingId: Long?,
     /** True when the row is a sale's result, the one part of a trade the lists show. */
     val tradeResult: Boolean = false,
+    /** The space it is part of, and as what. */
+    val linkSpaceId: String? = null,
+    val linkRole: io.github.anderescaray.cents.domain.model.LinkRole? = null,
+    /** How much of it other people have paid back. */
+    val refundedMinor: Long = 0,
 )
 
 /** One day's signed change to one account's cash, as SQL returns it. */

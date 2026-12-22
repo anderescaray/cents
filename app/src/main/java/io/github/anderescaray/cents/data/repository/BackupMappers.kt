@@ -9,8 +9,10 @@ import io.github.anderescaray.cents.data.local.entity.BudgetEntity
 import io.github.anderescaray.cents.data.local.entity.CaptureMatchEntity
 import io.github.anderescaray.cents.data.local.entity.CategoryEntity
 import io.github.anderescaray.cents.data.local.entity.GroupEntity
+import io.github.anderescaray.cents.data.local.entity.GroupLimitEntity
 import io.github.anderescaray.cents.data.local.entity.HoldingEntity
 import io.github.anderescaray.cents.data.local.entity.HoldingValueEntity
+import io.github.anderescaray.cents.data.local.entity.PotEntity
 import io.github.anderescaray.cents.data.local.entity.RecurringRuleEntity
 import io.github.anderescaray.cents.data.local.entity.RuleReminderEntity
 import io.github.anderescaray.cents.data.local.entity.TradeEntity
@@ -23,8 +25,10 @@ import io.github.anderescaray.cents.domain.model.BackupBudget
 import io.github.anderescaray.cents.domain.model.BackupCaptureMatch
 import io.github.anderescaray.cents.domain.model.BackupCategory
 import io.github.anderescaray.cents.domain.model.BackupGroup
+import io.github.anderescaray.cents.domain.model.BackupGroupLimit
 import io.github.anderescaray.cents.domain.model.BackupHolding
 import io.github.anderescaray.cents.domain.model.BackupHoldingValue
+import io.github.anderescaray.cents.domain.model.BackupPot
 import io.github.anderescaray.cents.domain.model.BackupReminder
 import io.github.anderescaray.cents.domain.model.BackupRule
 import io.github.anderescaray.cents.domain.model.BackupTrade
@@ -103,6 +107,7 @@ fun BackupTransaction.toEntity(createdAt: Instant) =
         tradeResult = tradeResult,
         ruleId = ruleId,
         groupId = groupId,
+        potId = potId,
         createdAt = createdAt,
         updatedAt = createdAt,
     )
@@ -184,7 +189,13 @@ fun BackupGroup.toEntity(createdAt: Instant) =
         endDate = endDate?.let(LocalDate::ofEpochDay),
         createdAt = createdAt,
         archived = archived,
+        spaceId = spaceId,
     )
+
+fun BackupPot.toEntity() = PotEntity(id, accountId, name, targetMinor, monthlyMinor, currency, changes)
+
+fun BackupGroupLimit.toEntity() =
+    GroupLimitEntity(groupId = groupId, categoryId = categoryId, amountMinor = amountMinor, currency = currency)
 
 fun BackupReminder.toEntity() = RuleReminderEntity(ruleId = ruleId, offsetDays = offsetDays)
 

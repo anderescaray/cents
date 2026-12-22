@@ -1,0 +1,24 @@
+<resources>
+    <string name="pots_title">Huchas</string>
+    <string name="pots_failed">No se han podido guardar o cargar las huchas. Vuelve a abrir la cuenta e inténtalo de nuevo.</string>
+    <string name="pots_short">Has gastado %1$s del dinero reservado. Ajusta tus huchas.</string>
+    <string name="pots_hide">Ocultar</string>
+    <string name="pots_free">Sin reservar</string>
+    <string name="pots_goal">Objetivo de %1$s</string>
+    <string name="pots_create">Crear hucha</string>
+    <string name="pots_name">Nombre de la hucha</string>
+    <string name="pots_deposit">Reservar</string>
+    <string name="pots_release">Liberar</string>
+    <string name="pots_amount">Importe</string>
+    <string name="pots_result">Saldo de la hucha al guardar · %1$s</string>
+    <string name="pots_insufficient">No hay suficiente dinero disponible para ese importe.</string>
+    <string name="pots_target">Objetivo (opcional)</string>
+    <string name="pots_monthly">Recordatorio mensual (opcional)</string>
+    <string name="pots_hint">Introduce una cantidad para recibir un aviso el día 1 de cada mes. El dinero nunca se mueve automáticamente.</string>
+    <string name="pots_input">Introduce un importe</string>
+    <string name="pots_history">Historial</string>
+    <string name="pots_remove">Eliminar hucha</string>
+    <string name="pots_remove_info">El dinero volverá a estar disponible y perderás el historial de esta hucha.</string>
+    <string name="pots_reminder">Recuerda reservar %1$s para %2$s.</string>
+    <string name="pots_pay_from">%1$s · %2$s</string>
+</resources>

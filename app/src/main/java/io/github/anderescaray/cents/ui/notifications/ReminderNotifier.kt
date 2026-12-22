@@ -15,6 +15,7 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import io.github.anderescaray.cents.MainActivity
 import io.github.anderescaray.cents.R
 import io.github.anderescaray.cents.domain.model.DueReminder
+import io.github.anderescaray.cents.domain.model.SavingsPot
 import io.github.anderescaray.cents.domain.model.TransactionKind
 import io.github.anderescaray.cents.ui.language.AppLanguages
 import io.github.anderescaray.cents.ui.util.MoneyFormatter
@@ -73,6 +74,26 @@ class ReminderNotifier
             // two notifications and the same one twice is one. A fixed id would let a second
             // rule quietly replace the first before it had been read.
             NotificationManagerCompat.from(context).notify(due.notificationId, notification)
+        }
+
+        fun remindPot(pot: SavingsPot) {
+            val monthly = pot.monthly ?: return
+            if (!canNotify) return
+            val context = AppLanguages.applyTo(appContext)
+            ensureChannel(context)
+            val intent = Intent(appContext, MainActivity::class.java)
+            val flags = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            val body = context.getString(R.string.pots_reminder, MoneyFormatter.format(monthly), pot.name)
+            val notification =
+                NotificationCompat
+                    .Builder(context, CHANNEL_ID)
+                    .setSmallIcon(R.drawable.ic_wallet)
+                    .setContentTitle(context.getString(R.string.pots_title))
+                    .setContentText(body)
+                    .setContentIntent(PendingIntent.getActivity(appContext, 0, intent, flags))
+                    .setAutoCancel(true)
+                    .build()
+            NotificationManagerCompat.from(context).notify(pot.id, 0, notification)
         }
 
         private fun bodyFor(

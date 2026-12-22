@@ -21,6 +21,8 @@ data class Group(
      * that should not come up in December. A movement already in it keeps it.
      */
     val archived: Boolean = false,
+    /** The shared space it mirrors. Its name, and whether it is archived, are the space's. */
+    val spaceId: String? = null,
 ) {
     /**
      * Whether [date] falls inside the dates the owner gave this group, so the form can offer it

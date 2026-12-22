@@ -77,6 +77,12 @@ import java.time.LocalDate
             childColumns = ["groupId"],
             onDelete = ForeignKey.SET_NULL,
         ),
+        ForeignKey(
+            entity = PotEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["potId"],
+            onDelete = ForeignKey.SET_NULL,
+        ),
     ],
     indices = [
         Index(value = ["accountId"]),
@@ -87,6 +93,7 @@ import java.time.LocalDate
         Index(value = ["tradeId"]),
         Index(value = ["ruleId"]),
         Index(value = ["groupId"]),
+        Index(value = ["potId"]),
     ],
 )
 data class TransactionEntity(
@@ -134,6 +141,8 @@ data class TransactionEntity(
     val ruleId: Long? = null,
     /** The occasion this belongs to, and null for most movements (PRD §4.9). */
     val groupId: Long? = null,
+    /** The pot it was spent from. What a pot holds is what was put in less these. */
+    val potId: String? = null,
     val attachmentUri: String? = null,
     val createdAt: Instant,
     val updatedAt: Instant,

@@ -27,6 +27,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.anderescaray.cents.R
 import io.github.anderescaray.cents.domain.model.Category
 import io.github.anderescaray.cents.domain.model.TransactionKind
+import io.github.anderescaray.cents.shared.JointWaitingCard
+import io.github.anderescaray.cents.shared.SharedGlance
 import io.github.anderescaray.cents.ui.components.CategoryBadge
 import io.github.anderescaray.cents.ui.components.CentsBackButton
 import io.github.anderescaray.cents.ui.components.CentsLargeTitleScaffold
@@ -43,6 +45,7 @@ import io.github.anderescaray.cents.ui.util.relativeLabel
 fun InboxScreen(
     onBack: () -> Unit,
     onOpenTransaction: (Long) -> Unit,
+    shared: SharedGlance = SharedGlance(),
     viewModel: InboxViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -51,6 +54,7 @@ fun InboxScreen(
         onBack = onBack,
         onOpenTransaction = onOpenTransaction,
         onCategorize = viewModel::categorize,
+        shared = shared,
     )
 }
 
@@ -61,6 +65,8 @@ internal fun InboxContent(
     onBack: () -> Unit,
     onOpenTransaction: (Long) -> Unit,
     onCategorize: (transactionId: Long, categoryId: Long) -> Unit,
+    /** Joint purchases wait here too: filed on one phone, they are filed on every other. */
+    shared: SharedGlance = SharedGlance(),
 ) {
     CentsLargeTitleScaffold(
         title = stringResource(R.string.inbox_title),
@@ -69,7 +75,7 @@ internal fun InboxContent(
     ) {
         if (state.isLoading) return@CentsLargeTitleScaffold
 
-        if (state.isEmpty) {
+        if (state.isEmpty && shared.waiting.isEmpty()) {
             item(key = "empty") {
                 CentsListSection(footer = stringResource(R.string.inbox_empty_message)) {
                     CentsListRow(title = stringResource(R.string.inbox_empty_title), showSeparator = false)
@@ -89,6 +95,7 @@ internal fun InboxContent(
             }
         }
         inboxItems(state = state, onOpenTransaction = onOpenTransaction, onCategorize = onCategorize)
+        items(shared.waiting, key = { "joint-${it.entry.id}" }) { row -> JointWaitingCard(row, shared, state.today) }
     }
 }
 

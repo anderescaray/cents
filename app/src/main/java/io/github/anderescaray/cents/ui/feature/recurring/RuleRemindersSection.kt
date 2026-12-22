@@ -247,7 +247,7 @@ internal const val REMINDER_DAYS_TAG = "reminderDays"
  * good — it opens the app's notification settings, because that is the only place left to say yes.
  */
 @Composable
-private fun NotificationsOffRow() {
+internal fun NotificationsOffRow() {
     val context = LocalContext.current
     var asked by remember { mutableIntStateOf(0) }
     val canNotify = remember(asked) { notificationsAllowed(context) }

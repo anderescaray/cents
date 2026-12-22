@@ -7,10 +7,17 @@ import io.github.anderescaray.cents.domain.model.BackupBudget
 import io.github.anderescaray.cents.domain.model.BackupCaptureMatch
 import io.github.anderescaray.cents.domain.model.BackupCategory
 import io.github.anderescaray.cents.domain.model.BackupGroup
+import io.github.anderescaray.cents.domain.model.BackupGroupLimit
+import io.github.anderescaray.cents.domain.model.BackupLink
 import io.github.anderescaray.cents.domain.model.BackupPostponement
+import io.github.anderescaray.cents.domain.model.BackupPot
+import io.github.anderescaray.cents.domain.model.BackupRefund
 import io.github.anderescaray.cents.domain.model.BackupReminder
 import io.github.anderescaray.cents.domain.model.BackupRule
+import io.github.anderescaray.cents.domain.model.BackupShared
+import io.github.anderescaray.cents.domain.model.BackupSpace
 import io.github.anderescaray.cents.domain.model.BackupTransaction
+import io.github.anderescaray.cents.domain.model.CategoryAllocation
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -130,6 +137,9 @@ object BackupReader {
             adjustments = root.rows("balanceAdjustments", ::adjustment),
             // Absent before capture recognised a subscription's charge, and read as none.
             captureMatches = root.rows("captureMatches", ::captureMatch),
+            pots = root.rows("pots", ::pot),
+            groupLimits = root.rows("groupLimits", ::groupLimit),
+            shared = (root["shared"] as? JsonObject)?.let(::shared),
         )
     }
 
@@ -173,7 +183,12 @@ object BackupReader {
             tradeId = row.long("tradeId"),
             ruleId = row.long("ruleId"),
             groupId = row.long("groupId"),
+            potId = row.string("potId"),
             tradeResult = row.boolean("tradeResult"),
+            allocations =
+                row.rows("allocations") {
+                    CategoryAllocation(it.requireLong("categoryId"), it.requireLong("amountMinor"))
+                },
         )
 
     private fun rule(row: JsonObject) =
@@ -251,6 +266,55 @@ object BackupReader {
             startDate = row.long("startDate"),
             endDate = row.long("endDate"),
             archived = row.boolean("archived"),
+            spaceId = row.string("spaceId"),
+        )
+
+    private fun pot(row: JsonObject) =
+        BackupPot(
+            id = row.requireString("id"),
+            accountId = row.requireLong("accountId"),
+            name = row.requireString("name"),
+            targetMinor = row.optionalLong("targetMinor"),
+            monthlyMinor = row.optionalLong("monthlyMinor"),
+            currency = row.requireString("currency"),
+            // Read here so that a damaged list refuses the file rather than breaking a screen later.
+            changes = row.element("changes").toString().also { Json.decodeFromString<List<List<Long>>>(it) },
+        )
+
+    private fun groupLimit(row: JsonObject) =
+        BackupGroupLimit(
+            groupId = row.requireLong("groupId"),
+            categoryId = row.optionalLong("categoryId"),
+            amountMinor = row.requireLong("amountMinor"),
+            currency = row.requireString("currency"),
+        )
+
+    private fun shared(root: JsonObject) =
+        BackupShared(
+            selfId = root.requireString("selfId"),
+            settings = root.element("settings").toString(),
+            spaces =
+                root.rows("spaces") { row ->
+                    BackupSpace(
+                        id = row.requireString("id"),
+                        state = row.element("state").toString(),
+                        records = (row.element("records") as JsonObject).mapValues { it.value.toString() },
+                    )
+                },
+            links =
+                root.rows("links") {
+                    BackupLink(
+                        transactionId = it.requireLong("transactionId"),
+                        spaceId = it.requireString("spaceId"),
+                        recordId = it.requireString("recordId"),
+                        role = it.requireString("role"),
+                        categoryId = it.optionalLong("categoryId"),
+                    )
+                },
+            refunds =
+                root.rows("refunds") {
+                    BackupRefund(it.requireLong("expenseId"), it.requireLong("refundId"), it.requireLong("amountMinor"))
+                },
         )
 }
 

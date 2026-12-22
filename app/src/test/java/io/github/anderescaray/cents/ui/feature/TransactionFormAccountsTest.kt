@@ -9,10 +9,13 @@ import io.github.anderescaray.cents.data.local.createTestDatabase
 import io.github.anderescaray.cents.data.repository.RoomAccountRepository
 import io.github.anderescaray.cents.data.repository.RoomCategoryRepository
 import io.github.anderescaray.cents.data.repository.RoomGroupRepository
+import io.github.anderescaray.cents.data.repository.RoomPots
 import io.github.anderescaray.cents.data.repository.RoomTransactionRepository
 import io.github.anderescaray.cents.domain.model.AccountType
 import io.github.anderescaray.cents.domain.model.CategoryKind
 import io.github.anderescaray.cents.domain.model.Money
+import io.github.anderescaray.cents.domain.model.Reservation
+import io.github.anderescaray.cents.domain.model.SavingsPot
 import io.github.anderescaray.cents.domain.model.Transaction
 import io.github.anderescaray.cents.domain.model.TransactionKind
 import io.github.anderescaray.cents.ui.feature.transactionform.TransactionFormViewModel
@@ -90,6 +93,7 @@ class TransactionFormAccountsTest {
                     ),
                 categoryRepository = RoomCategoryRepository(database.categoryDao(), database, clock),
                 groupRepository = RoomGroupRepository(database.groupDao(), database.transactionDao(), clock),
+                potRepository = RoomPots(database),
                 savedStateHandle = SavedStateHandle(mapOf("transactionId" to transactionId)),
                 clock = clock,
             ),
@@ -104,6 +108,53 @@ class TransactionFormAccountsTest {
 
             formFor().uiState.test {
                 assertEquals(savings, awaitStateThat { it.selectedAccountId != null }.selectedAccountId)
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
+
+    @Test
+    fun `an expense comes out of the chosen pot, and never more than it holds`() =
+        runTest {
+            val checking = database.accountDao().insert(account(openingBalanceMinor = 100_000))
+            val pots = RoomPots(database)
+            val saved = listOf(Reservation(LocalDate.of(2026, 8, 1), Money(5_000, "EUR")))
+            pots.replace(checking, null, SavingsPot("trip", "Trip", null, null, saved))
+
+            viewModel.uiState.test {
+                awaitStateThat { it.pots.isNotEmpty() }
+                viewModel.selectPot("trip")
+                "60".forEach(viewModel::appendDigit)
+                assertFalse(awaitStateThat { it.amount.minorUnits == 6_000L }.canSave)
+                viewModel.deleteDigit()
+                viewModel.deleteDigit()
+                "20".forEach(viewModel::appendDigit)
+                awaitStateThat { it.canSave && it.amount.minorUnits == 2_000L }
+                viewModel.save()
+                awaitStateThat { it.finished }
+                cancelAndIgnoreRemainingEvents()
+            }
+
+            assertEquals(
+                3_000L,
+                pots
+                    .observe(checking)
+                    .first()
+                    .single()
+                    .reserved("EUR")
+                    .minorUnits,
+            )
+            // Opened again, what it took counts as still there: 50 fits, and 51 does not.
+            val id =
+                database
+                    .transactionDao()
+                    .observeAll()
+                    .first()
+                    .single()
+                    .id
+            formFor(id).uiState.test {
+                val state = awaitStateThat { it.isEditing && it.pots.isNotEmpty() }
+                assertEquals("trip", state.selectedPotId)
+                assertEquals(5_000L, state.availableIn(state.pots.single()).minorUnits)
                 cancelAndIgnoreRemainingEvents()
             }
         }

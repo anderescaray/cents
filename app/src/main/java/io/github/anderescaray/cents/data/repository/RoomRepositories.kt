@@ -261,32 +261,46 @@ class RoomTransactionRepository
         ): Flow<PeriodSummary> =
             transactionDao.observeAccountTotalsBetween(accountId, from, to).map { it.toSummary(currency) }
 
-        override suspend fun findById(id: Long): Transaction? = transactionDao.findById(id)?.toDomain()
+        override suspend fun findById(id: Long): Transaction? =
+            database.withTransaction {
+                transactionDao.findById(id)?.toDomain()?.copy(
+                    allocations = transactionDao.allocations(id).map { it.toDomain() },
+                    link = database.sharedDao().linkOf(id),
+                )
+            }
 
         override suspend fun addTransaction(transaction: Transaction): Long {
             val now = clock.instant()
-            return transactionDao.insert(transaction.toEntity(createdAt = now, updatedAt = now))
+            return database.withTransaction {
+                val id = transactionDao.insert(transaction.toEntity(createdAt = now, updatedAt = now))
+                database.writeAllocations(id, transaction.allocations)
+                id
+            }
         }
 
         override suspend fun updateTransaction(transaction: Transaction) {
-            val stored = transactionDao.findById(transaction.id)
-            transactionDao.update(
-                transaction
-                    .toEntity(
-                        // Keep the original creation instant: an edit is not a re-creation.
-                        createdAt = stored?.createdAt ?: clock.instant(),
-                        updatedAt = clock.instant(),
-                    )
-                    // And keep whatever pairs it, for the same reason and a sharper one. Nothing
-                    // routes a transfer leg into the movement form today — both lists send a leg
-                    // to the transfer instead — so a domain object reaching here carries the
-                    // default `transferId = null`. If one ever does arrive, dropping the pair id
-                    // would not fail: it would quietly turn one leg into a real income or
-                    // expense, counted by every report, and leave the other pointing at a
-                    // transfer that no longer exists. The invariant is held by this repository
-                    // rather than by a foreign key, so it is held here too.
-                    .copy(transferId = stored?.transferId),
-            )
+            database.withTransaction {
+                val stored = transactionDao.findById(transaction.id)
+                transactionDao.update(
+                    transaction
+                        .toEntity(
+                            // Keep the original creation instant: an edit is not a re-creation.
+                            createdAt = stored?.createdAt ?: clock.instant(),
+                            updatedAt = clock.instant(),
+                        )
+                        // And keep whatever pairs it, for the same reason and a sharper one. Nothing
+                        // routes a transfer leg into the movement form today — both lists send a leg
+                        // to the transfer instead — so a domain object reaching here carries the
+                        // default `transferId = null`. If one ever does arrive, dropping the pair id
+                        // would not fail: it would quietly turn one leg into a real income or
+                        // expense, counted by every report, and leave the other pointing at a
+                        // transfer that no longer exists. The invariant is held by this repository
+                        // rather than by a foreign key, so it is held here too.
+                        .copy(transferId = stored?.transferId),
+                )
+                transactionDao.clearAllocations(transaction.id)
+                database.writeAllocations(transaction.id, transaction.allocations)
+            }
         }
 
         override suspend fun deleteTransaction(id: Long) {
@@ -300,7 +314,12 @@ class RoomTransactionRepository
             database.withTransaction {
                 val now = clock.instant()
                 transactions.forEach { transaction ->
-                    transactionDao.insert(transaction.withoutVanishedLinks().toEntity(createdAt = now, updatedAt = now))
+                    val restored = transaction.withoutVanishedLinks()
+                    val missing = restored.allocations.any { database.categoryDao().findById(it.categoryId) == null }
+                    val row = restored.toEntity(createdAt = now, updatedAt = now)
+                    val id = transactionDao.insert(if (missing) row.copy(categoryId = null) else row)
+                    if (!missing) database.writeAllocations(id, restored.allocations)
+                    restored.link?.let { database.sharedDao().restore(id, it) }
                 }
             }
         }
@@ -317,6 +336,7 @@ class RoomTransactionRepository
             copy(
                 groupId = groupId?.takeIf { database.groupDao().findById(it) != null },
                 ruleId = ruleId?.takeIf { database.recurringRuleDao().findById(it) != null },
+                potId = potId?.takeIf { database.potDao().find(it) != null },
                 categoryId = categoryId?.takeIf { database.categoryDao().findById(it) != null },
             )
     }

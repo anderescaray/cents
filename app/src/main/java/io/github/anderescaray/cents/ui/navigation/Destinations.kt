@@ -24,6 +24,9 @@ sealed interface Destination {
     data object Home : Destination
 
     @Serializable
+    data object Shared : Destination
+
+    @Serializable
     data object Transactions : Destination
 
     @Serializable
@@ -52,6 +55,8 @@ sealed interface Destination {
         val transactionId: Long = NEW,
         val amountInput: String = "",
         val kind: TransactionKind = TransactionKind.EXPENSE,
+        /** Opens on what the movement is to a shared space, which is what the notification offered. */
+        val share: Boolean = false,
     ) : Destination {
         companion object {
             const val NEW = 0L
@@ -326,6 +331,7 @@ enum class TopLevelTab(
         labelRes = R.string.tab_transactions,
         iconRes = R.drawable.ic_tab_transactions,
     ),
+    SHARED(Destination.Shared, emptyList(), R.string.sharing_tab, R.drawable.ic_shared_people),
     REPORTS(
         destination = Destination.Reports,
         // Budgets are a report about the month rather than a setting (the owner, 2026-10-01).

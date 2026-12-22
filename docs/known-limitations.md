@@ -132,3 +132,21 @@ Nothing is backfilled, because that would mean inventing rows the owner never sa
 - Trades from before #73 have a cash movement with no note until they are saved again.
 - Drive copies from before #72 carry no subscriptions. Restoring one empties them.
 - Categories are flat (D3). The `parentId` and `iconKey` columns exist and are unused.
+
+## Shared spaces
+
+- **In euros only**, like everything else here.
+- **There is no push.** What others do arrives while the app is open, and otherwise when Android lets
+  the background job run, which can take hours on a phone that is saving battery.
+- **When two people change the same expense, the last change to arrive wins**, whole. Nothing is
+  merged inside one.
+- **Two purchases that only look alike are asked about, never combined.** Only the same notification
+  heard by two phones within minutes is taken for one.
+- **Taking back access works on contact.** A phone that is offline keeps its last copy until it
+  connects, and what somebody exported or photographed is theirs.
+- **A lost phone with no recovery code, no backup and nobody else in the space is a lost space.** With
+  somebody else in it, an invitation and *This is me* bring the person back.
+- **Restoring a backup brings back spaces but not their keys**, which are never in a file. They stay on
+  the phone, unlinked, until a recovery code or a new invitation connects them.
+- **Supabase sees who writes and when**, though not what ([`supabase.md`](supabase.md)).
+- **The free plan pauses after a week without use**, and has to be woken from its dashboard.

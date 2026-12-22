@@ -8,6 +8,7 @@ import io.github.anderescaray.cents.domain.model.CaptureSource
 import io.github.anderescaray.cents.domain.model.TransactionKind
 import io.github.anderescaray.cents.domain.repository.AccountRepository
 import io.github.anderescaray.cents.domain.repository.CaptureSettingsRepository
+import io.github.anderescaray.cents.domain.repository.JointAccounts
 import io.github.anderescaray.cents.domain.usecase.CaptureParser
 import io.github.anderescaray.cents.ui.capture.CaptureText
 import kotlinx.coroutines.Dispatchers
@@ -82,6 +83,7 @@ class CaptureTryViewModel
     constructor(
         settings: CaptureSettingsRepository,
         accounts: AccountRepository,
+        joint: JointAccounts = JointAccounts.None,
     ) : ViewModel() {
         private val form = MutableStateFlow(CaptureTryInput())
 
@@ -92,17 +94,25 @@ class CaptureTryViewModel
             combine(
                 settings.observe(),
                 accounts.observeAccounts(includeArchived = false),
+                joint.observe(),
                 form,
-            ) { setup, active, input ->
+            ) { setup, active, shared, input ->
                 val app = input.packageName?.let(setup::sourceFor) ?: setup.sources.firstOrNull()
                 // Active accounts only: the recorder skips an app whose account is archived.
-                val account = app?.let { source -> active.firstOrNull { it.id == source.accountId } }
+                val account =
+                    app?.let { source ->
+                        if (source.joint == null) {
+                            active.firstOrNull { it.id == source.accountId }?.let { it.name to it.currency }
+                        } else {
+                            shared.firstOrNull { it.target == source.joint }?.let { it.name to "EUR" }
+                        }
+                    }
                 val text = CaptureText.of(title = input.title, text = input.text, bigText = null)
                 CaptureTryUiState(
                     apps = setup.sources,
                     app = app,
-                    accountName = account?.name,
-                    accountCurrency = account?.currency,
+                    accountName = account?.first,
+                    accountCurrency = account?.second,
                     blocker =
                         when {
                             !setup.enabled -> CaptureTryBlocker.OFF

@@ -1,0 +1,5 @@
+<resources>
+    <string name="group_limit_title">My budget</string>
+    <string name="group_limit_amount">Spending limit</string>
+    <string name="group_limit_info">This private limit covers the entire group, across all months. Stored on this device only.</string>
+</resources>

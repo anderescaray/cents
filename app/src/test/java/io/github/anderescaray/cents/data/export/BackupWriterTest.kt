@@ -67,6 +67,9 @@ class BackupWriterTest {
                 "rulePostponements",
                 "balanceAdjustments",
                 "captureMatches",
+                "pots",
+                "groupLimits",
+                "shared",
             ),
             json.keys,
         )

@@ -21,6 +21,7 @@ import io.github.anderescaray.cents.R
 import io.github.anderescaray.cents.domain.model.AccountWithBalance
 import io.github.anderescaray.cents.domain.model.Money
 import io.github.anderescaray.cents.domain.model.PeriodSummary
+import io.github.anderescaray.cents.domain.model.takesIncomeAndExpenses
 import io.github.anderescaray.cents.ui.components.CentsAlert
 import io.github.anderescaray.cents.ui.components.CentsBackButton
 import io.github.anderescaray.cents.ui.components.CentsLargeTitleScaffold
@@ -70,6 +71,7 @@ fun AccountDetailScreen(
         onOpenTransfer = onOpenTransfer,
         onOpenTrade = onOpenTrade,
         onUndo = viewModel::undoDeletion,
+        pots = { PotPanel(it) },
         onSetBalance = onSetBalance,
         corrections =
             CorrectionActions(
@@ -97,6 +99,7 @@ internal fun AccountDetailContent(
     onUndo: () -> Unit,
     onSetBalance: (Long) -> Unit = {},
     corrections: CorrectionActions = CorrectionActions(),
+    pots: (@Composable (AccountWithBalance) -> Unit)? = null,
 ) {
     val account = state.account
 
@@ -123,6 +126,9 @@ internal fun AccountDetailContent(
         ) {
             if (account != null) {
                 balanceHeader(account, onSetBalance = { onSetBalance(account.account.id) })
+                if (account.account.takesIncomeAndExpenses && pots != null) {
+                    item(key = "pots") { pots(account) }
+                }
                 state.monthSummary?.let { summary -> monthSummary(summary) }
             }
 

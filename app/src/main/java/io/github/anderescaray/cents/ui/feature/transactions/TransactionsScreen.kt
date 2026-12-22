@@ -10,6 +10,10 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -27,6 +31,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.anderescaray.cents.R
 import io.github.anderescaray.cents.domain.model.PeriodSummary
 import io.github.anderescaray.cents.domain.model.TransactionDetails
+import io.github.anderescaray.cents.shared.JointFilter
+import io.github.anderescaray.cents.shared.JointMovementRow
+import io.github.anderescaray.cents.shared.SharedGlance
 import io.github.anderescaray.cents.ui.components.CentsActionRow
 import io.github.anderescaray.cents.ui.components.CentsLargeTitleScaffold
 import io.github.anderescaray.cents.ui.components.CentsListRow
@@ -55,6 +62,7 @@ fun TransactionsScreen(
     onOpenFilters: () -> Unit,
     onOpenInbox: () -> Unit = {},
     onOpenSettings: () -> Unit = {},
+    shared: SharedGlance = SharedGlance(),
     viewModel: TransactionsViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -70,6 +78,7 @@ fun TransactionsScreen(
             onOpenSettings = onOpenSettings,
             onQueryChange = viewModel::setQuery,
             onClearFilter = viewModel::clearFilter,
+            shared = shared,
         )
 
         state.undoableDeletion?.let { deletion ->
@@ -100,7 +109,20 @@ internal fun TransactionsList(
     onClearFilter: () -> Unit,
     onOpenInbox: () -> Unit = {},
     onOpenSettings: () -> Unit = {},
+    shared: SharedGlance = SharedGlance(),
 ) {
+    var account by rememberSaveable { mutableStateOf<String?>(null) }
+    // A filter asks about the owner's own accounts and categories, which a joint movement has none
+    // of. The search box is only words, and looks through both.
+    val withJoint = state.filter.activeCount == 0 && shared.movements.isNotEmpty()
+    val days =
+        remember(
+            state.days,
+            shared.movements,
+            account,
+            withJoint,
+            state.query,
+        ) { state.days(shared, withJoint, account) }
     CentsLargeTitleScaffold(
         title = stringResource(R.string.tab_transactions),
         bottomPadding = CentsDimens.sectionSpacing,
@@ -123,14 +145,17 @@ internal fun TransactionsList(
         } else {
             state.monthSummary?.let { summary -> monthSummary(summary) }
             // Only on the plain list: a filtered one is already answering a narrower question.
-            if (state.uncategorizedCount > 0) inboxRow(state.uncategorizedCount, onOpenInbox)
+            val waiting = state.uncategorizedCount + shared.waiting.size
+            if (waiting > 0) inboxRow(waiting, onOpenInbox)
         }
 
-        if (state.isEmpty) {
+        if (withJoint) item(key = "joint-filter") { JointFilter(shared, account) { account = it } }
+
+        if (state.isEmpty && days.isEmpty()) {
             if (state.isNarrowed) noMatchesState(onClearFilter) else emptyState()
         }
-        state.days.forEach { day ->
-            day(day, state.today, onOpenTransaction, onOpenTransfer, onOpenTrade)
+        days.forEach { day ->
+            day(day, state.today, onOpenTransaction, onOpenTransfer, onOpenTrade, shared)
         }
     }
 }
@@ -348,11 +373,12 @@ private fun LazyListScope.emptyState() {
 }
 
 private fun LazyListScope.day(
-    day: TransactionDay,
+    day: MixedDay,
     today: LocalDate,
     onOpenTransaction: (Long) -> Unit,
     onOpenTransfer: (Long) -> Unit,
     onOpenTrade: (Long, Long) -> Unit,
+    shared: SharedGlance,
 ) {
     item(key = "day-${day.date}") {
         CentsListSection(header = day.date.relativeLabel(today)) {
@@ -365,11 +391,14 @@ private fun LazyListScope.day(
                     value = MoneyFormatter.formatSigned(transaction.signedAmount),
                     valueColor = details.movementValueColor(),
                     leading = { details.MovementBadge() },
-                    showSeparator = index != day.items.lastIndex,
+                    showSeparator = index != day.items.lastIndex || day.joint.isNotEmpty(),
                     onClick = {
                         details.open(onOpenTransaction, onOpenTransfer, onOpenTrade)
                     },
                 )
+            }
+            day.joint.forEachIndexed { index, row ->
+                JointMovementRow(row, shared, showSeparator = index != day.joint.lastIndex)
             }
         }
     }
@@ -382,7 +411,11 @@ private fun LazyListScope.day(
 @Composable
 private fun TransactionDetails.subtitle(): String {
     val base = transaction.note?.takeIf { it.isNotBlank() } ?: accountName
-    return groupName?.let { stringResource(R.string.transaction_row_in_group, it, base) } ?: base
+    val described = groupName?.let { stringResource(R.string.transaction_row_in_group, it, base) } ?: base
+    // What others gave back came off this expense in the reports; the amount is still the bank's.
+    val back = refunded?.let { stringResource(R.string.sh_given_back, MoneyFormatter.format(it)) }
+    val mark = back ?: linkRole?.let { stringResource(R.string.sharing_tab) }
+    return listOfNotNull(mark, described).joinToString(" · ")
 }
 
 private val FILTER_BADGE = 18.dp

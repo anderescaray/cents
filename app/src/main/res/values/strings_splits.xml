@@ -1,0 +1,8 @@
+<resources>
+    <string name="split_categories">Split across categories</string>
+    <string name="split_cancel">Use one category</string>
+    <string name="split_amount">Amount for %1$s</string>
+    <string name="split_remainder">%1$s · %2$s remaining</string>
+    <string name="split_choose">Choose another category to divide this movement.</string>
+    <string name="split_invalid">Each category needs at least one cent. Check the amounts and categories.</string>
+</resources>

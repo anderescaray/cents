@@ -5,6 +5,7 @@ import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.Preferences
 import io.github.anderescaray.cents.domain.model.CaptureSettings
 import io.github.anderescaray.cents.domain.model.CaptureSource
+import io.github.anderescaray.cents.domain.model.JointTarget
 import io.github.anderescaray.cents.domain.model.TransactionKind
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -59,6 +60,22 @@ class DataStoreCaptureSettingsRepositoryTest {
             // The label holds the separator on purpose: it still reads back whole.
             assertEquals(
                 listOf(CaptureSource("es.example.bank", "My | bank", accountId = 2)),
+                repository.observe().first().sources,
+            )
+        }
+
+    @Test
+    fun `an app can write to a joint account, and go back to one of the owner's`() =
+        runTest {
+            val repository = DataStoreCaptureSettingsRepository(store())
+            val joint = CaptureSource("es.example.bank", "My | bank", 0L, JointTarget("space-1", "account-1"))
+
+            repository.putSource(joint)
+            assertEquals(listOf(joint), repository.observe().first().sources)
+
+            repository.putSource(joint.copy(accountId = 7, joint = null))
+            assertEquals(
+                listOf(CaptureSource("es.example.bank", "My | bank", accountId = 7)),
                 repository.observe().first().sources,
             )
         }

@@ -105,3 +105,29 @@ Use a free-tier deployment for small groups, with no paid provisioning. Document
 ## Deferred
 
 Bank connectivity, historical imports for joint accounts, automated contribution detection, merchant rules, percentage or weighted splits, receipt scanning, multiple payers, currency conversion, web participation, pot-to-trip automation, per-purchaser statistics, automatic debt matching, granular personal sharing and biometric lock are outside the initial scope. Exclude daily spending forecasts, compulsory sign-up and analytics.
+
+## Where it is built
+
+The package root is `app/src/main/java/io/github/anderescaray/cents`. Setting up the service is in
+[`supabase.md`](supabase.md), what to try by hand in [`device-check.md`](device-check.md) (S1 to
+S8), and what surprises on purpose in [`known-limitations.md`](known-limitations.md).
+
+| Part | Where |
+| --- | --- |
+| Split categories, savings pots, private group limits | `data/local` (Room v16), `data/repository/RoomPots`, `RoomGroupLimits` |
+| A space and its rules: balances, payments, recurring charges | `shared/SharedBook`, `SharedRules` |
+| Storage (Room v17), the queue of changes, the order they are applied in | `shared/SharedStore`, `SpaceRecords`, `SpaceSync` |
+| What a shared expense does to the owner's own books | `shared/SharedLedger`, `PersonalSide`, the view `expense_refunds` |
+| Joint accounts, contributions, duplicates | `household` |
+| Capture into a joint account; joint movements on the personal screens | `shared/SharedJointAccounts`, `SharedGlance` |
+| Read-only personal sharing and the family report | `family` |
+| Encryption, keys, invitations, recovery | `sharedsync` |
+| The service | `supabase/migrations`, tested by `supabase/tests` and `SupabaseStackTest` |
+
+Three rules hold it together:
+
+- **The phone is the source.** A change is written to Room first and queued. A batch keeps its id
+  until the service answers, so sending it twice counts once.
+- **A record is the unit.** The last one the service accepted wins, and a deletion is a record too.
+  Space names, roles and the like are accepted only from an administrator.
+- **Removing somebody changes the key.** What is written afterwards is sealed with one they never had.

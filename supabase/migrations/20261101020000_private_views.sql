@@ -1,59 +1,68 @@
--- A recipient creates a one-time request and shows its secret to the publisher out of band.
--- Only this pair can fetch the sealed report. Neither party can grant access to a third reader.
+-- One member's own finances, sealed for one other member of the same space. Being in the space
+-- grants nothing here: each row exists because its writer chose its reader. Leaving the space, or
+-- being removed from it, deletes the rows on both sides.
 begin;
-create table cents_private.family_views (
+create sequence cents_private.view_versions;
+create table cents_private.views (
     space_id uuid not null,
+    writer uuid not null,
     reader uuid not null,
-    writer uuid,
-    ticket text primary key check (ticket ~ '^[A-Za-z0-9_-]{43}$'),
-    requested timestamptz not null default now(),
-    payload text check (length(payload) between 40 and 8388608),
+    version bigint not null default nextval('cents_private.view_versions'),
+    payload text not null check (length(payload) between 40 and 2097152),
+    primary key (space_id, writer, reader),
     check (writer <> reader),
-    check ((writer is null) = (payload is null)),
-    unique (space_id, writer, reader),
-    foreign key (space_id, reader) references cents_private.members on delete cascade,
-    foreign key (space_id, writer) references cents_private.members on delete cascade
+    foreign key (space_id, writer) references cents_private.members on delete cascade,
+    foreign key (space_id, reader) references cents_private.members on delete cascade
 );
-alter table cents_private.family_views enable row level security;
-revoke all on cents_private.family_views from public, anon, authenticated;
+create index views_by_reader on cents_private.views (space_id, reader);
+alter table cents_private.views enable row level security;
+revoke all on cents_private.views from public, anon, authenticated;
+revoke all on sequence cents_private.view_versions from public, anon, authenticated;
 
-create function public.cents_family(room uuid, operation text, proof text, sealed text) returns jsonb
+-- is_new is false when refreshing, so an old phone cannot bring back a grant already withdrawn.
+create function public.cents_view_put(room uuid, target uuid, sealed text, is_new boolean) returns boolean
 language plpgsql security definer set search_path = '' as $$
-declare actor uuid := auth.uid();
 begin
-    -- An empty result also invalidates a local cache after the household is deleted.
-    if operation = 'list' then
-        return coalesce((select jsonb_object_agg(ticket, jsonb_build_object(
-            'outgoing', coalesce(writer = actor, false),
-            'active', writer is not null,
-            'payload', case when reader = actor then payload end
-        )) from cents_private.family_views
-        where space_id = room and actor in (reader, writer)
-          and (writer is not null or requested > now() - interval '10 minutes')), '{}'::jsonb);
+    perform cents_private.enter(room, false);
+    if not exists (select 1 from cents_private.members where space_id = room and member_id = target)
+    then raise insufficient_privilege; end if;
+    update cents_private.views set payload = sealed, version = nextval('cents_private.view_versions')
+    where space_id = room and writer = auth.uid() and reader = target;
+    if not found and is_new then
+        insert into cents_private.views(space_id, writer, reader, payload) values (room, auth.uid(), target, sealed);
+        return true;
     end if;
-    perform 1 from cents_private.members where space_id = room and member_id = actor for key share;
-    if not found then raise insufficient_privilege; end if;
-    case operation
-        when 'request' then
-            delete from cents_private.family_views where space_id = room and reader = actor and writer is null;
-            insert into cents_private.family_views(space_id, reader, ticket) values (room, actor, proof);
-        when 'grant' then
-            update cents_private.family_views set writer = actor, payload = sealed
-                where space_id = room and ticket = proof and reader <> actor and writer is null
-                  and requested > now() - interval '10 minutes';
-            if not found then raise insufficient_privilege; end if;
-        when 'publish' then
-            update cents_private.family_views set payload = sealed
-                where space_id = room and ticket = proof and writer = actor;
-            if not found then raise insufficient_privilege; end if;
-        when 'remove' then
-            delete from cents_private.family_views where space_id = room and ticket = proof
-                and actor in (writer, reader);
-        else raise invalid_parameter_value;
-    end case;
-    return 'true'::jsonb;
+    return found;
 end;
 $$;
-revoke all on function public.cents_family(uuid,text,text,text) from public, anon;
-grant execute on function public.cents_family(uuid,text,text,text) to authenticated;
+
+-- Ends one direction. Either side may: the writer stops sharing, the reader stops looking.
+create function public.cents_view_drop(room uuid, from_member uuid, to_member uuid) returns boolean
+language plpgsql security definer set search_path = '' as $$
+begin
+    perform cents_private.enter(room, false);
+    if auth.uid() not in (from_member, to_member) then raise insufficient_privilege; end if;
+    delete from cents_private.views where space_id = room and writer = from_member and reader = to_member;
+    return true;
+end;
+$$;
+
+-- known is {writer: version}: a snapshot this phone already has is named but not sent again.
+create function public.cents_views(room uuid, known jsonb) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+begin
+    perform cents_private.enter(room, false);
+    return jsonb_build_object(
+        'readers', (select coalesce(jsonb_agg(reader), '[]'::jsonb) from cents_private.views
+            where space_id = room and writer = auth.uid()),
+        'writers', (select coalesce(jsonb_object_agg(writer, jsonb_build_object('version', version,
+            'payload', case when known->>(writer::text) is distinct from version::text then payload end)), '{}'::jsonb)
+            from cents_private.views where space_id = room and reader = auth.uid()));
+end;
+$$;
+
+revoke all on function public.cents_view_put(uuid,uuid,text,boolean), public.cents_view_drop(uuid,uuid,uuid),
+    public.cents_views(uuid,jsonb) from public, anon;
+grant execute on function public.cents_view_put(uuid,uuid,text,boolean), public.cents_view_drop(uuid,uuid,uuid),
+    public.cents_views(uuid,jsonb) to authenticated;
 commit;

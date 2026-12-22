@@ -23,10 +23,12 @@ investment portfolio with prices pulled from the internet.
 - **Package:** `io.github.anderescaray.cents` *(immutable — never change)*
 - **Repo:** <https://github.com/anderescaray/cents> (private)
 - **Platform:** Android only. No iOS, no web.
-- **Local-first:** all data lives on the device. No backend, no user accounts. The only
+- **Local-first:** all data lives on the device, and nobody signs up for anything. The only
   network calls are to **Google Drive**, for the automatic backup the owner turns on (D22), into
-  the app's own hidden folder. There is no market data API: prices are typed, for good (D25).
-- **Users:** exactly one (the owner). No multi-user, no sharing.
+  the app's own hidden folder, and to **the owner's own Supabase project**, only in a build given
+  one and only for shared spaces, end-to-end encrypted ([`docs/supabase.md`](docs/supabase.md)). There is no market data API: prices are typed, for good (D25).
+- **Users:** the owner, and whoever they share a space with, each on their own phone with their own
+  private books ([`docs/shared-finances.md`](docs/shared-finances.md)).
 
 ## 2. Stack
 
@@ -40,9 +42,10 @@ investment portfolio with prices pulled from the internet.
 | DI | Hilt | De facto standard, integrates with Compose and WorkManager |
 | Navigation | Navigation Compose (type-safe routes) | |
 | Charts | Vico | Compose-native charting library, actively maintained. Cartesian charts *and* a pie/donut chart, so the two Phase 2 charts need no second library |
-| Networking | OkHttp (**5.3.2**) + kotlinx.serialization | **Google Drive only**, since `feat/backup` (#69): multipart upload, list, download and delete against the Drive REST v3 surface, which is small enough that the Drive Java SDK and its Google HTTP client and Guava stack would be most of the app's size for four calls. Retrofit was planned for market data and never added: D25 closed that door. `kotlinx-serialization-json` is also declared directly: the type-safe navigation routes have always used it through navigation-compose, and the export writes a backup file with it — which is exactly the thing not to hand-roll an escaper for |
+| Networking | OkHttp (**5.3.2**) + kotlinx.serialization | **Google Drive and Supabase's REST API**, the second called directly for the same reason as the first. Drive, since `feat/backup` (#69): multipart upload, list, download and delete against the Drive REST v3 surface, which is small enough that the Drive Java SDK and its Google HTTP client and Guava stack would be most of the app's size for four calls. Retrofit was planned for market data and never added: D25 closed that door. `kotlinx-serialization-json` is also declared directly: the type-safe navigation routes have always used it through navigation-compose, and the export writes a backup file with it — which is exactly the thing not to hand-roll an escaper for |
 | Drive authorization | `play-services-auth` (**22.0.0**) | The supported `AuthorizationClient`, for the single `drive.appdata` grant and a short-lived access token per operation. Nothing is stored and no client secret exists: an Android OAuth client is matched by package name and signing certificate (D22, rule 6) |
 | Emoji picker | `androidx.emoji2:emoji2-emojipicker` (**1.7.0**) | Since #155: Android's own picker, with every emoji the phone has, by group, with recents and skin tones, for a category's emoji. `emoji2` was already in the app through Compose, and a list of our own would always miss the one wanted |
+| QR codes | `com.journeyapps:zxing-android-embedded` (**4.3.0**) | Shows and scans a space's invitation. It works offline and without Google's scanner module, and it asks for the camera only when *Scan* is tapped. Encryption adds nothing here: it is the platform's own `javax.crypto` and Keystore |
 | Preferences | DataStore (Preferences) | Modern replacement for SharedPreferences. In use for capture's settings (which apps, their accounts, each app's words; D29), the order of the Reports cards, and the movement form's last account. **One exception:** before Android 13 the app's own language is a `SharedPreferences` file, because it is read synchronously in `attachBaseContext`, before injection and the first frame; from 13 the system keeps it (`ui/language/AppLanguages.kt`, #127) |
 | Background work | WorkManager (**2.11.0**) | **In use since `feat/subscription-reminders`**: one daily job that asks what reminders land today, and since #69 a second, the daily Drive backup, scheduled only while its switch is on. Nothing is scheduled per reminder — a queue of alarms would be a second copy of when the rent is, and the two would drift. Reached without `androidx.hilt:hilt-work`: a plain `CoroutineWorker` asks the Hilt graph through an `@EntryPoint`, which is two fewer artifacts and no `Configuration.Provider` (rule 11) |
 | Build | Gradle KTS + version catalog (`gradle/libs.versions.toml`) | Single source of versions |
@@ -228,6 +231,8 @@ to it.
 | [`docs/next-improvements.md`](docs/next-improvements.md) | The backlog: confirmed requests, their details, the build order | Living |
 | [`docs/known-limitations.md`](docs/known-limitations.md) | What is deliberately unfinished, so it is not taken for a bug | Living |
 | [`docs/testing.md`](docs/testing.md) | How tests are written and run here, and the traps already met | Living |
+| [`docs/shared-finances.md`](docs/shared-finances.md) | What belongs to a shared space, what stays private, and where it is built | Living |
+| [`docs/supabase.md`](docs/supabase.md) | The free project shared spaces use, from zero | Living |
 | [`docs/setup.md`](docs/setup.md) | A machine, a phone and the Google Cloud client, from zero | Living |
 | [`docs/device-check.md`](docs/device-check.md) | What to check by hand on a phone | Living |
 | [`DECISIONS.md`](DECISIONS.md) | Questions only the owner can settle, and the answers | Record |

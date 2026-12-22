@@ -186,12 +186,6 @@ that holds today, so each starts with the owner, not with code.
    weigh the options against `CLAUDE.md` §1 (local-first, Drive the only network call) and §9 (no
    bank APIs, no banking credentials), and record the answer as a new decision that supersedes
    D25.
-2. **Accounts shared between two people's apps, in the manner of Tricount.** For example, the
-   owner and their partner share a joint account: in each app, that account is marked as the same
-   one as in the other's, so a spend by either shows in both. On top of that, shared expenses and
-   budgets for that account alone. **Before building: an interview with Claude using the
-   `grilling` skill** to settle the design. It reverses the PRD's non-goal of shared expenses and
-   `CLAUDE.md` §1's single user with no backend, so the answer becomes a decision and an ADR.
 
 ## Engineering follow-ups
 

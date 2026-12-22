@@ -23,48 +23,39 @@ Then read these, in this order, before writing any code:
 3. **§2 to §4 below**, then the backlog,
    [`docs/next-improvements.md`](docs/next-improvements.md), when choosing what to build.
 
-## 2. Where things stand (2026-11-01)
+## 2. Where things stand (2026-12-22)
 
-- **`main`** has the owner's two requests of 2026-10-31 merged: Settings from every tab's header
-  (#163) and the general budget (#164, **Room v14**). PRD phases 1 to 5 are built. Phase 6 is done
-  as far as it is wanted: accessibility (#96), R8, the Baseline Profile and Macrobenchmark (#146);
-  the widget was dropped (D38). What the app does is in [`README.md`](README.md#what-it-does).
-- **The Pixel runs #163 and #164** from a local branch merging both, installed 2026-11-01: the
-  code `main` now has.
-- **D40, answered on 2026-11-01:** investments are rebuilt. **Built in #167, not merged**: Room v15,
-  the Friday reminder included, 1103 JVM tests. `/code-review high` ran on its first commit and all
-  ten findings are fixed; the fixes and the reminder are reviewed by their author only (D6).
-- **One finding of #112's review is left on purpose:** a correction is measured against the
-  all-time balance ([`docs/known-limitations.md`](docs/known-limitations.md)).
+- **`main`** is at Room v15, with the investments rebuilt (#167). PRD phases 1 to 5 are built, and
+  phase 6 as far as it is wanted. What the app does is in [`README.md`](README.md#what-it-does).
+- **Shared finances are built on `feat/shared-finances`, draft PR #180, and not merged** (D41, Room
+  v16 and v17): split categories, savings pots, group limits, shared spaces, joint accounts with
+  capture, read-only personal sharing, and the encrypted service behind them. The map of the code is
+  in [`docs/shared-finances.md`](docs/shared-finances.md#where-it-is-built).
+- **It has never run on a phone.** The JVM tests pass, six of them with two and three installs
+  against a local Supabase; no hosted project exists yet, and Keystore, the camera, notifications
+  and background work have only been compiled.
 
 ## 3. Next, in order
 
-1. **Investments, rebuilt** (D40, backlog item 25): #167 merged, installed on the Pixel and
-   checked there; its check steps are in the PR until they join `docs/device-check.md`.
-2. **A variable bill knows who it is paid to** (D39), backlog item 22, on **Room v16**.
+1. **Try #180 on two phones** with the free project: sections S1 to S8 of
+   [`docs/device-check.md`](docs/device-check.md). Fix what turns up, then take the PR out of draft.
+2. **A variable bill knows who it is paid to** (D39), backlog item 22, on **Room v18**.
 3. **Whatever the owner finds on the phone** (`FEEDBACK.md`).
-4. **Regenerate the Baseline Profile** (`docs/testing.md`): Home, the category sheet, the
-   navigation, the reminder sheet and now the investments have changed since it was recorded.
-5. **More UI polish**, the owner's direction of 2026-10-25. The next candidate is a haptic on save.
-6. **Then, from the backlog's *Requested, not yet placed*:** the savings card on Reports,
-   deleting one Drive backup, resizable Reports cards.
-7. **Future steps**, when the owner asks for them: investments tracked without typing each value,
-   and accounts shared with another person's app. Both in the backlog's *Future steps*, and both
-   start with a decision, not with code.
+4. **Regenerate the Baseline Profile** (`docs/testing.md`): Home, the movements list, the category
+   sheet, the navigation and the investments have changed since it was recorded.
+5. **Then, from the backlog's *Requested, not yet placed*:** the savings card on Reports, deleting
+   one Drive backup, resizable Reports cards.
 
 ## 4. Waiting on the owner
 
-- **This docs PR and #167** to review and merge; #167 to try on the phone first (the Pixel was not
-  connected when it was built).
-- **Checks on the phone:** H5, H7, H8, C1, R3, G1, G2 and X2 for items 15 to 19, A4 and M2 for
-  items 13 and 14 (`docs/device-check.md`), and #163's and #164's steps, which are in each PR
-  until they join `docs/device-check.md`.
+- **The Supabase project**, which only they can create: [`docs/supabase.md`](docs/supabase.md), about
+  ten minutes. No key goes through a chat.
+- **Two phones for S1 to S8**, and then the decision to merge #180 and close #173 to #178.
+- **Checks on the phone from before:** H5, H7, H8, C1, R3, G1, G2 and X2 for items 15 to 19, A4 and
+  M2 for items 13 and 14 (`docs/device-check.md`), and the steps in #163, #164 and #167.
 - **One reading to confirm, on #163:** Reports has no filters button, so the button placed beside
   Settings there is Customize.
-- **Branches** that are merged or superseded and can be deleted when the owner says so: on
-  GitHub, every branch whose PR is merged (`git branch -r --merged origin/main` lists only some,
-  because `main` squash-merges); locally, the same, plus the worktree `C:\dev\cents-docs-plan` and
-  the local `try/settings-and-budget`.
+- **Branches** that are merged or superseded and can be deleted when the owner says so.
 - **Always the owner's:** using the app to judge whether it feels right; anything needing a
   device setting, an unlock or a permission dialog; and reviewing and merging every PR. The agent
   may install, launch, read logcat and take screenshots, and nothing more on the phone.

@@ -35,14 +35,18 @@ place and without depending on any bank's app.
    [`decisions/0003-the-ring.md`](decisions/0003-the-ring.md), which superseded the earlier
    iOS-flavoured design.
 
-**Non-goals** (out of scope, at least for now): multi-user or shared expenses, direct
-bank connections, iOS, a web version, publishing on Google Play.
+**Non-goals** (out of scope, at least for now): direct bank connections, iOS, a web version,
+publishing on Google Play.
 
 ## 2. User
 
-A single user: me. This removes an enormous amount of design surface — no login, no
-permissions model, no cross-device sync, no third-party data compliance. If I ever want
-it on another phone, that is solved with a backup export/import, not with a server.
+Me, on one phone, with books nobody else can see. That removes an enormous amount of design
+surface: no login, and no sync of my own data between devices. Moving to another phone is a backup
+export and import, not a server.
+
+And the few people I share money with, each with their own Cents and their own books: a trip, a
+flat, a joint account. What we share is a **space**, encrypted on our phones and carried by a
+server that cannot read it. Its contract is [`shared-finances.md`](shared-finances.md).
 
 ## 3. Data model (conceptual)
 

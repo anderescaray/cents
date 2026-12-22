@@ -106,90 +106,28 @@ Use a free-tier deployment for small groups, with no paid provisioning. Document
 
 Bank connectivity, historical imports for joint accounts, automated contribution detection, merchant rules, percentage or weighted splits, receipt scanning, multiple payers, currency conversion, web participation, pot-to-trip automation, per-purchaser statistics, automatic debt matching, granular personal sharing and biometric lock are outside the initial scope. Exclude daily spending forecasts, compulsory sign-up and analytics.
 
-## Engineering handoff for the next session
+## Where it is built
 
-This is a target specification, not a feature-completion claim. The implementation is on
-[feat/shared-finances](https://github.com/anderescaray/cents/tree/feat/shared-finances)
-in [draft PR #180](https://github.com/anderescaray/cents/pull/180). The original specification landed in [PR #179](https://github.com/anderescaray/cents/pull/179).
-Read the expanded handoff in this file on the **existing feature branch**.
-Starting over from main will omit the changes and these implementation notes.
-Check the latest commits and CI before working. Update PR #180 in place.
+The package root is `app/src/main/java/io/github/anderescaray/cents`. Setting up the service is in
+[`supabase.md`](supabase.md), what to try by hand in [`device-check.md`](device-check.md) (S1 to
+S8), and what surprises on purpose in [`known-limitations.md`](known-limitations.md).
 
-### Code map and remaining work
+| Part | Where |
+| --- | --- |
+| Split categories, savings pots, private group limits | `data/local` (Room v16), `data/repository/RoomPots`, `RoomGroupLimits` |
+| A space and its rules: balances, payments, recurring charges | `shared/SharedBook`, `SharedRules` |
+| Storage (Room v17), the queue of changes, the order they are applied in | `shared/SharedStore`, `SpaceRecords`, `SpaceSync` |
+| What a shared expense does to the owner's own books | `shared/SharedLedger`, `PersonalSide`, the view `expense_refunds` |
+| Joint accounts, contributions, duplicates | `household` |
+| Capture into a joint account; joint movements on the personal screens | `shared/SharedJointAccounts`, `SharedGlance` |
+| Read-only personal sharing and the family report | `family` |
+| Encryption, keys, invitations, recovery | `sharedsync` |
+| The service | `supabase/migrations`, tested by `supabase/tests` and `SupabaseStackTest` |
 
-Use the acceptance examples above as tests. Work through the issues in order. Code presence
-alone does not close an issue. The package root is `app/src/main/java/io/github/anderescaray/cents`.
+Three rules hold it together:
 
-1. **Local finance (#173).** Room v16 adds category allocations with migration, DAO queries,
-   form and JSON backup changes. Savings pots and group limits use Preferences DataStore.
-   Verify the generated schema, v15 upgrade, filters, refund handling, CSV and JSON round trips.
-   Add backup/restore coverage for pots and limits, ensure restored IDs cannot inherit stale
-   reserves, verify withdrawing a pot for a real expense and the deficit warning. Include the
-   tests under data/local, data/export, domain/model and ui/feature/transactionform.
-2. **Transport (#174).** Read sharedsync, shared/SharedStore, SpaceRecords, SharedRefreshWorker,
-   SpacesRecovery and supabase/migrations. Shared data currently uses a local serialized book
-   in DataStore. Server records are encrypted individually. Check crash consistency, idempotent
-   retries, loss of a join response, stale writes and tombstones. Remote acknowledgements
-   must not enter the outbox again. The current refresh strategy uses foreground polling and
-   constrained periodic work. Assess paging, quotas, and eventual replacement of whole-book
-   writes before scaling. Audit Android backup exclusions for private shared caches and keys.
-   Test role enforcement, removal, key rotation, revocable invitations, recovery and replay
-   handling. Owner/member support is not the final multi-administrator model. Verify the
-   distinction between an installation identifier and an authenticated member. Test QR and
-   manual codes on two devices. Design verified links without leaking bearer secrets.
-3. **Expenses (#175).** The shared package provides local spaces, direct contacts, aliases,
-   split forms, totals and settlement suggestions. Test rounding, partial settlement and
-   linking/unlinking. Do not equate name matching with permission to claim an existing member.
-   Finish participant claiming, sharing from new movements and notifications, undo/unshare,
-   recurring expenses, trip closure and export. Wire group creation and archiving to the
-   existing personal groups. A manual settlement in the space does not by itself reconcile
-   the personal bank ledger. Implement the cross-month example above, including category
-   mapping, reimbursements and the debtor side. Persist a stable link to the original row.
-4. **Households (#176).** Review household, ShareExpenseButton and ui/SharingNavigation.
-   Verify balances, joint transfers, contribution carry-over, advances, budgets and pots.
-   Finish integration with personal contribution reporting and the automatic household
-   category. Complete the unified movement history, shared filing inbox, recurring entries,
-   shared category management, optional Home pins, configurable alerts and safe deduplication
-   of bank captures. A joint expense must not change a personal account balance.
-5. **Private read access (#177).** The family package and private_views SQL are preliminary.
-   The grant UI is deliberately disconnected. Keep it disabled until authorization tests pass.
-   Validate reader identity, explicit consent, separate keys, device transfer, outgoing grant
-   removal, cached offline reads and purge on reconnect. Check that recipients cannot edit
-   the source ledger or access other spaces. Implement FamilyPanel, read-only screens and
-   consolidated household reports without double counting. Keep private trip limits private.
-6. **Verification (#178).** Run the full gates with JDK 25, Android SDK 37 and the checked-in
-   Gradle wrapper. Inspect XML test counts and failures, verify Spanish and English, navigation
-   with the center button on/off, and a clean install plus upgrade. Test two installations
-   with synthetic money and a disposable backend before using real data. Validate the
-   dependency added for QR scanning (JourneyApps ZXing embedded), permission denial and
-   landscape behavior. Check git status after formatting and include intentional changes only.
-
-### Backend setup for development
-
-The app should build with both sync properties absent. Do not create a paid project. Test
-migrations locally first. Apply all SQL in supabase/migrations in version order on a clean
-local Supabase instance. Run the scripts in supabase/tests in a disposable test database.
-Add negative tests for the private view RPCs, including unauthorized readers and revoked grants.
-Local PostgreSQL emulation does not validate Supabase Auth, PostgREST, or Android Keystore.
-
-When device testing is ready, guide the owner through creating a free Supabase project,
-enabling anonymous sign-in and configuring abuse protection. Use only a project reference and
-a publishable client key in the untracked root local.properties, alongside sdk.dir if needed.
-
-```properties
-cents.supabase.project=<project-reference>
-cents.supabase.publishable=<publishable-client-key>
-```
-
-Rebuild both installations. Never put a service-role key, recovery code, live invitation,
-personal example or real financial record into the repository, PR logs or screenshots.
-Do not ask for secrets in chat. Check RLS and RPC permissions before allowing live use.
-
-### Delivery rules
-
-Continue autonomously with English conventional commits, the owner's GitHub noreply co-author
-trailer from the feature commits, localized strings, issue references and focused PR updates.
-Preserve existing data. Respect the repo guidance on migrations, testing, scope and reviews.
-No release, tag, billing activation or production deployment as part of this handoff. Keep the
-PR in draft while verification is incomplete. Report the exact outstanding checks and guide
-the owner through setup and device testing only after the remaining independent work.
+- **The phone is the source.** A change is written to Room first and queued. A batch keeps its id
+  until the service answers, so sending it twice counts once.
+- **A record is the unit.** The last one the service accepted wins, and a deletion is a record too.
+  Space names, roles and the like are accepted only from an administrator.
+- **Removing somebody changes the key.** What is written afterwards is sealed with one they never had.

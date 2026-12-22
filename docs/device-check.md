@@ -618,3 +618,54 @@ Titles and section headers are headings. **+** says *Add a movement*.
 
 System font and display size at their largest: the movement form, an alert, the Expense · Income ·
 Transfer control and the search field keep every word whole, growing taller instead.
+
+---
+
+## S · Shared spaces, on two phones
+
+Both run the same build with a project configured ([`supabase.md`](supabase.md)), and money that is
+invented. **A** makes the space and **B** joins it.
+
+### S1 · Invite
+
+On A: Wallet › Shared › **+**, make a space, *Manage* › *Invite*. On B, scan the QR from Shared ›
+**+** › *Join*, or open the link. Both show two people. Tap *Revoke*, and the old code is
+refused.
+
+### S2 · Split, offline
+
+B in airplane mode adds an expense of 10,01 € for both. It shows at once, with the small sync mark.
+Back online the mark goes, and A sees the same expense and is told about it.
+
+> **Wrong looks like** two copies, a missing cent, or each phone saying a different balance.
+
+### S3 · Settle across two months
+
+A pays 100 € for both in August, from their own account. B settles 50 € in September. On A, the
+*August* report shows 50 € of spending, September shows no income, and the account went up 50 €.
+
+### S4 · Joint account
+
+Add an account to the space, with an opening balance. An expense in it changes no personal account
+on either phone. Set 500 € a month for B, record an 80 € advance by B, and 420 € is due.
+
+### S5 · Capture
+
+Settings › Capture: send the bank's app to the joint account on both phones, and pay once. One
+purchase appears, waits under *To categorize* on both, and filing it on one files it on the other.
+A person's words from the notification appear only on the phone that got it.
+
+### S6 · Personal sharing
+
+A lets B see one account. B sees it and cannot change it. A stops sharing: the next time B is
+online it is gone, with every figure built from it.
+
+### S7 · Remove, leave and recover
+
+A removes B's phone: B is told, and gets nothing written later. Then, on a phone with a recovery
+code, reinstall the app and enter the code: the spaces come back, and the old phone is out of them.
+
+### S8 · An update over the old version
+
+Install over a version with real-looking movements. Everything is still there, and with nothing
+shared, no screen shows a word about spaces except Wallet's one row.

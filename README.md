@@ -36,10 +36,14 @@ a keypad.
   Every chart opens the movements behind it.
 - **Investments**: broker accounts holding stocks, ETFs, funds and crypto. It shows what you put
   in, what it is worth now, the profit, and how the value moved by week, month or year.
+- **Shared spaces**: split a trip or a flat, keep a joint account with its budgets and pots, and
+  settle up. No sign-up, and encrypted on your phones before it leaves them. It needs a free
+  Supabase project of your own ([`docs/supabase.md`](docs/supabase.md)).
 - **Your data**: JSON or CSV export, and an optional daily backup to your own Google Drive.
 - English and Spanish.
 
-Everything stays on the device: no account, no server, no analytics.
+Your own books stay on the device: no account, no analytics. Only what you put in a shared space
+leaves it, encrypted.
 
 ## Building
 

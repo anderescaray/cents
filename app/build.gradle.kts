@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
@@ -15,6 +17,15 @@ plugins {
  */
 val benchmarkBuildTypes = setOf("benchmarkRelease", "nonMinifiedRelease")
 
+// Shared spaces are optional. Only public, client-safe Supabase identifiers enter the APK.
+val syncSettings = Properties().apply {
+    rootProject.file("local.properties").takeIf { it.isFile }?.inputStream()?.use { load(it) }
+}
+val syncProject = syncSettings.getProperty("cents.supabase.project", "")
+val syncPublishable = syncSettings.getProperty("cents.supabase.publishable", "")
+require(syncProject.isEmpty() || syncProject.matches(Regex("[a-z0-9]{20}")))
+require(syncPublishable.isEmpty() || syncPublishable.matches(Regex("sb_publishable_[a-zA-Z0-9_-]+")))
+
 android {
     namespace = "io.github.anderescaray.cents"
     compileSdk {
@@ -25,6 +36,8 @@ android {
         applicationId = "io.github.anderescaray.cents"
         minSdk = 26
         targetSdk = 37
+        buildConfigField("String", "SYNC_PROJECT", "\"$syncProject\"")
+        buildConfigField("String", "SYNC_PUBLISHABLE", "\"$syncPublishable\"")
         versionCode = 1
         versionName = "1.0"
 
@@ -52,6 +65,7 @@ android {
     }
     buildFeatures {
         compose = true
+        buildConfig = true
     }
     testOptions {
         unitTests {
@@ -78,6 +92,7 @@ ksp {
 }
 
 dependencies {
+    implementation("com.journeyapps:zxing-android-embedded:4.3.0")
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.navigation.compose)

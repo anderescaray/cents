@@ -73,6 +73,7 @@ data class Transaction(
      * (PRD §4.9). Like [ruleId] it changes nothing about how the movement counts.
      */
     val groupId: Long? = null,
+    val allocations: List<CategoryAllocation> = emptyList(),
 ) {
     /** The amount as it affects a balance: negative for an expense. */
     val signedAmount: Money

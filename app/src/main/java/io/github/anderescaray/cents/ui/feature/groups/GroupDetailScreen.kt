@@ -49,6 +49,7 @@ fun GroupDetailScreen(
 
     GroupDetailContent(
         state = state,
+        budget = { GroupLimitPanel(it.expenses, state.spending) },
         onBack = onBack,
         onEdit = onEdit,
         onShowAll = {
@@ -72,6 +73,7 @@ internal fun GroupDetailContent(
     onEdit: (Long) -> Unit,
     onShowAll: () -> Unit,
     onShowSlice: (CategorySpending, TransactionKind) -> Unit,
+    budget: (@Composable (GroupSummary) -> Unit)? = null,
 ) {
     val summary = state.summary
     CentsLargeTitleScaffold(
@@ -97,6 +99,7 @@ internal fun GroupDetailContent(
 
         item(key = "net") { NetHeader(summary) }
         totals(summary = summary, onShowAll = onShowAll)
+        if (budget != null) item(key = "personalBudget") { budget(summary) }
         if (summary.group.archived) {
             // Said here, where an archived row of the list leads, with the way back to it.
             item(key = "archived") {

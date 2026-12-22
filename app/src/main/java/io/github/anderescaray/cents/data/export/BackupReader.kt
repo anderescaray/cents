@@ -11,6 +11,7 @@ import io.github.anderescaray.cents.domain.model.BackupPostponement
 import io.github.anderescaray.cents.domain.model.BackupReminder
 import io.github.anderescaray.cents.domain.model.BackupRule
 import io.github.anderescaray.cents.domain.model.BackupTransaction
+import io.github.anderescaray.cents.domain.model.CategoryAllocation
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -174,6 +175,9 @@ object BackupReader {
             ruleId = row.long("ruleId"),
             groupId = row.long("groupId"),
             tradeResult = row.boolean("tradeResult"),
+            allocations = row.rows("allocations") {
+                CategoryAllocation(it.requireLong("categoryId"), it.requireLong("amountMinor"))
+            },
         )
 
     private fun rule(row: JsonObject) =

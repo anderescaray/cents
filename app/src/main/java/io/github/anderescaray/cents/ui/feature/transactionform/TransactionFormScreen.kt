@@ -39,6 +39,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.anderescaray.cents.R
 import io.github.anderescaray.cents.domain.model.CategoryKind
+import io.github.anderescaray.cents.domain.model.Transaction
 import io.github.anderescaray.cents.domain.model.TransactionKind
 import io.github.anderescaray.cents.ui.components.AmountKeypadState
 import io.github.anderescaray.cents.ui.components.CentsAlert
@@ -75,6 +76,7 @@ fun TransactionFormScreen(
     onCreateGroup: () -> Unit,
     onSwitchToTransfer: (String) -> Unit,
     viewModel: TransactionFormViewModel = hiltViewModel(),
+    shareExpense: @Composable (Transaction) -> Unit = {},
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val keypad = rememberAmountKeypadState(shownInitially = viewModel.isNewRecord)
@@ -113,6 +115,7 @@ fun TransactionFormScreen(
             },
             choices = formChoices(state, viewModel, keypad, focusManager, { sheet = it }, onCreateAccount),
             onNoteFocus = keypad::onTextFieldFocus,
+            shareExpense = shareExpense,
             modifier = Modifier.weight(1f),
         )
 
@@ -199,6 +202,7 @@ private fun FormBody(
     onAmountTapped: () -> Unit,
     choices: FormChoices,
     onNoteFocus: (Boolean) -> Unit,
+    shareExpense: @Composable (Transaction) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val current by rememberUpdatedState(choices)
@@ -245,7 +249,18 @@ private fun FormBody(
 
         ChoiceRows(state = state, onCategory = choices::category, onAccount = choices::account)
 
+        CategorySplit(
+            state = state,
+            onChange = {
+                if (state.splitInputs.isEmpty()) choices.blank()
+                viewModel.setSplit(it)
+            },
+            onFocus = onNoteFocus,
+        )
+
         DetailChips(state = state, onDate = choices::date, onGroup = choices::group)
+
+        state.savedExpense?.let { shareExpense(it) }
 
         NoteField(
             note = state.note,

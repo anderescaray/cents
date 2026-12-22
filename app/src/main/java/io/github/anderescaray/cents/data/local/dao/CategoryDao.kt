@@ -24,7 +24,12 @@ interface CategoryDao {
     suspend fun findById(id: Long): CategoryEntity?
 
     /** How many transactions reference this category: zero means it is safe to hard-delete. */
-    @Query("SELECT COUNT(*) FROM transactions WHERE categoryId = :id")
+    @Query(
+        """
+        SELECT COUNT(*) FROM transactions WHERE categoryId = :id OR id IN
+        (SELECT transactionId FROM category_allocations WHERE categoryId = :id)
+        """,
+    )
     suspend fun countTransactions(id: Long): Int
 
     @Insert

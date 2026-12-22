@@ -99,6 +99,7 @@ data class BackupTransaction(
     val groupId: Long? = null,
     /** A sale's result rather than money moving to or from its asset (D40); absent before v15. */
     val tradeResult: Boolean = false,
+    val allocations: List<CategoryAllocation> = emptyList(),
 )
 
 data class BackupHolding(

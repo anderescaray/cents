@@ -37,6 +37,7 @@ val ALL_MIGRATIONS: Array<Migration>
             MIGRATION_12_13,
             MIGRATION_13_14,
             MIGRATION_14_15,
+            MIGRATION_15_16,
         )
 
 /**
@@ -454,6 +455,30 @@ val MIGRATION_13_14 =
             db.execSQL("ALTER TABLE `budgets_new` RENAME TO `budgets`")
             db.execSQL(
                 "CREATE UNIQUE INDEX IF NOT EXISTS `index_budgets_categoryId` ON `budgets` (`categoryId`)",
+            )
+        }
+    }
+
+/** One bank movement can fund several category budgets. Unsplit rows need no backfill. */
+val MIGRATION_15_16 =
+    object : Migration(15, 16) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS category_allocations (
+                    transactionId INTEGER NOT NULL,
+                    position INTEGER NOT NULL,
+                    categoryId INTEGER NOT NULL,
+                    amountMinor INTEGER NOT NULL,
+                    PRIMARY KEY(transactionId, position),
+                    FOREIGN KEY(transactionId) REFERENCES transactions(id) ON UPDATE NO ACTION ON DELETE CASCADE,
+                    FOREIGN KEY(categoryId) REFERENCES categories(id) ON UPDATE NO ACTION ON DELETE RESTRICT
+                )
+                """.trimIndent(),
+            )
+            db.execSQL(
+                "CREATE UNIQUE INDEX IF NOT EXISTS index_category_allocations_categoryId_transactionId " +
+                    "ON category_allocations (categoryId, transactionId)",
             )
         }
     }

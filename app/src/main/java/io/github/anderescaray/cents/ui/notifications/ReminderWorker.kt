@@ -12,6 +12,7 @@ import dagger.hilt.android.EntryPointAccessors
 import dagger.hilt.components.SingletonComponent
 import io.github.anderescaray.cents.domain.repository.InvestmentReminderRepository
 import io.github.anderescaray.cents.domain.repository.PortfolioRepository
+import io.github.anderescaray.cents.domain.repository.PotRepository
 import io.github.anderescaray.cents.domain.repository.RecurringRuleRepository
 import io.github.anderescaray.cents.domain.usecase.withoutValueThisWeek
 import kotlinx.coroutines.flow.first
@@ -54,6 +55,8 @@ class ReminderWorker(
 
         fun notifier(): ReminderNotifier
 
+        fun potRepository(): PotRepository
+
         fun clock(): Clock
 
         fun portfolio(): PortfolioRepository
@@ -73,7 +76,15 @@ class ReminderWorker(
         val today = LocalDate.now(deps.clock())
         val subscriptions = runCatching { deps.repository().dueReminders(today).forEach(notifier::notify) }
         val investments = runCatching { remindInvestments(deps, today) }
-        return if (subscriptions.isSuccess && investments.isSuccess) Result.success() else Result.retry()
+        val savings =
+            runCatching {
+                if (today.dayOfMonth == 1) deps.potRepository().reminders().forEach(notifier::remindPot)
+            }
+        return if (subscriptions.isSuccess && investments.isSuccess && savings.isSuccess) {
+            Result.success()
+        } else {
+            Result.retry()
+        }
     }
 
     /**

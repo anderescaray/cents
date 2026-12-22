@@ -1,0 +1,8 @@
+<resources>
+    <string name="split_categories">Desglosar por categorías</string>
+    <string name="split_cancel">Usar una sola categoría</string>
+    <string name="split_amount">Importe para %1$s</string>
+    <string name="split_remainder">%1$s · %2$s restantes</string>
+    <string name="split_choose">Elige otra categoría para desglosar este movimiento.</string>
+    <string name="split_invalid">Asigna al menos un céntimo a cada categoría. Revisa los importes y las categorías.</string>
+</resources>

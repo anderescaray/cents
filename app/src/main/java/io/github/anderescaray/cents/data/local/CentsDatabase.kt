@@ -19,6 +19,7 @@ import io.github.anderescaray.cents.data.local.dao.RuleReminderDao
 import io.github.anderescaray.cents.data.local.dao.TradeDao
 import io.github.anderescaray.cents.data.local.dao.TransactionDao
 import io.github.anderescaray.cents.data.local.entity.AccountEntity
+import io.github.anderescaray.cents.data.local.entity.AllocationEntity
 import io.github.anderescaray.cents.data.local.entity.BalanceAdjustmentEntity
 import io.github.anderescaray.cents.data.local.entity.BudgetEntity
 import io.github.anderescaray.cents.data.local.entity.CaptureMatchEntity
@@ -52,6 +53,7 @@ import io.github.anderescaray.cents.data.local.entity.TransactionEntity
         RulePostponementEntity::class,
         BalanceAdjustmentEntity::class,
         CaptureMatchEntity::class,
+        AllocationEntity::class,
     ],
     version = CentsDatabase.VERSION,
     exportSchema = true,
@@ -98,7 +100,7 @@ abstract class CentsDatabase : RoomDatabase() {
          * `budgets.categoryId` nullable for the general budget; v15 (2026-11-01) rebuilt investments
          * as amounts and typed values (D40). See `Migrations.kt` and `InvestmentsMigration.kt`.
          */
-        const val VERSION = 15
+        const val VERSION = 16
         const val NAME = "cents.db"
     }
 }

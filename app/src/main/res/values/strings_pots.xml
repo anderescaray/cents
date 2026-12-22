@@ -1,0 +1,24 @@
+<resources>
+    <string name="pots_title">Savings pots</string>
+    <string name="pots_failed">Could not save or load pots. Reopen this account and try again.</string>
+    <string name="pots_short">Your spending has used %1$s of reserved savings. Adjust your pots.</string>
+    <string name="pots_hide">Collapse</string>
+    <string name="pots_free">Unreserved</string>
+    <string name="pots_goal">Target %1$s</string>
+    <string name="pots_create">Create pot</string>
+    <string name="pots_name">Pot name</string>
+    <string name="pots_deposit">Set aside</string>
+    <string name="pots_release">Release</string>
+    <string name="pots_amount">Amount</string>
+    <string name="pots_result">Pot after saving · %1$s</string>
+    <string name="pots_insufficient">There is not enough money available for that amount.</string>
+    <string name="pots_target">Target (optional)</string>
+    <string name="pots_monthly">Monthly reminder (optional)</string>
+    <string name="pots_hint">Enter an amount for a reminder on the first of each month. Nothing moves automatically.</string>
+    <string name="pots_input">Enter amount</string>
+    <string name="pots_history">History</string>
+    <string name="pots_remove">Delete pot</string>
+    <string name="pots_remove_info">The money will become available again. The history of this pot will be lost.</string>
+    <string name="pots_reminder">Remember to set aside %1$s for %2$s.</string>
+    <string name="pots_local">Pots are stored on this device only. They are not included in exported backups.</string>
+</resources>

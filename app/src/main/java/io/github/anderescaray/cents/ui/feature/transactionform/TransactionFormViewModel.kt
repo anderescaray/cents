@@ -56,6 +56,8 @@ data class TransactionFormUiState(
     val categories: List<Category> = emptyList(),
     val selectedAccountId: Long? = null,
     val selectedCategoryId: Long? = null,
+    val savedExpense: Transaction? = null,
+    val splitInputs: Map<Long, String> = emptyMap(),
     /** Every group, by name. [offeredGroups] is the order the picker shows them in. */
     val groups: List<Group> = emptyList(),
     /** The occasion this belongs to (PRD §4.9), or null — which is most movements. */
@@ -98,7 +100,7 @@ data class TransactionFormUiState(
     val amount: Money get() = Money(AmountEntry.toMinorUnits(amountInput), currency)
 
     /** An amount of zero is not a movement, and every movement needs an account. */
-    val canSave: Boolean get() = amount.minorUnits > 0 && selectedAccountId != null && !saving
+    val canSave: Boolean get() = amount.minorUnits > 0 && selectedAccountId != null && !saving && splitValid()
 
     /**
      * Whether *Transfer* is offered as a third answer.
@@ -229,6 +231,7 @@ class TransactionFormViewModel
                                 .copy(
                                     selectedAccountId = madeAccount?.id ?: state.selectedAccountId,
                                     currency = madeAccount?.currency ?: state.currency,
+                                    splitInputs = if (madeCategory != null) emptyMap() else state.splitInputs,
                                     selectedCategoryId =
                                         madeCategory?.takeIf { it.kind == state.kind.toCategoryKind() }?.id
                                             ?: state.selectedCategoryId,
@@ -271,10 +274,17 @@ class TransactionFormViewModel
                 state
                     .copy(
                         isEditing = true,
+                        savedExpense = transaction.takeIf {
+                            it.kind == TransactionKind.EXPENSE && it.amount.currency == DEFAULT_CURRENCY &&
+                                !it.movesNoIncomeOrExpense
+                        },
                         kind = transaction.kind,
                         amountInput = AmountEntry.fromMinorUnits(transaction.amount.minorUnits),
                         selectedAccountId = transaction.accountId,
                         selectedCategoryId = transaction.categoryId,
+                        splitInputs = transaction.allocations.associate {
+                            it.categoryId to AmountEntry.fromMinorUnits(it.amountMinor)
+                        },
                         date = transaction.date,
                         note = transaction.note.orEmpty(),
                         currency = transaction.amount.currency,
@@ -298,7 +308,7 @@ class TransactionFormViewModel
             val offered =
                 allCategories.filter { category ->
                     category.kind == kind.toCategoryKind() &&
-                        (!category.archived || category.id == selectedCategoryId)
+                        (!category.archived || category.id == selectedCategoryId || category.id in splitInputs)
                 }
             val ownAccountId = stored?.accountId
             // An old movement keeps the account it is in, unless its kind changes to one that account
@@ -362,7 +372,11 @@ class TransactionFormViewModel
         fun setKind(kind: TransactionKind) {
             // The chosen category belongs to the other kind now, so it is cleared.
             form.update {
-                it.copy(kind = kind, selectedCategoryId = null).withOptions()
+                if (it.kind == kind) {
+                    it
+                } else {
+                    it.copy(kind = kind, selectedCategoryId = null, splitInputs = emptyMap()).withOptions()
+                }
             }
         }
 
@@ -396,10 +410,14 @@ class TransactionFormViewModel
             }
 
         /** Choosing the category already chosen keeps it; leaving one out is [clearCategory]. */
-        fun selectCategory(id: Long) = form.update { it.copy(selectedCategoryId = id) }
+        fun selectCategory(id: Long) = form.update {
+            if (it.selectedCategoryId == id) it else it.copy(selectedCategoryId = id, splitInputs = emptyMap())
+        }
+
+        fun setSplit(inputs: Map<Long, String>) = form.update { it.copy(splitInputs = inputs) }
 
         /** Saved without a category, to be filed later under *To categorize*. */
-        fun clearCategory() = form.update { it.copy(selectedCategoryId = null) }
+        fun clearCategory() = form.update { it.copy(selectedCategoryId = null, splitInputs = emptyMap()) }
 
         /** Tapping the group already chosen takes the movement back out of it. */
         fun selectGroup(id: Long) {
@@ -438,6 +456,7 @@ class TransactionFormViewModel
                         id = transactionId ?: 0,
                         accountId = requireNotNull(state.selectedAccountId),
                         categoryId = state.selectedCategoryId,
+                        allocations = state.allocations(),
                         kind = state.kind,
                         amount = state.amount,
                         date = state.date,

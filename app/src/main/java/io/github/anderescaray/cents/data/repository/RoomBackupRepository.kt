@@ -101,9 +101,11 @@ class RoomBackupRepository
                 )
             }
 
-        private suspend fun transactions() =
-            database.transactionDao().observeAll().first().map {
+        private suspend fun transactions(): List<BackupTransaction> {
+            val parts = database.transactionDao().allAllocations().groupBy { it.transactionId }
+            return database.transactionDao().observeAll().first().map {
                 BackupTransaction(
+                    allocations = parts[it.id].orEmpty().map { part -> part.toDomain() },
                     id = it.id,
                     accountId = it.accountId,
                     categoryId = it.categoryId,
@@ -119,6 +121,7 @@ class RoomBackupRepository
                     groupId = it.groupId,
                 )
             }
+        }
 
         private suspend fun holdings() =
             database.holdingDao().observeAll().first().map {
@@ -217,7 +220,10 @@ class RoomBackupRepository
             backup.holdings.forEach { database.holdingDao().insert(it.toEntity(now)) }
             backup.trades.forEach { database.tradeDao().insert(it.toEntity(now)) }
             backup.values.forEach { database.holdingValueDao().save(it.toEntity(now)) }
-            backup.transactions.forEach { database.transactionDao().insert(it.toEntity(now)) }
+            backup.transactions.forEach {
+                val id = database.transactionDao().insert(it.toEntity(now))
+                database.writeAllocations(id, it.allocations)
+            }
             val accounts = backup.holdings.map { it.accountId }.distinct()
             val before = accounts.associateWith { database.accountDao().balanceOf(it) ?: 0L }
             backup.holdings.forEach { cashWriter.rewrite(it.id) }

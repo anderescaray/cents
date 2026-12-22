@@ -183,6 +183,22 @@ class SharedBookTest {
     }
 
     @Test
+    fun `a deletion arriving before a generated charge is sent wins even on retry`() {
+        val rent = dinner.copy(id = "rule:rent")
+        val saved = space.save(rent)
+        val queued = saved.queue(saved.changesSince(space), space.recordIds())
+        val deletion = Received(EXPENSE + rent.id, DELETED, false)
+        val received = queued.receive(answer(deletion))
+        assertTrue(received.expenses.isEmpty())
+        assertFalse(received.pending)
+        assertTrue(rent.id in received.local.removed)
+
+        val retry = queued.nextBatch().receive(answer(deletion, accepted = false))
+        assertTrue(retry.pending)
+        assertTrue(retry.receive(answer()).expenses.isEmpty())
+    }
+
+    @Test
     fun `the same category made on two phones is one`() {
         val (here, one) = space.withCategory("Food ")
         val (_, other) = space.withCategory("food")

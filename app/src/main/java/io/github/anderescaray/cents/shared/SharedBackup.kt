@@ -69,8 +69,17 @@ internal class SharedBackup(
         self: String,
     ) {
         // What was waiting to be sent then is old news now. The service's word is taken from the start.
+        val original = bookJson.decodeFromString<LocalState>(saved.state)
         val state =
-            bookJson.decodeFromString<LocalState>(saved.state).copy(cursor = 0L, dirty = emptySet(), outbox = null)
+            original.copy(
+                lost = original.linked,
+                admin = !original.linked,
+                user = "",
+                peers = emptyList(),
+                cursor = 0L,
+                dirty = emptySet(),
+                outbox = null,
+            )
         val space = decodeSpace(saved.id, saved.records, state).asPerson(before, self)
         dao.save(SpaceEntity(space.id, bookJson.encodeToString(space.local), Random.nextLong()))
         dao.save(space.records().map { SpaceRecordEntity(space.id, it.key, it.value) })

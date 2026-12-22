@@ -290,6 +290,47 @@ class SharedLedgerTest {
         }
 
     @Test
+    fun `a household refund never pays down an older personal split`() =
+        runTest {
+            val space = trip(house = true)
+            store.update(space.id) { it.save(HouseEntry(HouseKind.OPEN, "j", 50_000, "2026-09-01", "Joint")) }
+            ledger.share(
+                pay(1_001, "2026-08-15"),
+                space.id,
+                SharedExpense("trip", "Trip", 1_001, self(), equalShares(1_001, space.members.keys)),
+            )
+            ledger.advance(
+                pay(501, "2026-09-01"),
+                space.id,
+                HouseEntry(HouseKind.ADVANCE, "j", 501, "2026-09-01", memberId = self()),
+            )
+            val refund = HouseEntry(HouseKind.REFUND, "j", 501, "2026-09-02", memberId = self())
+            ledger.repayHousehold(space.id, refund, Booking.Record(account))
+            assertEquals(1_001L, spent("2026-08"))
+            assertEquals(0L, spent("2026-09"))
+            val erased = ledger.erase(space.id, refund.id)
+            assertEquals(501L, spent("2026-09"))
+            ledger.restore(erased)
+            assertEquals(0L, spent("2026-09"))
+        }
+
+    @Test
+    fun `a restored space needs recovery before its first sync`() =
+        runTest {
+            val space = trip()
+            store.update(space.id) { it.local { copy(linked = true, user = "old", cursor = 42L) } }
+            val backups = backupRepository(db, clock)
+            val snapshot = backups.snapshot()
+            store.edit { it.copy(spaces = emptyMap()) }
+            backups.restore(snapshot)
+            val restored = store.load().spaces.getValue(space.id)
+            assertTrue(restored.local.lost)
+            assertTrue(restored.local.user.isEmpty())
+            assertEquals(0L, restored.local.cursor)
+            assertEquals(space.records(), restored.records())
+        }
+
+    @Test
     fun `a backup brings back the space, the links and what was paid back`() =
         runTest {
             val space = trip()

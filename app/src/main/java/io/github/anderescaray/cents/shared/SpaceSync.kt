@@ -62,16 +62,18 @@ internal fun Space.nextBatch(): Space {
 
 /** Applies what the service answered, under the changes it has not seen yet. */
 internal fun Space.receive(answer: Exchange): Space {
+    // NEW never replaces an existing server row. Take that row now, even when our
+    // generated charge is in a later batch, since the cursor will pass it on this page.
     val waiting =
-        local.dirty +
-            if (answer.accepted) {
-                emptySet()
-            } else {
-                local.outbox
-                    ?.changes
-                    ?.keys
-                    .orEmpty()
-            }
+        local.dirty.filterTo(mutableSetOf()) { id ->
+            val generated = generatedId(id)
+            generated == null || generated in local.edited || generated in local.removed
+        }
+    if (!answer.accepted) {
+        local.outbox?.changes?.forEach { (id, change) ->
+            if (change.mode != WriteMode.NEW) waiting.add(id)
+        }
+    }
     val arrived =
         answer.records
             // Who is who, and what the space is, count only from an administrator.
@@ -81,6 +83,7 @@ internal fun Space.receive(answer: Exchange): Space {
     val next =
         local.copy(
             cursor = answer.cursor,
+            dirty = local.dirty - arrived.keys,
             peers = answer.peers,
             admin = answer.admin,
             user = answer.self,

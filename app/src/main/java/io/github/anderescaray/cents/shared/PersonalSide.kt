@@ -27,22 +27,26 @@ internal suspend fun CentsDatabase.reconcile(
     dao.clearRefunds(spaceId)
     if (received.isEmpty()) return
     val records = dao.links().associate { it.transactionId to it.recordId }
-    val owed =
-        dao.movements(spaceId, LinkRole.EXPENSE).associateWith { paid ->
+    // Household reimbursements and personal settlements pay down different debts.
+    // movements() returns each queue oldest first, including across month boundaries.
+    val expenses =
+        dao.movements(spaceId, LinkRole.EXPENSE).associate { paid ->
             val expense = space.expenses[records[paid.id]]
-            minOf(paid.amountMinor, expense?.let { it.cents - (it.shares[selfId] ?: 0L) } ?: 0L)
-        } + dao.movements(spaceId, LinkRole.ADVANCE).associateWith { it.amountMinor }
-    val left =
-        owed.entries
-            .sortedWith(
-                compareBy({
-                    it.key.date
-                }, { it.key.id }),
-            ).associate { it.key.id to it.value }
-            .toMutableMap()
+            val others = expense?.let { it.cents - (it.shares[selfId] ?: 0L) } ?: 0L
+            paid.id to minOf(paid.amountMinor, others)
+        }.toMutableMap()
+    val advances = dao.movements(spaceId, LinkRole.ADVANCE).associate { it.id to it.amountMinor }.toMutableMap()
+    val reimbursements = space.household.entries.mapTo(mutableSetOf()) { it.id }
     received.forEach { refund ->
+        val record = records[refund.id] ?: return@forEach
+        val left =
+            when {
+                record in reimbursements -> advances
+                space.expenses[record]?.settlement == true -> expenses
+                else -> return@forEach
+            }
         var amount = refund.amountMinor
-        left.keys.toList().forEach { expense ->
+        left.keys.forEach { expense ->
             val covered = minOf(amount, left.getValue(expense))
             if (covered > 0) {
                 dao.save(RefundEntity(expense, refund.id, covered))

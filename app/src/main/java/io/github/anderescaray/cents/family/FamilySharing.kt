@@ -147,9 +147,10 @@ class FamilySharing internal constructor(
                 throw refused
             }
         val allowed = answer.getValue("readers").jsonArray.mapTo(mutableSetOf()) { it.text() }
-        (allowed - local.readers.keys).forEach { drop(space, self, it) }
         val shown = received(space, answer.getValue("writers").jsonObject, local)
         save(space, Views(local.readers.filterKeys { it in allowed }, shown))
+        // Persist revoked views before any further network call can fail.
+        (allowed - local.readers.keys).forEach { drop(space, self, it) }
         publish(space, self, name, peers)
     }
 

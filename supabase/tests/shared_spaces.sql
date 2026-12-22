@@ -77,7 +77,12 @@ begin
     perform pg_temp.denied(format('select public.cents_rotate(%L, 1, %L)', room, jsonb_build_object(owner, a)), 'PT409');
     perform public.cents_member(room, guest, 'remove');
     assert (pg_temp.sync(room, 9, 1, 'r', '{}')->>'stale')::boolean, 'key must be replaced';
+    answer := pg_temp.sync(room, 0, 1, 'pending', jsonb_build_object(t1, jsonb_build_array('set', a)));
+    assert not (answer->>'accepted')::boolean, 'wait for rotation before writing';
+    perform pg_temp.denied(format('select public.cents_invite(%L, 1, %L, %L)', room, code, a), 'PT409');
     perform public.cents_rotate(room, 1, jsonb_build_object(owner, b));
+    answer := pg_temp.sync(room, 0, 2, 'pending', jsonb_build_object(t1, jsonb_build_array('set', a)));
+    assert (answer->>'accepted')::boolean, 'the pending batch can be retried';
     answer := pg_temp.sync(room, 9, 1, 'three', jsonb_build_object(t1, jsonb_build_array('set', a)));
     assert not (answer->>'accepted')::boolean and answer->>'envelope' = b and (answer->>'epoch')::int = 2, 'old key refused';
     perform pg_temp.denied(format('select public.cents_invite(%L, 1, %L, %L)', room, code, a), 'PT409');
@@ -100,7 +105,8 @@ begin
     perform pg_temp.denied(format('select pg_temp.sync(%L, 0, 2, ''z'', ''{}'')', room));
 
     -- Guessing codes stops working after twenty tries.
-    for i in 1..19 loop perform public.cents_join(repeat('z', 43)); end loop;
+    assert public.cents_restore(repeat('z', 43)) is null;
+    for i in 1..18 loop perform public.cents_join(repeat('z', 43)); end loop;
     perform pg_temp.denied('select public.cents_join(repeat(''z'', 43))', 'PT429');
 end;
 $$;

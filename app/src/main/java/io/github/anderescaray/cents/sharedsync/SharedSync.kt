@@ -158,6 +158,8 @@ class SharedSync internal constructor(
             val answer = api.rpc("join", buildJsonObject { put("proof", cipher.proof) }) as? JsonObject
             val space = answer?.text("room") ?: throw InvalidCode()
             require(UUID.fromString(space).toString() == space)
+            // A new membership has no card, even when this phone still remembers sending one.
+            vault[cardName(space)] = null
             storeRing(space, Json.decodeFromString(cipher.open("invite/$space", answer.getValue("wrapped").text())))
             space
         }
@@ -222,7 +224,13 @@ class SharedSync internal constructor(
             peers = members.mapNotNull { it.peer(cipher) },
             self = self,
             admin = members.any { it.text("id") == self && it.isAdmin },
-        ).also { if (it.admin && answer.getValue("stale").jsonPrimitive.boolean) rotate(space, it.peers, members) }
+        ).also {
+            if (answer.getValue("stale").jsonPrimitive.boolean) {
+                val rotated = it.admin && rotate(space, it.peers, members)
+                // Keep the durable batch for the next refresh instead of spinning on a stale key.
+                if (!it.accepted && !rotated) throw IOException("Waiting for key rotation")
+            }
+        }
     }
 
     /** Null while a phone that has just joined has not said who it is. */
@@ -242,8 +250,9 @@ class SharedSync internal constructor(
         space: String,
         peers: List<Peer>,
         members: List<JsonObject>,
-    ) {
-        if (peers.size != members.size) return
+    ): Boolean {
+        // The server can retire unfinished joins after a day. Never omit an unreadable card.
+        if (peers.size != members.count { it.textOrNull("card") != null }) return false
         val next = ring(space) + newSecret()
         val text = Json.encodeToString(next).toByteArray()
         try {
@@ -265,9 +274,10 @@ class SharedSync internal constructor(
             )
         } catch (_: IOException) {
             // If it did go through and only the answer was lost, the envelope brings the new key back.
-            return
+            return false
         }
         storeRing(space, next)
+        return true
     }
 
     suspend fun setAdmin(

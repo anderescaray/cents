@@ -9,6 +9,7 @@ It is the mirror of [`DECISIONS.md`](DECISIONS.md):
 
 | File | Direction | Holds |
 |---|---|---|
+| 2026-12-22 | **Income and expenses: the 6 · 12 · 24 choice did not work well**, and it was not clear what it was for | Removed. It set how many columns the chart drew; now the size settles it: 12 months, 8 quarters or 5 years. The size control takes the whole row. Not yet seen on the phone |
 | [`DECISIONS.md`](DECISIONS.md) | agent → owner | Questions only you can answer |
 | **`FEEDBACK.md`** | **owner → agent** | **Things you saw go wrong, and things you want changed** |
 

@@ -10,6 +10,7 @@ import io.github.anderescaray.cents.domain.model.Category
 import io.github.anderescaray.cents.domain.model.CategoryKind
 import io.github.anderescaray.cents.domain.model.Group
 import io.github.anderescaray.cents.domain.model.Money
+import io.github.anderescaray.cents.domain.model.SavingsPot
 import io.github.anderescaray.cents.domain.model.Transaction
 import io.github.anderescaray.cents.domain.model.TransactionKind
 import io.github.anderescaray.cents.domain.model.holdsInvestments
@@ -19,14 +20,20 @@ import io.github.anderescaray.cents.domain.repository.AccountRepository
 import io.github.anderescaray.cents.domain.repository.CategoryRepository
 import io.github.anderescaray.cents.domain.repository.EntryDefaultsRepository
 import io.github.anderescaray.cents.domain.repository.GroupRepository
+import io.github.anderescaray.cents.domain.repository.PotRepository
 import io.github.anderescaray.cents.domain.repository.TransactionRepository
 import io.github.anderescaray.cents.ui.navigation.Destination
 import io.github.anderescaray.cents.ui.undo.DeletedTransactionBuffer
 import io.github.anderescaray.cents.ui.util.AmountEntry
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.time.Clock
@@ -59,6 +66,11 @@ data class TransactionFormUiState(
     /** The movement as it is saved, when it is one that can belong to a shared space. */
     val savedMovement: Transaction? = null,
     val splitInputs: Map<Long, String> = emptyMap(),
+    /** The chosen account's pots, any of which an expense can come out of. */
+    val pots: List<SavingsPot> = emptyList(),
+    val selectedPotId: String? = null,
+    /** The pot the movement being edited already came out of, and what it would give back to it. */
+    val takenFrom: Pair<String, Money>? = null,
     /** Every group, by name. [offeredGroups] is the order the picker shows them in. */
     val groups: List<Group> = emptyList(),
     /** The occasion this belongs to (PRD §4.9), or null — which is most movements. */
@@ -101,7 +113,20 @@ data class TransactionFormUiState(
     val amount: Money get() = Money(AmountEntry.toMinorUnits(amountInput), currency)
 
     /** An amount of zero is not a movement, and every movement needs an account. */
-    val canSave: Boolean get() = amount.minorUnits > 0 && selectedAccountId != null && !saving && splitValid()
+    val canSave: Boolean get() =
+        amount.minorUnits > 0 && selectedAccountId != null && !saving && splitValid() && fitsPot()
+
+    /** What [pot] holds, counting what this movement had already taken from it. */
+    fun availableIn(pot: SavingsPot): Money {
+        val taken = takenFrom?.takeIf { (id, paid) -> id == pot.id && paid.currency == currency }?.second
+        return pot.reserved(currency) + (taken ?: Money.zero(currency))
+    }
+
+    /** A pot never pays more than it holds: the rest would have to come from another by itself. */
+    private fun fitsPot(): Boolean {
+        val pot = pots.find { it.id == selectedPotId }
+        return pot == null || amount.minorUnits <= availableIn(pot).minorUnits
+    }
 
     /**
      * Whether *Transfer* is offered as a third answer.
@@ -135,6 +160,7 @@ class TransactionFormViewModel
         accountRepository: AccountRepository,
         categoryRepository: CategoryRepository,
         groupRepository: GroupRepository,
+        potRepository: PotRepository,
         savedStateHandle: SavedStateHandle,
         clock: Clock,
     ) : ViewModel() {
@@ -195,11 +221,26 @@ class TransactionFormViewModel
         /** Until the categories have actually arrived, an empty list means "not yet". */
         private var categoriesLoaded = false
 
+        /** The account whose pots the form has. Until they arrive, a missing one means "not yet". */
+        private var potsOf: Long? = null
+
         /** Until the groups have arrived, a missing one means "not yet" rather than "deleted". */
         private var groupsLoaded = false
 
         /** The movement as it stands on disk, kept so a deletion can be undone whole. */
         private var stored: Transaction? = null
+
+        @OptIn(ExperimentalCoroutinesApi::class)
+        private suspend fun followPots(pots: PotRepository) =
+            form
+                .map { it.selectedAccountId }
+                .distinctUntilChanged()
+                .flatMapLatest { id ->
+                    (if (id == null) flowOf(emptyList()) else pots.observe(id)).map { id to it }
+                }.collect { (account, found) ->
+                    potsOf = account
+                    form.update { it.copy(pots = found) }
+                }
 
         init {
             viewModelScope.launch { load() }
@@ -240,6 +281,7 @@ class TransactionFormViewModel
                         }
                     }
             }
+            viewModelScope.launch { followPots(potRepository) }
             viewModelScope.launch {
                 groupRepository.observeGroups().collect { groups ->
                     groupsLoaded = true
@@ -289,6 +331,8 @@ class TransactionFormViewModel
                             },
                         date = transaction.date,
                         note = transaction.note.orEmpty(),
+                        selectedPotId = transaction.potId,
+                        takenFrom = transaction.potId?.let { it to transaction.amount },
                         currency = transaction.amount.currency,
                         selectedGroupId =
                             transaction.groupId?.takeIf { id ->
@@ -379,7 +423,13 @@ class TransactionFormViewModel
                 if (it.kind == kind) {
                     it
                 } else {
-                    it.copy(kind = kind, selectedCategoryId = null, splitInputs = emptyMap()).withOptions()
+                    it
+                        .copy(
+                            kind = kind,
+                            selectedCategoryId = null,
+                            splitInputs = emptyMap(),
+                            selectedPotId = null,
+                        ).withOptions()
                 }
             }
         }
@@ -410,7 +460,23 @@ class TransactionFormViewModel
             form.update { state ->
                 // Choosing an account is choosing a currency: it is the same decision.
                 val account = state.accounts.firstOrNull { it.id == id }
-                state.copy(selectedAccountId = id, currency = account?.currency ?: state.currency)
+                state.copy(
+                    selectedAccountId = id,
+                    currency = account?.currency ?: state.currency,
+                    selectedPotId = state.selectedPotId.takeIf { id == state.selectedAccountId },
+                )
+            }
+
+        /** Pays for it with what was set aside. Tapping the chosen pot again pays from the rest. */
+        fun selectPot(id: String) =
+            form.update {
+                it.copy(
+                    selectedPotId =
+                        id.takeIf { chosen ->
+                            chosen !=
+                                it.selectedPotId
+                        },
+                )
             }
 
         /** Choosing the category already chosen keeps it; leaving one out is [clearCategory]. */
@@ -469,7 +535,11 @@ class TransactionFormViewModel
                         // Kept from disk: editing a generated rent is still the rent that rule
                         // wrote, and the form has no field that could have changed that.
                         ruleId = stored?.ruleId,
-                        potId = stored?.potId,
+                        // One deleted meanwhile is let go, but only once this account's are known.
+                        potId =
+                            state.selectedPotId?.takeIf { id ->
+                                potsOf != state.selectedAccountId || state.pots.any { it.id == id }
+                            },
                         groupId = state.selectedGroupId,
                     )
                 val written =

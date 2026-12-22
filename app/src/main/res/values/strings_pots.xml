@@ -20,5 +20,5 @@
     <string name="pots_remove">Delete pot</string>
     <string name="pots_remove_info">The money will become available again. The history of this pot will be lost.</string>
     <string name="pots_reminder">Remember to set aside %1$s for %2$s.</string>
-    <string name="pots_local">Pots are stored on this device only. They are not included in exported backups.</string>
+    <string name="pots_pay_from">%1$s · %2$s</string>
 </resources>

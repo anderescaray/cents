@@ -3,6 +3,7 @@ package io.github.anderescaray.cents.household
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.time.LocalDate
 import java.time.YearMonth
 
 class DuplicatesTest {
@@ -59,5 +60,16 @@ class DuplicatesTest {
         val paid = HouseEntry(HouseKind.DEPOSIT, "j", 700, "2026-02-01", memberId = "m")
         val missed = Household(listOf(open, plan, paid)).ledger.missed("m", YearMonth.parse("2026-03"))
         assertEquals(mapOf(YearMonth.parse("2026-02") to 300L, YearMonth.parse("2026-03") to 500L), missed)
+    }
+
+    @Test
+    fun `a contribution falls due on its day, or on the last one of a shorter month`() {
+        val plan = HouseEntry(HouseKind.PLAN, "j", 500, "2026-01-31", memberId = "m")
+        val entries = listOf(open, plan)
+        assertEquals(0L, entries.dueOn("m", LocalDate.parse("2026-02-27")))
+        assertEquals(1_000L, entries.dueOn("m", LocalDate.parse("2026-02-28")))
+        assertEquals(0L, entries.dueOn("somebody else", LocalDate.parse("2026-02-28")))
+        val paid = HouseEntry(HouseKind.DEPOSIT, "j", 1_000, "2026-02-01", memberId = "m")
+        assertEquals(0L, (entries + paid).dueOn("m", LocalDate.parse("2026-02-28")))
     }
 }

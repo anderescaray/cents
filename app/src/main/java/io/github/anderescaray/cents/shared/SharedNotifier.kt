@@ -52,7 +52,7 @@ class SharedNotifier
                         .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
                         .setPublicVersion(hidden)
                         .setAutoCancel(true)
-                        .setContentIntent(intentFor(id))
+                        .setContentIntent(spaceIntent(appContext, id))
                         .build()
                 manager.notify("space:$id", 0, notification)
             }
@@ -60,20 +60,44 @@ class SharedNotifier
 
         private fun SpaceNews.line(context: Context): String =
             when (alert) {
-                SpaceAlert.MEMBER -> context.getString(R.string.sh_news_member, who)
-                SpaceAlert.PAYMENT -> context.getString(R.string.sh_news_payment, who, euros(cents))
-                SpaceAlert.EXPENSE -> context.getString(R.string.sh_news_expense, who, title, euros(cents))
+                SpaceAlert.MEMBER -> {
+                    context.getString(R.string.sh_news_member, who)
+                }
+
+                SpaceAlert.PAYMENT -> {
+                    context.getString(R.string.sh_news_payment, who, euros(cents))
+                }
+
+                SpaceAlert.EXPENSE -> {
+                    if (title.isBlank()) {
+                        context.getString(R.string.sh_news_unnamed, who, euros(cents))
+                    } else {
+                        context.getString(R.string.sh_news_expense, who, title, euros(cents))
+                    }
+                }
             }
 
-        private fun intentFor(space: String): PendingIntent {
-            val intent =
-                Intent(appContext, MainActivity::class.java).apply {
-                    action = "$EXTRA_OPEN_SPACE.$space"
-                    flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
-                    putExtra(EXTRA_OPEN_SPACE, space)
-                }
-            val flags = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-            return PendingIntent.getActivity(appContext, 0, intent, flags)
+        /** What the owner said they would put into [space], on the day they said. */
+        @SuppressLint("MissingPermission")
+        internal fun remind(
+            space: Space,
+            cents: Long,
+        ) {
+            if (!notificationsAllowed(appContext)) return
+            val context = AppLanguages.applyTo(appContext)
+            ensureChannel(context)
+            val body = context.getString(R.string.hh_reminder, euros(cents))
+            val notification =
+                NotificationCompat
+                    .Builder(context, CHANNEL_ID)
+                    .setSmallIcon(R.drawable.ic_shared_people)
+                    .setContentTitle(space.name)
+                    .setContentText(body)
+                    .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+                    .setAutoCancel(true)
+                    .setContentIntent(spaceIntent(appContext, space.id))
+                    .build()
+            NotificationManagerCompat.from(context).notify("contribution:${space.id}", 0, notification)
         }
 
         private fun ensureChannel(context: Context) {
@@ -91,3 +115,18 @@ class SharedNotifier
             private const val CHANNEL_ID = "shared_spaces"
         }
     }
+
+/** Opens [space] when a notification about it is tapped. */
+internal fun spaceIntent(
+    context: Context,
+    space: String,
+): PendingIntent {
+    val intent =
+        Intent(context, MainActivity::class.java).apply {
+            action = "${SharedNotifier.EXTRA_OPEN_SPACE}.$space"
+            flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
+            putExtra(SharedNotifier.EXTRA_OPEN_SPACE, space)
+        }
+    val flags = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+    return PendingIntent.getActivity(context, 0, intent, flags)
+}

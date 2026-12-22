@@ -12,12 +12,14 @@ import dagger.hilt.components.SingletonComponent
 import io.github.anderescaray.cents.domain.model.CaptureSettings
 import io.github.anderescaray.cents.domain.repository.CaptureRecorder
 import io.github.anderescaray.cents.domain.repository.CaptureSettingsRepository
+import io.github.anderescaray.cents.shared.SharedStore
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import java.time.Instant
 
@@ -39,6 +41,8 @@ class CaptureListenerService : NotificationListenerService() {
         fun recorder(): CaptureRecorder
 
         fun settings(): CaptureSettingsRepository
+
+        fun sharedStore(): SharedStore
 
         fun captureNotifier(): CaptureNotifier
 
@@ -127,7 +131,15 @@ class CaptureListenerService : NotificationListenerService() {
             }
         try {
             val current = setup
-            dependencies.captureNotifier().notify(outcome, enabled = current.enabled && current.notifyOnCapture)
+            val canShare =
+                dependencies
+                    .sharedStore()
+                    .data
+                    .first()
+                    .spaces.values
+                    .any { !it.archived }
+            val enabled = current.enabled && current.notifyOnCapture
+            dependencies.captureNotifier().notify(outcome, enabled, canShare)
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (

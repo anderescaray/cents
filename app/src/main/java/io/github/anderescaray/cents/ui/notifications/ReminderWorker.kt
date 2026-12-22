@@ -15,6 +15,9 @@ import io.github.anderescaray.cents.domain.repository.PortfolioRepository
 import io.github.anderescaray.cents.domain.repository.PotRepository
 import io.github.anderescaray.cents.domain.repository.RecurringRuleRepository
 import io.github.anderescaray.cents.domain.usecase.withoutValueThisWeek
+import io.github.anderescaray.cents.household.dueOn
+import io.github.anderescaray.cents.shared.SharedNotifier
+import io.github.anderescaray.cents.shared.SharedStore
 import kotlinx.coroutines.flow.first
 import java.time.Clock
 import java.time.DayOfWeek
@@ -57,6 +60,10 @@ class ReminderWorker(
 
         fun potRepository(): PotRepository
 
+        fun sharedStore(): SharedStore
+
+        fun sharedNotifier(): SharedNotifier
+
         fun clock(): Clock
 
         fun portfolio(): PortfolioRepository
@@ -80,10 +87,24 @@ class ReminderWorker(
             runCatching {
                 if (today.dayOfMonth == 1) deps.potRepository().reminders().forEach(notifier::remindPot)
             }
-        return if (subscriptions.isSuccess && investments.isSuccess && savings.isSuccess) {
+        val contributions = runCatching { remindContributions(deps, today) }
+        val asked = listOf(subscriptions, investments, savings, contributions)
+        return if (asked.all { it.isSuccess }) {
             Result.success()
         } else {
             Result.retry()
+        }
+    }
+
+    /** What the owner owes a household today, computed from its ledger like everything else here. */
+    private suspend fun remindContributions(
+        deps: Dependencies,
+        today: LocalDate,
+    ) {
+        val book = deps.sharedStore().data.first()
+        book.spaces.values.filterNot { it.archived }.forEach { space ->
+            val due = space.household.ledger.dueOn(book.selfId, today)
+            if (due > 0) deps.sharedNotifier().remind(space, due)
         }
     }
 

@@ -79,7 +79,7 @@ private fun PotList(
 ) {
     var expanded by rememberSaveable { mutableStateOf(false) }
     val currency = summary.balance.currency
-    CentsListSection(footer = if (expanded) stringResource(R.string.pots_local) else null) {
+    CentsListSection {
         CentsListRow(
             title = stringResource(R.string.pots_title),
             subtitle = summary.deficit?.let { stringResource(R.string.pots_short, MoneyFormatter.format(it)) },

@@ -28,6 +28,10 @@ import java.time.LocalDate
 private val fixed = setOf(HouseKind.OPEN, HouseKind.POT, HouseKind.CLOSE_POT)
 private val filed = setOf(HouseKind.EXPENSE, HouseKind.ADVANCE)
 
+/** What the bank said, and what is tied to somebody's own movement, is not for typing over. */
+private val HouseEntry.typedByHand get() =
+    kind == HouseKind.OPEN || (source.isBlank() && kind !in fixed && memberId.isBlank())
+
 /** One joint movement: what it was, its category, and taking it away. Filing it files it for everyone. */
 @Composable
 internal fun EntrySheet(
@@ -41,9 +45,7 @@ internal fun EntrySheet(
     var date by remember { mutableStateOf(LocalDate.parse(entry.date)) }
     var raw by remember { mutableStateOf(AmountEntry.fromMinorUnits(entry.cents)) }
     var deleting by remember { mutableStateOf(false) }
-    // What the bank said, and what is tied to somebody's own movement, is not for typing over.
-    val typed =
-        entry.kind == HouseKind.OPEN || (entry.source.isBlank() && entry.kind !in fixed && entry.memberId.isBlank())
+    val typed = entry.typedByHand
     val twins =
         space.household.combined
             .filterValues { it.id == entry.id }
@@ -53,6 +55,7 @@ internal fun EntrySheet(
         CentsTextField(name, { name = it }, stringResource(R.string.hh_optional))
         if (entry.kind in filed) CategoryField(space, category) { category = it }
         if (entry.kind !in fixed) Choices { DateChip(date) { date = it } }
+        space.local.heard[entry.id]?.let { Note(it) }
         space.members[entry.by]?.let { Note(stringResource(R.string.hh_by, it)) }
         val cents = AmountEntry.toMinorUnits(raw)
         CentsButton(stringResource(R.string.hh_save), {
@@ -66,15 +69,7 @@ internal fun EntrySheet(
             vm.change(space) { it.saveNamed(next) }
             close()
         }, enabled = cents > 0 || entry.kind in fixed || !typed)
-        if (twins.isNotEmpty()) {
-            Note(stringResource(R.string.hh_combined))
-            CentsActionRow(stringResource(R.string.hh_different), {
-                vm.change(
-                    space,
-                ) { current -> twins.fold(current) { all, twin -> all.save(twin.copy(distinct = true)) } }
-                close()
-            })
-        }
+        if (twins.isNotEmpty()) Combined(space, twins, vm, close)
         if (entry.kind !in
             fixed
         ) {
@@ -87,6 +82,21 @@ internal fun EntrySheet(
             close()
         }
     }
+}
+
+/** The same purchase as another phone heard it, and the way to say it was a different one. */
+@Composable
+private fun Combined(
+    space: Space,
+    twins: Set<HouseEntry>,
+    vm: SharedViewModel,
+    close: () -> Unit,
+) {
+    Note(stringResource(R.string.hh_combined))
+    CentsActionRow(stringResource(R.string.hh_different), {
+        vm.change(space) { current -> twins.fold(current) { all, twin -> all.save(twin.copy(distinct = true)) } }
+        close()
+    })
 }
 
 @Composable

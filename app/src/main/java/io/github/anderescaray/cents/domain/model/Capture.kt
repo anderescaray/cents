@@ -11,6 +11,14 @@ data class CaptureSource(
     val packageName: String,
     val label: String,
     val accountId: Long,
+    /** Set when it writes to a joint account of a shared space instead, and [accountId] is none. */
+    val joint: JointTarget? = null,
+)
+
+/** One joint account of one shared space. */
+data class JointTarget(
+    val spaceId: String,
+    val accountId: String,
 )
 
 /**
@@ -171,6 +179,15 @@ sealed interface CaptureOutcome {
         val filledBill: Boolean,
         /** The subscription's movement, to open from the notification. */
         val chargeTransactionId: Long,
+    ) : CaptureOutcome
+
+    /** Written into a joint account, for everyone in the space to file. */
+    data class RecordedJoint(
+        val entryId: String,
+        val spaceId: String,
+        val amount: Money,
+        val kind: TransactionKind,
+        val accountName: String,
     ) : CaptureOutcome
 
     /** The same payment was already written in the same minute, so nothing new was. */

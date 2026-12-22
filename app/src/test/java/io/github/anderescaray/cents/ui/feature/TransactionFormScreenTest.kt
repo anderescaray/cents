@@ -23,6 +23,7 @@ import io.github.anderescaray.cents.data.local.group
 import io.github.anderescaray.cents.data.repository.RoomAccountRepository
 import io.github.anderescaray.cents.data.repository.RoomCategoryRepository
 import io.github.anderescaray.cents.data.repository.RoomGroupRepository
+import io.github.anderescaray.cents.data.repository.RoomPots
 import io.github.anderescaray.cents.data.repository.RoomTransactionRepository
 import io.github.anderescaray.cents.domain.model.AccountType
 import io.github.anderescaray.cents.ui.components.SEARCH_FIELD_TAG
@@ -283,6 +284,7 @@ class TransactionFormScreenTest {
                         RoomAccountRepository(database.accountDao(), database.transactionDao(), database, clock),
                     categoryRepository = RoomCategoryRepository(database.categoryDao(), database, clock),
                     groupRepository = RoomGroupRepository(database.groupDao(), database.transactionDao(), clock),
+                    potRepository = RoomPots(database),
                     savedStateHandle = SavedStateHandle(mapOf("transactionId" to Destination.TransactionForm.NEW)),
                     clock = clock,
                 ),

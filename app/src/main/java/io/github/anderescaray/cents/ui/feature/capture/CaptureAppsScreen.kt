@@ -11,6 +11,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.anderescaray.cents.R
+import io.github.anderescaray.cents.domain.model.JointTarget
 import io.github.anderescaray.cents.ui.capture.InstalledApp
 import io.github.anderescaray.cents.ui.components.CentsActionSheet
 import io.github.anderescaray.cents.ui.components.CentsBackButton
@@ -43,7 +44,8 @@ fun CaptureAppsScreen(
         onBack = onDone,
         onQueryChange = viewModel::setQuery,
         onChoose = viewModel::choose,
-        onAssign = viewModel::assign,
+        onAssign = { viewModel.assign(it) },
+        onAssignJoint = { viewModel.assign(NO_ACCOUNT, it) },
         onCancelChoosing = viewModel::cancelChoosing,
     )
 }
@@ -57,6 +59,7 @@ internal fun CaptureAppsContent(
     onChoose: (InstalledApp) -> Unit,
     onAssign: (Long) -> Unit,
     onCancelChoosing: () -> Unit,
+    onAssignJoint: (JointTarget) -> Unit = {},
 ) {
     CentsLargeTitleScaffold(
         title = stringResource(R.string.capture_apps_title),
@@ -95,11 +98,15 @@ internal fun CaptureAppsContent(
         CentsActionSheet(
             title = app.label,
             message = stringResource(R.string.capture_choose_account_message),
-            actions = state.accounts.map { CentsSheetAction(label = it.name, onClick = { onAssign(it.id) }) },
+            actions =
+                state.accounts.map { CentsSheetAction(label = it.name, onClick = { onAssign(it.id) }) } +
+                    state.joint.map { CentsSheetAction(label = it.name, onClick = { onAssignJoint(it.target) }) },
             cancelLabel = stringResource(R.string.action_cancel),
             onDismiss = onCancelChoosing,
         )
     }
 }
 
+/** What a joint account has in place of a personal one's id. */
+internal const val NO_ACCOUNT = 0L
 internal const val PICKER_ROW_TAG = "captureAppChoice"

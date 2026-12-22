@@ -35,6 +35,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.anderescaray.cents.R
 import io.github.anderescaray.cents.domain.model.CategoryKind
+import io.github.anderescaray.cents.domain.model.TransactionKind
 import io.github.anderescaray.cents.ui.components.CategoryBadge
 import io.github.anderescaray.cents.ui.components.CentsActionSheet
 import io.github.anderescaray.cents.ui.components.CentsChip
@@ -48,6 +49,7 @@ import io.github.anderescaray.cents.ui.components.archivedName
 import io.github.anderescaray.cents.ui.components.tappable
 import io.github.anderescaray.cents.ui.theme.CentsDimens
 import io.github.anderescaray.cents.ui.theme.CentsTheme
+import io.github.anderescaray.cents.ui.util.MoneyFormatter
 import io.github.anderescaray.cents.ui.util.relativeLabel
 
 // The pieces of the movement form below its amount: the two choices, the chips, the note and
@@ -200,6 +202,28 @@ internal fun DetailChips(
             selected = state.selectedGroupId != null,
             onClick = onGroup,
         )
+    }
+}
+
+/** The pots an expense can come out of, each saying what it holds. Nothing without any. */
+@Composable
+internal fun PotChips(
+    state: TransactionFormUiState,
+    onPot: (String) -> Unit,
+) {
+    if (state.kind != TransactionKind.EXPENSE || state.pots.isEmpty()) return
+    FlowRow(
+        modifier = Modifier.padding(horizontal = CentsDimens.screenMargin),
+        horizontalArrangement = Arrangement.spacedBy(CentsDimens.spacingS),
+    ) {
+        state.pots.forEach { pot ->
+            CentsChip(
+                label = stringResource(R.string.pots_pay_from, pot.name, MoneyFormatter.format(state.availableIn(pot))),
+                onClick = { onPot(pot.id) },
+                iconRes = R.drawable.ic_wallet,
+                selected = pot.id == state.selectedPotId,
+            )
+        }
     }
 }
 

@@ -31,6 +31,7 @@ import io.github.anderescaray.cents.domain.repository.CaptureRecorder
 import io.github.anderescaray.cents.domain.repository.CategoryRepository
 import io.github.anderescaray.cents.domain.repository.GroupLimits
 import io.github.anderescaray.cents.domain.repository.GroupRepository
+import io.github.anderescaray.cents.domain.repository.JointAccounts
 import io.github.anderescaray.cents.domain.repository.PotRepository
 import io.github.anderescaray.cents.domain.repository.RecurringRuleRepository
 import io.github.anderescaray.cents.domain.repository.TransactionRepository
@@ -41,6 +42,7 @@ import io.github.anderescaray.cents.domain.repository.reports.MonthlyFlowReposit
 import io.github.anderescaray.cents.domain.repository.reports.PeriodComparisonRepository
 import io.github.anderescaray.cents.domain.repository.reports.SpendingByCategoryRepository
 import io.github.anderescaray.cents.domain.repository.reports.SpendingByWeekdayRepository
+import io.github.anderescaray.cents.shared.SharedJointAccounts
 import java.time.Clock
 import javax.inject.Singleton
 
@@ -104,6 +106,9 @@ abstract class RepositoryModule {
 
     @Binds
     abstract fun bindPotRepository(impl: RoomPots): PotRepository
+
+    @Binds
+    abstract fun bindJointAccounts(impl: SharedJointAccounts): JointAccounts
 
     @Binds
     abstract fun bindGroupLimits(impl: RoomGroupLimits): GroupLimits

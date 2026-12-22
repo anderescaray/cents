@@ -1,7 +1,10 @@
 package io.github.anderescaray.cents.sharedsync
 
 import io.github.anderescaray.cents.data.local.CentsDatabase
+import io.github.anderescaray.cents.data.local.account
 import io.github.anderescaray.cents.data.local.createTestDatabase
+import io.github.anderescaray.cents.family.FamilySharing
+import io.github.anderescaray.cents.family.familyProjection
 import io.github.anderescaray.cents.shared.SharedExpense
 import io.github.anderescaray.cents.shared.SharedStore
 import io.github.anderescaray.cents.shared.Space
@@ -10,6 +13,7 @@ import io.github.anderescaray.cents.shared.confirm
 import io.github.anderescaray.cents.shared.equalShares
 import io.github.anderescaray.cents.shared.newId
 import io.github.anderescaray.cents.shared.records
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -40,6 +44,17 @@ class SupabaseStackTest {
     ) {
         val sync = SharedSync({ MemorySecrets() }, server)
         val store = SharedStore(db, sync, Clock.systemUTC())
+        val family = FamilySharing({ MemorySecrets() }, sync, familyProjection(db, Clock.systemUTC()))
+
+        suspend fun look(id: String) =
+            space(id).let { family.refresh(id, it.local.user, it.members.getValue(self()), it.local.peers) }
+
+        suspend fun sees(id: String) =
+            family
+                .observe(id)
+                .first()
+                .shown.values
+                .map { it.report }
 
         suspend fun space(id: String): Space = store.load().spaces.getValue(id)
 
@@ -206,5 +221,38 @@ class SupabaseStackTest {
             ada.store.refresh(id)
             assertTrue(ada.space(id).local.lost)
             assertThrows(InvalidCode::class.java) { runBlocking { phone().store.recover(code) } }
+        }
+
+    @Test
+    fun `personal figures go to the one person chosen, and are taken back`() =
+        runBlocking<Unit> {
+            val ada = phone()
+            val id = ada.trip()
+            val bob = phone().also { it.store.join(ada.store.invite(id), "Bob") }
+            val cleo = phone().also { it.store.join(ada.store.invite(id), "Cleo") }
+            ada.store.refresh(id)
+            ada.db.accountDao().insert(account(name = "Savings", openingBalanceMinor = 90_000))
+            val reader =
+                ada
+                    .space(id)
+                    .local.peers
+                    .first { it.person == bob.self() }
+            ada.family.grant(id, reader, ada.space(id).local.user, "Ada")
+
+            listOf(bob, cleo).forEach { it.look(id) }
+            assertEquals(listOf(90_000L), bob.sees(id).map { it.total })
+            assertTrue(cleo.sees(id).isEmpty())
+            // One way: looking at Ada's shows Ada nothing of Bob's.
+            ada.look(id)
+            assertTrue(ada.sees(id).isEmpty())
+
+            ada.db.accountDao().insert(account(name = "Cash", openingBalanceMinor = 1_000))
+            ada.look(id)
+            bob.look(id)
+            assertEquals(listOf(91_000L), bob.sees(id).map { it.total })
+
+            ada.family.revoke(id, ada.space(id).local.user, reader.user)
+            bob.look(id)
+            assertTrue(bob.sees(id).isEmpty())
         }
 }

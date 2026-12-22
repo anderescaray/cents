@@ -20,5 +20,5 @@
     <string name="pots_remove">Eliminar hucha</string>
     <string name="pots_remove_info">El dinero volverá a estar disponible y perderás el historial de esta hucha.</string>
     <string name="pots_reminder">Recuerda reservar %1$s para %2$s.</string>
-    <string name="pots_local">Las huchas solo se guardan en este dispositivo. Las copias exportadas no las incluyen.</string>
+    <string name="pots_pay_from">%1$s · %2$s</string>
 </resources>

@@ -72,4 +72,5 @@
   <string name="hh_same_title">¿Es la misma compra?</string>
   <string name="hh_start">Añade la cuenta que compartís y lo que hay hoy en ella.</string>
   <string name="hh_unfiled">Por categorizar</string>
+  <string name="hh_reminder">Hoy toca aportar %1$s.</string>
 </resources>

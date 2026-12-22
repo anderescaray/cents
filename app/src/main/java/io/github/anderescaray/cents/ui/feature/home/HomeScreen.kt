@@ -42,6 +42,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.anderescaray.cents.R
 import io.github.anderescaray.cents.domain.model.CategorySpending
 import io.github.anderescaray.cents.domain.model.TransactionKind
+import io.github.anderescaray.cents.shared.JointWaitingCard
+import io.github.anderescaray.cents.shared.SharedGlance
+import io.github.anderescaray.cents.shared.SpaceCard
 import io.github.anderescaray.cents.ui.components.CentsCard
 import io.github.anderescaray.cents.ui.components.MoneyFiguresBlock
 import io.github.anderescaray.cents.ui.components.ScreenHeader
@@ -74,6 +77,7 @@ fun HomeScreen(
     onOpenPending: () -> Unit,
     onOpenMovements: () -> Unit,
     onCreateAccount: () -> Unit,
+    shared: SharedGlance = SharedGlance(),
     viewModel: HomeViewModel = hiltViewModel(),
     inbox: InboxViewModel = hiltViewModel(),
 ) {
@@ -82,6 +86,7 @@ fun HomeScreen(
     HomeContent(
         state = state,
         inbox = waiting,
+        shared = shared,
         actions =
             HomeActions(
                 onAdd = onAdd,
@@ -118,10 +123,11 @@ internal fun HomeContent(
     state: HomeUiState,
     inbox: InboxUiState,
     actions: HomeActions,
+    shared: SharedGlance = SharedGlance(),
 ) {
     val topInset = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     Box(modifier = Modifier.fillMaxSize().canvas()) {
-        HomeList(state = state, inbox = inbox, actions = actions, topInset = topInset)
+        HomeList(state = state, inbox = inbox, actions = actions, topInset = topInset, shared = shared)
         // The status bar is drawn over the app: without a backdrop the title scrolls up under
         // the clock and the two are read as one.
         Box(
@@ -140,6 +146,7 @@ private fun HomeList(
     inbox: InboxUiState,
     actions: HomeActions,
     topInset: androidx.compose.ui.unit.Dp,
+    shared: SharedGlance,
 ) {
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -166,7 +173,11 @@ private fun HomeList(
             )
         }
 
-        toCategorize(inbox = inbox, actions = actions)
+        toCategorize(inbox = inbox, actions = actions, shared = shared)
+
+        items(shared.pinned, key = { "space-${it.id}" }) { space ->
+            SpaceCard(space, shared.self, unreachable = false) { shared.openSpace(space.id) }
+        }
 
         if (state.pendingCount > 0) {
             item(key = "pending") {
@@ -322,8 +333,10 @@ private const val QUICK_TOP = 0.82f
 private fun LazyListScope.toCategorize(
     inbox: InboxUiState,
     actions: HomeActions,
+    shared: SharedGlance,
 ) {
-    if (inbox.isLoading || inbox.items.isEmpty()) return
+    val waiting = inbox.items.size + shared.waiting.size
+    if (inbox.isLoading || waiting == 0) return
     item(key = "inbox-title") {
         Row(
             modifier =
@@ -339,9 +352,9 @@ private fun LazyListScope.toCategorize(
                 color = CentsTheme.colors.label,
                 modifier = Modifier.weight(1f).semantics { heading() },
             )
-            if (inbox.items.size > INBOX_PREVIEW) {
+            if (waiting > INBOX_PREVIEW) {
                 Text(
-                    text = stringResource(R.string.home_see_all, inbox.items.size),
+                    text = stringResource(R.string.home_see_all, waiting),
                     style = CentsTheme.typography.subhead,
                     color = CentsTheme.colors.accentText,
                     modifier = Modifier.tappable(onClick = actions.onOpenInbox),
@@ -368,4 +381,8 @@ private fun LazyListScope.toCategorize(
             modifier = Modifier.animateItem().arrive(1),
         )
     }
+    items(
+        shared.waiting.take((INBOX_PREVIEW - inbox.items.size).coerceAtLeast(0)),
+        key = { "joint-${it.entry.id}" },
+    ) { row -> JointWaitingCard(row, shared, inbox.today, Modifier.animateItem()) }
 }

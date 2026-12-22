@@ -201,6 +201,21 @@ private fun List<HouseEntry>.commitments(
     }.filterValues { it > 0 }.toSortedMap()
 }
 
+/** What [memberId] still owes, on the day of the month one of their contributions falls due. */
+fun List<HouseEntry>.dueOn(
+    memberId: String,
+    day: LocalDate,
+): Long {
+    val month = YearMonth.from(day)
+    val plans = filter { it.kind == HouseKind.PLAN && it.memberId == memberId && it.month <= month }
+    val falls =
+        plans.associateBy { it.accountId }.values.any {
+            // The 31st falls on the last day of a shorter month.
+            it.cents > 0 && minOf(LocalDate.parse(it.date).dayOfMonth, month.lengthOfMonth()) == day.dayOfMonth
+        }
+    return if (falls) contribution(memberId, month).due else 0L
+}
+
 /** The months still short, oldest first. Whatever was paid in covers the oldest ones first. */
 fun List<HouseEntry>.missed(
     memberId: String,

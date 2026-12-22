@@ -11,6 +11,7 @@ import io.github.anderescaray.cents.data.local.recurringRule
 import io.github.anderescaray.cents.data.repository.RoomAccountRepository
 import io.github.anderescaray.cents.data.repository.RoomCategoryRepository
 import io.github.anderescaray.cents.data.repository.RoomGroupRepository
+import io.github.anderescaray.cents.data.repository.RoomPots
 import io.github.anderescaray.cents.data.repository.RoomTransactionRepository
 import io.github.anderescaray.cents.domain.model.CategoryKind
 import io.github.anderescaray.cents.domain.model.Money
@@ -272,6 +273,7 @@ class TransactionFormGroupsTest {
                     ),
                 categoryRepository = RoomCategoryRepository(database.categoryDao(), database, clock),
                 groupRepository = RoomGroupRepository(database.groupDao(), database.transactionDao(), clock),
+                potRepository = RoomPots(database),
                 savedStateHandle = SavedStateHandle(mapOf("transactionId" to transactionId)),
                 clock = clock,
             ),

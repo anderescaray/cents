@@ -26,6 +26,7 @@ import io.github.anderescaray.cents.domain.model.Money
 import io.github.anderescaray.cents.shared.SharedRequest
 import io.github.anderescaray.cents.shared.SharedScreen
 import io.github.anderescaray.cents.shared.SharedStore
+import io.github.anderescaray.cents.shared.WithShared
 import io.github.anderescaray.cents.ui.components.CentsListRow
 import io.github.anderescaray.cents.ui.components.CentsTabItem
 import io.github.anderescaray.cents.ui.feature.filters.TransactionFiltersScreen
@@ -83,6 +84,13 @@ internal class SharedWalletModel
     constructor(
         store: SharedStore,
     ) : ViewModel() {
+        /** What the owner owes across every space. What they are owed never hides it. */
+        val owed =
+            store.data.map { book ->
+                val open = book.spaces.values.filter { !it.archived }
+                open.sumOf { (-(it.balances()[book.selfId] ?: 0L)).coerceAtLeast(0L) }
+            }
+
         val households = store.data.map { book -> book.spaces.values.filter { !it.archived && it.isHouse } }
     }
 
@@ -92,12 +100,15 @@ internal fun SharedWalletEntry(personal: Money?) {
     if (!nav.available) return
     val model = hiltViewModel<SharedWalletModel>()
     val spaces by model.households.collectAsStateWithLifecycle(emptyList())
+    val owed by model.owed.collectAsStateWithLifecycle(0L)
     val joint = Money(spaces.sumOf { it.household.balanceCents }, "EUR")
+    val debt = if (owed > 0) stringResource(R.string.sh_owe, MoneyFormatter.format(Money(owed, "EUR"))) else null
+    val held = if (spaces.isEmpty()) null else stringResource(R.string.sharing_joint, MoneyFormatter.format(joint))
     CentsListRow(
         title = stringResource(R.string.sharing_tab),
         onClick = nav.open,
         showChevron = true,
-        subtitle = if (spaces.isEmpty()) null else stringResource(R.string.sharing_joint, MoneyFormatter.format(joint)),
+        subtitle = listOfNotNull(debt, held).joinToString("\n").ifBlank { null },
     )
     spaces.forEach { space ->
         space.household.accounts.forEach { account ->
@@ -139,35 +150,38 @@ internal fun NavGraphBuilder.sharedRoute(navController: NavHostController) {
 
 internal fun NavGraphBuilder.transactionListRoute(navController: NavHostController) {
     composable<Destination.Transactions> {
-        TransactionsScreen(
-            // Single top: during the push animation a second tap would otherwise stack a
-            // second copy of the form behind the first.
-            onOpenTransaction = { id ->
-                navController.navigate(Destination.TransactionForm(transactionId = id)) {
-                    launchSingleTop = true
-                }
-            },
-            // A transfer leg opens the transfer, not the movement form: editing one side of
-            // a pair on a form that knows nothing about the other is how the two stop
-            // agreeing about how much money moved.
-            onOpenTransfer = { id ->
-                navController.navigate(Destination.TransferForm(transferId = id)) {
-                    launchSingleTop = true
-                }
-            },
-            // And a purchase opens the trade behind it, for the same reason: the money is a
-            // consequence of the units, and editing it on its own would make the two disagree.
-            onOpenTrade = { holdingId, tradeId ->
-                navController.navigate(Destination.TradeForm(holdingId = holdingId, tradeId = tradeId)) {
-                    launchSingleTop = true
-                }
-            },
-            onOpenFilters = {
-                navController.navigate(Destination.TransactionFilters) { launchSingleTop = true }
-            },
-            onOpenInbox = { navController.navigate(Destination.Inbox) { launchSingleTop = true } },
-            onOpenSettings = { navController.openSettings() },
-        )
+        WithShared { shared ->
+            TransactionsScreen(
+                // Single top: during the push animation a second tap would otherwise stack a
+                // second copy of the form behind the first.
+                onOpenTransaction = { id ->
+                    navController.navigate(Destination.TransactionForm(transactionId = id)) {
+                        launchSingleTop = true
+                    }
+                },
+                // A transfer leg opens the transfer, not the movement form: editing one side of
+                // a pair on a form that knows nothing about the other is how the two stop
+                // agreeing about how much money moved.
+                onOpenTransfer = { id ->
+                    navController.navigate(Destination.TransferForm(transferId = id)) {
+                        launchSingleTop = true
+                    }
+                },
+                // And a purchase opens the trade behind it, for the same reason: the money is a
+                // consequence of the units, and editing it on its own would make the two disagree.
+                onOpenTrade = { holdingId, tradeId ->
+                    navController.navigate(Destination.TradeForm(holdingId = holdingId, tradeId = tradeId)) {
+                        launchSingleTop = true
+                    }
+                },
+                onOpenFilters = {
+                    navController.navigate(Destination.TransactionFilters) { launchSingleTop = true }
+                },
+                onOpenInbox = { navController.navigate(Destination.Inbox) { launchSingleTop = true } },
+                onOpenSettings = { navController.openSettings() },
+                shared = shared,
+            )
+        }
     }
     composable<Destination.TransactionFilters> {
         TransactionFiltersScreen(onDone = { navController.popBackStack() })

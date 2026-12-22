@@ -106,6 +106,8 @@ data class LocalState(
     val edited: Set<String> = emptySet(),
     /** The personal category that what the owner puts into this household goes under. */
     val contributions: Long? = null,
+    /** What the bank said about joint movements this phone captured. It is never sent. */
+    val heard: Map<String, String> = emptyMap(),
 )
 
 /** A name and a look shared by the space. An entry names its category by this id. */

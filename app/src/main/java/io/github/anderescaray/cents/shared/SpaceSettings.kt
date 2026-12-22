@@ -60,7 +60,10 @@ private fun Extras(
     export: () -> Unit,
     close: () -> Unit,
 ) {
+    var categories by remember { mutableStateOf(false) }
+    if (categories) SpaceCategories(space, vm) { categories = false }
     CentsListSection {
+        CentsListRow(stringResource(R.string.categories_title), showChevron = true, onClick = { categories = true })
         if (!space.direct) {
             SwitchRow(stringResource(R.string.sh_pin), space.local.pinned) { on ->
                 vm.change(space) { it.local { copy(pinned = on) } }
@@ -142,6 +145,7 @@ private fun EndingAlert(
             } else {
                 vm.perform({ back() }) {
                     remove(space, destroy = how == Ending.DELETE)
+                    vm.family.forget(space.id)
                     space.id
                 }
             }

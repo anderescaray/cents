@@ -6,10 +6,14 @@ import io.github.anderescaray.cents.data.local.entity.AccountEntity
 import io.github.anderescaray.cents.domain.model.CaptureOutcome
 import io.github.anderescaray.cents.domain.model.CaptureOutcome.IgnoreReason
 import io.github.anderescaray.cents.domain.model.CaptureSettings
+import io.github.anderescaray.cents.domain.model.CaptureSource
+import io.github.anderescaray.cents.domain.model.JointTarget
 import io.github.anderescaray.cents.domain.model.Money
 import io.github.anderescaray.cents.domain.model.TransactionKind
 import io.github.anderescaray.cents.domain.repository.CaptureRecorder
 import io.github.anderescaray.cents.domain.repository.CaptureSettingsRepository
+import io.github.anderescaray.cents.domain.repository.JointAccounts
+import io.github.anderescaray.cents.domain.repository.JointPayment
 import io.github.anderescaray.cents.domain.usecase.CaptureParser
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
@@ -45,6 +49,7 @@ class RoomCaptureRecorder
         private val transactionDao: TransactionDao,
         private val matcher: CaptureMatcher,
         private val clock: Clock,
+        private val joint: JointAccounts = JointAccounts.None,
     ) : CaptureRecorder {
         /**
          * One notification at a time. Wallet and the bank can announce the same payment in the
@@ -73,7 +78,7 @@ class RoomCaptureRecorder
             text: String,
         ): Plan {
             val source = setup.sourceFor(packageName)?.takeIf { setup.enabled }
-            val account = source?.let { accountDao.findById(it.accountId) }?.takeUnless { it.archived }
+            val account = source?.let { destination(it) }
             return when {
                 !setup.enabled -> {
                     Plan.Skip(IgnoreReason.OFF)
@@ -101,13 +106,25 @@ class RoomCaptureRecorder
             }
         }
 
+        /** Where [source]'s movements go, or null once that is gone or archived. */
+        private suspend fun destination(source: CaptureSource): Destination? =
+            if (source.joint == null) {
+                accountDao.findById(source.accountId)?.takeUnless { it.archived }?.let {
+                    Destination(it.name, it.currency, it.id)
+                }
+            } else {
+                joint.observe().first().find { it.target == source.joint }?.let {
+                    Destination(it.name, JOINT_CURRENCY, joint = it.target)
+                }
+            }
+
         /**
          * What the parser read, then its currency against the account's. The reading is
          * `CaptureParser.read`, the same one Settings › Capture's *Try a notification* shows.
          */
         private fun read(
             reading: CaptureParser.Reading,
-            account: AccountEntity,
+            account: Destination,
         ): Plan =
             when (reading) {
                 CaptureParser.Reading.NoWord -> {
@@ -143,42 +160,57 @@ class RoomCaptureRecorder
                 if (recent.any { it.isSamePaymentAs(seen) }) {
                     CaptureOutcome.Duplicate
                 } else {
-                    val payment =
-                        CapturedPayment(
-                            accountId = plan.account.id,
-                            kind = plan.kind,
-                            amountMinor = plan.amountMinor,
-                            currency = plan.account.currency,
-                            date = postedAt.atZone(clock.zone).toLocalDate(),
-                            // The whole text, so the merchant or the sender is in it (D29).
-                            note =
-                                CaptureParser
-                                    .readable(text)
-                                    .trim()
-                                    .replace(WHITESPACE, " ")
-                                    .clippedTo(MAX_NOTE_LENGTH),
-                        )
-                    val outcome =
-                        (
-                            if (announced) {
-                                matcher.match(
-                                    payment,
-                                )
-                            } else {
-                                null
-                            }
-                        )?.let { matched(it, payment, plan.account.name) }
-                            ?: recorded(
-                                transactionDao.insert(payment.toMovement(clock.instant())),
-                                payment,
-                                plan.account.name,
-                            )
-                    // A matched payment counts too: the bank and Wallet announcing the same charge
-                    // in the same minute is still one payment.
                     recent.addLast(seen)
-                    outcome
+                    if (plan.account.joint == null) {
+                        writeOwn(plan, text, postedAt, announced)
+                    } else {
+                        writeJoint(plan, plan.account.joint, text, postedAt)
+                    }
                 }
             }
+
+        private suspend fun writeJoint(
+            plan: Plan.Write,
+            target: JointTarget,
+            text: String,
+            postedAt: Instant,
+        ) = CaptureOutcome.RecordedJoint(
+            entryId = joint.capture(JointPayment(target, plan.kind, plan.amountMinor, postedAt, noteFrom(text))),
+            spaceId = target.spaceId,
+            amount = Money(plan.amountMinor, plan.account.currency),
+            kind = plan.kind,
+            accountName = plan.account.name,
+        )
+
+        private suspend fun writeOwn(
+            plan: Plan.Write,
+            text: String,
+            postedAt: Instant,
+            announced: Boolean,
+        ): CaptureOutcome {
+            val payment =
+                CapturedPayment(
+                    accountId = plan.account.id,
+                    kind = plan.kind,
+                    amountMinor = plan.amountMinor,
+                    currency = plan.account.currency,
+                    date = postedAt.atZone(clock.zone).toLocalDate(),
+                    note = noteFrom(text),
+                )
+            // A matched payment counts as seen too: the bank and Wallet announcing the same charge
+            // in the same minute is still one payment.
+            val match = if (announced) matcher.match(payment) else null
+            return match?.let { matched(it, payment, plan.account.name) }
+                ?: recorded(transactionDao.insert(payment.toMovement(clock.instant())), payment, plan.account.name)
+        }
+
+        /** The whole text, so the merchant or the sender is in it (D29). */
+        private fun noteFrom(text: String): String =
+            CaptureParser
+                .readable(text)
+                .trim()
+                .replace(WHITESPACE, " ")
+                .clippedTo(MAX_NOTE_LENGTH)
 
         override suspend fun undoMatch(matchId: Long): CaptureOutcome.Recorded? =
             oneAtATime.withLock {
@@ -231,19 +263,29 @@ class RoomCaptureRecorder
                     Duration.between(at, other.at).abs() < SAME_MINUTE
         }
 
+        /** An account of the owner's, or a joint one, which has no id among them. */
+        private data class Destination(
+            val name: String,
+            val currency: String,
+            val id: Long = 0L,
+            val joint: JointTarget? = null,
+        )
+
         private sealed interface Plan {
             data class Skip(
                 val reason: IgnoreReason,
             ) : Plan
 
             data class Write(
-                val account: AccountEntity,
+                val account: Destination,
                 val kind: TransactionKind,
                 val amountMinor: Long,
             ) : Plan
         }
 
         private companion object {
+            /** Shared spaces are in euros (`docs/shared-finances.md`). */
+            const val JOINT_CURRENCY = "EUR"
             val SAME_MINUTE: Duration = Duration.ofMinutes(1)
 
             /** Long after any duplicate could arrive, so the memory stays a handful of entries. */

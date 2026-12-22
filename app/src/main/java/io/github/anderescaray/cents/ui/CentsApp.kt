@@ -46,8 +46,6 @@ import io.github.anderescaray.cents.ui.feature.categories.CategoryEditScreen
 import io.github.anderescaray.cents.ui.feature.groups.GroupDetailScreen
 import io.github.anderescaray.cents.ui.feature.groups.GroupEditScreen
 import io.github.anderescaray.cents.ui.feature.groups.GroupsScreen
-import io.github.anderescaray.cents.ui.feature.home.HomeScreen
-import io.github.anderescaray.cents.ui.feature.inbox.InboxScreen
 import io.github.anderescaray.cents.ui.feature.recurring.GenerateDueMovements
 import io.github.anderescaray.cents.ui.feature.recurring.PendingChargesScreen
 import io.github.anderescaray.cents.ui.feature.recurring.RuleFormScreen
@@ -159,7 +157,7 @@ private fun NavDestination.isFullScreenForm(): Boolean = FullScreenForms.any { r
 private const val BAR_RETURN_MS = 240
 
 /** The movement form, adding: from the capsule's button, or one of Home's three. */
-private fun NavHostController.openNewMovement(kind: TransactionKind) {
+internal fun NavHostController.openNewMovement(kind: TransactionKind) {
     navigate(Destination.TransactionForm(kind = kind)) { launchSingleTop = true }
 }
 
@@ -201,31 +199,8 @@ private fun CentsNavHost(
         popExitTransition = { leaving(BACKWARDS, slideTabs = slideTabs()) },
     ) {
         sharedRoute(navController)
-        composable<Destination.Home> {
-            HomeScreen(
-                onAdd = { kind -> navController.openNewMovement(kind) },
-                onTransfer = { navController.navigate(Destination.TransferForm()) { launchSingleTop = true } },
-                onOpenSettings = { navController.openSettings() },
-                onOpenInbox = { navController.navigate(Destination.Inbox) { launchSingleTop = true } },
-                onOpenTransaction = { id ->
-                    navController.navigate(Destination.TransactionForm(transactionId = id)) { launchSingleTop = true }
-                },
-                onOpenPending = { navController.navigate(Destination.PendingCharges) { launchSingleTop = true } },
-                onOpenMovements = { navController.openMovementsList() },
-                onCreateAccount = { navController.navigate(Destination.AccountEdit()) { launchSingleTop = true } },
-            )
-        }
+        homeRoutes(navController)
         transactionRoutes(navController)
-        // The uncategorized inbox (PRD §4.6), pushed from Home or from the movements list.
-        composable<Destination.Inbox> {
-            InboxScreen(
-                onBack = { navController.popBackStack() },
-                // The full form, for a movement that needs more than a category.
-                onOpenTransaction = { id ->
-                    navController.navigate(Destination.TransactionForm(transactionId = id)) { launchSingleTop = true }
-                },
-            )
-        }
         accountRoutes(navController)
         categoryRoutes(navController)
         recurringRoutes(navController)

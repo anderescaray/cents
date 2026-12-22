@@ -157,4 +157,10 @@ Or type this code: %3$s</string>
     <string name="sh_unshare">Remove from the space</string>
     <string name="sh_unshare_note">Your movement stays either way.</string>
     <string name="sh_you">Me</string>
+    <string name="sh_given_back">%1$s given back</string>
+    <string name="sh_filter_all">All</string>
+    <string name="sh_filter_mine">Only mine</string>
+    <string name="sh_news_unnamed">%1$s: expense of %2$s</string>
+    <string name="sh_category_new">New category</string>
+    <string name="sh_category_archived">Archived</string>
 </resources>

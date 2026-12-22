@@ -6,10 +6,13 @@ import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import io.github.anderescaray.cents.domain.model.Account
 import io.github.anderescaray.cents.domain.model.CaptureSource
+import io.github.anderescaray.cents.domain.model.JointTarget
 import io.github.anderescaray.cents.domain.model.TransactionKind
 import io.github.anderescaray.cents.domain.model.takesIncomeAndExpenses
 import io.github.anderescaray.cents.domain.repository.AccountRepository
 import io.github.anderescaray.cents.domain.repository.CaptureSettingsRepository
+import io.github.anderescaray.cents.domain.repository.JointAccounts
+import io.github.anderescaray.cents.domain.repository.JointOption
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -46,6 +49,7 @@ data class CaptureUiState(
     val sources: List<CaptureSourceRow> = emptyList(),
     /** The accounts an app can be tied to: the active ones that are not brokers (D32). */
     val accounts: List<Account> = emptyList(),
+    val joint: List<JointOption> = emptyList(),
     val expenseWordCount: Int = 0,
     val incomeWordCount: Int = 0,
     /** How many words rule an amount out, for every app. */
@@ -57,7 +61,7 @@ data class CaptureUiState(
     val isLoading: Boolean = true,
 ) {
     /** An app needs an account to write to, so with none there is nothing to choose one for. */
-    val canAddApp: Boolean get() = accounts.isNotEmpty()
+    val canAddApp: Boolean get() = accounts.isNotEmpty() || joint.isNotEmpty()
 }
 
 /**
@@ -73,6 +77,7 @@ class CaptureViewModel
     constructor(
         private val settings: CaptureSettingsRepository,
         accounts: AccountRepository,
+        joint: JointAccounts = JointAccounts.None,
     ) : ViewModel() {
         private val editingPackage = MutableStateFlow<String?>(null)
         private val stoppingPackage = MutableStateFlow<String?>(null)
@@ -83,15 +88,21 @@ class CaptureViewModel
                 accounts.observeAccounts(),
                 editingPackage,
                 stoppingPackage,
-            ) { setup, active, editing, stopping ->
+                joint.observe(),
+            ) { setup, active, editing, stopping, shared ->
                 val names = active.associate { it.id to it.name }
                 val offered = active.filter { it.takesIncomeAndExpenses }
                 val rows =
                     setup.sources.map {
                         CaptureSourceRow(
                             source = it,
-                            accountName = names[it.accountId],
-                            accountOffered = offered.any { account -> account.id == it.accountId },
+                            accountName =
+                                if (it.joint == null) {
+                                    names[it.accountId]
+                                } else {
+                                    shared.find { option -> option.target == it.joint }?.name
+                                },
+                            accountOffered = it.joint != null || offered.any { account -> account.id == it.accountId },
                             expenseWordCount = setup.wordsFor(it.packageName, TransactionKind.EXPENSE).size,
                             incomeWordCount = setup.wordsFor(it.packageName, TransactionKind.INCOME).size,
                         )
@@ -101,6 +112,7 @@ class CaptureViewModel
                     notifyOnCapture = setup.notifyOnCapture,
                     sources = rows,
                     accounts = offered,
+                    joint = shared,
                     expenseWordCount = setup.expenseWords.size,
                     ignoreWordCount = setup.ignoreWords.size,
                     incomeWordCount = setup.incomeWords.size,
@@ -131,10 +143,13 @@ class CaptureViewModel
         }
 
         /** Sends what the app being edited announces to [accountId] from now on. */
-        fun moveTo(accountId: Long) {
+        fun moveTo(
+            accountId: Long,
+            joint: JointTarget? = null,
+        ) {
             val source = uiState.value.editing?.source ?: return
             editingPackage.value = null
-            viewModelScope.launch { settings.putSource(source.copy(accountId = accountId)) }
+            viewModelScope.launch { settings.putSource(source.copy(accountId = accountId, joint = joint)) }
         }
 
         /** Asks before the app being edited stops being read: the sheet closes, the alert opens. */

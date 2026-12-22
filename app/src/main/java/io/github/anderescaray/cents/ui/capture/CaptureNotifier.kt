@@ -11,7 +11,9 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import io.github.anderescaray.cents.MainActivity
 import io.github.anderescaray.cents.R
 import io.github.anderescaray.cents.domain.model.CaptureOutcome
+import io.github.anderescaray.cents.domain.model.Money
 import io.github.anderescaray.cents.domain.model.TransactionKind
+import io.github.anderescaray.cents.shared.spaceIntent
 import io.github.anderescaray.cents.ui.language.AppLanguages
 import io.github.anderescaray.cents.ui.notifications.notificationsAllowed
 import io.github.anderescaray.cents.ui.util.MoneyFormatter
@@ -27,15 +29,43 @@ class CaptureNotifier
         fun notify(
             outcome: CaptureOutcome,
             enabled: Boolean,
+            /** The owner has somebody to share it with, so the notification offers to. */
+            canShare: Boolean = false,
         ) {
-            val announced = outcome is CaptureOutcome.Recorded || outcome is CaptureOutcome.Matched
-            if (!enabled || !announced || !allowed(appContext)) return
+            if (!enabled || !allowed(appContext)) return
             // In the language chosen in Settings, which before Android 13 the app applies itself.
             val context = AppLanguages.applyTo(appContext)
             when (outcome) {
-                is CaptureOutcome.Recorded -> recorded(context, outcome)
-                is CaptureOutcome.Matched -> matched(context, outcome)
-                is CaptureOutcome.Duplicate, is CaptureOutcome.Ignored -> Unit
+                is CaptureOutcome.Recorded -> {
+                    announce(
+                        context,
+                        "capture:${outcome.transactionId}",
+                        outcome.amount,
+                        outcome.kind,
+                        outcome.accountName,
+                    ) {
+                        setContentIntent(intentFor(outcome.transactionId))
+                        if (canShare) {
+                            val share = intentFor(outcome.transactionId, share = true)
+                            addAction(0, context.getString(R.string.sh_split), share)
+                        }
+                    }
+                }
+
+                is CaptureOutcome.RecordedJoint -> {
+                    val name = outcome.accountName
+                    announce(context, "capture:${outcome.entryId}", outcome.amount, outcome.kind, name) {
+                        setContentIntent(spaceIntent(appContext, outcome.spaceId))
+                    }
+                }
+
+                is CaptureOutcome.Matched -> {
+                    matched(context, outcome)
+                }
+
+                is CaptureOutcome.Duplicate, is CaptureOutcome.Ignored -> {
+                    Unit
+                }
             }
         }
 
@@ -44,33 +74,27 @@ class CaptureNotifier
             NotificationManagerCompat.from(appContext).cancel(matchTag(matchId), 0)
         }
 
-        private fun recorded(
+        /** A movement capture wrote, in whichever account. [actions] is what can be done about it. */
+        private fun announce(
             context: Context,
-            outcome: CaptureOutcome.Recorded,
+            tag: String,
+            amount: Money,
+            kind: TransactionKind,
+            accountName: String,
+            actions: NotificationCompat.Builder.() -> Unit,
         ) {
-            val amount = if (outcome.kind == TransactionKind.EXPENSE) -outcome.amount else outcome.amount
-            val body =
-                context.getString(
-                    R.string.capture_notification_body,
-                    MoneyFormatter.formatSigned(amount),
-                    outcome.accountName,
-                )
+            val income = kind == TransactionKind.INCOME
+            val figure = MoneyFormatter.formatSigned(if (income) amount else -amount)
+            val body = context.getString(R.string.capture_notification_body, figure, accountName)
+            val title = if (income) R.string.capture_notification_income else R.string.capture_notification_expense
             val notification =
                 builder(context, R.string.capture_notification_public)
-                    .setContentTitle(
-                        context.getString(
-                            if (outcome.kind == TransactionKind.INCOME) {
-                                R.string.capture_notification_income
-                            } else {
-                                R.string.capture_notification_expense
-                            },
-                        ),
-                    ).setContentText(body)
+                    .setContentTitle(context.getString(title))
+                    .setContentText(body)
                     .setStyle(NotificationCompat.BigTextStyle().bigText(body))
-                    .setContentIntent(intentFor(outcome.transactionId))
-                    .addAction(0, context.getString(R.string.sh_split), intentFor(outcome.transactionId, share = true))
+                    .apply(actions)
                     .build()
-            NotificationManagerCompat.from(context).notify("capture:${outcome.transactionId}", 0, notification)
+            NotificationManagerCompat.from(context).notify(tag, 0, notification)
         }
 
         /**

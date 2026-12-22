@@ -260,6 +260,8 @@ private fun FormBody(
 
         DetailChips(state = state, onDate = choices::date, onGroup = choices::group)
 
+        PotChips(state = state, onPot = viewModel::selectPot)
+
         state.savedMovement?.let { shareExpense(it) }
 
         NoteField(

@@ -103,7 +103,7 @@ internal fun ExpenseForm(
     var category by remember { mutableStateOf(previous?.category.orEmpty()) }
     var payer by remember { mutableStateOf(previous?.payer ?: self) }
     var active by remember { mutableStateOf(previous?.shares?.keys ?: space.members.keys) }
-    var exact by remember { mutableStateOf(previous != null && previous.shares != equalShares(previous.cents, active)) }
+    var exact by remember { mutableStateOf(previous?.usesExactShares() == true) }
     var amounts by remember {
         mutableStateOf(previous?.shares.orEmpty().mapValues { AmountEntry.fromMinorUnits(it.value) })
     }

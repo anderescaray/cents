@@ -153,3 +153,5 @@ fun equalShares(
             id to cents / participants.size + if (index < cents % participants.size) 1L else 0L
         }.toMap()
 }
+
+internal fun SharedExpense.usesExactShares(): Boolean = shares != equalShares(cents, shares.keys)

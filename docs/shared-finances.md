@@ -110,12 +110,10 @@ Bank connectivity, historical imports for joint accounts, automated contribution
 
 This is a target specification, not a feature-completion claim. The implementation is on
 [feat/shared-finances](https://github.com/anderescaray/cents/tree/feat/shared-finances)
-in [draft PR #180](https://github.com/anderescaray/cents/pull/180). This document lives on
-[docs/shared-finances](https://github.com/anderescaray/cents/tree/docs/shared-finances)
-in [PR #179](https://github.com/anderescaray/cents/pull/179). If neither has landed, fetch both
-branches. Read this document via `git show origin/docs/shared-finances:docs/shared-finances.md`
-and check out the **existing feature branch**. Starting over from main will omit the changes.
-Check the latest commits and CI before working. Keep the two PRs separate.
+in [draft PR #180](https://github.com/anderescaray/cents/pull/180). The original specification landed in [PR #179](https://github.com/anderescaray/cents/pull/179).
+Read the expanded handoff in this file on the **existing feature branch**.
+Starting over from main will omit the changes and these implementation notes.
+Check the latest commits and CI before working. Update PR #180 in place.
 
 ### Code map and remaining work
 

@@ -85,7 +85,7 @@ internal fun SharedScreen(
         CreateForm(vm, book, code, { creating = null }) {
             creating = null
             selected = it
-            if (book.spaces.isEmpty()) onActivated()
+            if (book.spaces.values.none { space -> !space.direct }) onActivated()
         }
     }
 }

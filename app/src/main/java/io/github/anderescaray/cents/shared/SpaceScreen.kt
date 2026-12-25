@@ -60,7 +60,7 @@ internal fun SpaceScreen(
         bottomPadding = CentsDimens.sectionSpacing,
         leading = { CentsBackButton(stringResource(R.string.sh_shared), back) },
         trailing = {
-            RoundIconButton(R.drawable.ic_tab_settings, stringResource(R.string.sh_manage), { settings = true })
+            RoundIconButton(R.drawable.ic_gear, stringResource(R.string.sh_manage), { settings = true })
         },
     ) {
         item("header") {

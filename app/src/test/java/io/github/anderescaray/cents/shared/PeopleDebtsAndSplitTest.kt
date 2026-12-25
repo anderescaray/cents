@@ -481,9 +481,11 @@ class PeopleDebtsAndSplitTest {
         composeRule.waitUntil(TIMEOUT) {
             composeRule.onAllNodesWithText("Ana").fetchSemanticsNodes().isNotEmpty()
         }
+        composeRule.onNodeWithText(text(R.string.people_i_owe)).assertExists()
+        composeRule.onNodeWithText(euros(1_000L)).assertExists()
         composeRule.onNodeWithText("Ana").performClick()
 
-        composeRule.onAllNodesWithText(text(R.string.sh_owe, euros(1_000L))).assertCountEquals(2)
+        composeRule.onNodeWithText(text(R.string.sh_owe, euros(1_000L))).assertExists()
         composeRule.onNodeWithText("Trip").assertExists()
         composeRule.onNodeWithText(text(R.string.sh_owed, euros(2_000L))).assertExists()
         composeRule.onNodeWithText(text(R.string.people_outside_spaces).uppercase()).assertExists()

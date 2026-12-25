@@ -20,6 +20,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.anderescaray.cents.R
 import io.github.anderescaray.cents.domain.model.TransactionFilter
+import io.github.anderescaray.cents.ui.components.CentsBackButton
 import io.github.anderescaray.cents.ui.components.CentsChip
 import io.github.anderescaray.cents.ui.components.CentsDatePicker
 import io.github.anderescaray.cents.ui.components.CentsLargeTitleScaffold
@@ -59,6 +60,7 @@ fun ReportsScreen(
     onOpenBudgets: () -> Unit = {},
     onCustomize: () -> Unit = {},
     onOpenSettings: () -> Unit = {},
+    onBack: (() -> Unit)? = null,
     viewModel: ReportsViewModel = hiltViewModel(),
     budgetsViewModel: BudgetsViewModel = hiltViewModel(),
     layoutViewModel: ReportLayoutViewModel = hiltViewModel(),
@@ -76,6 +78,7 @@ fun ReportsScreen(
         onOpenBudgets = onOpenBudgets,
         onCustomize = onCustomize,
         onOpenSettings = onOpenSettings,
+        onBack = onBack,
         onSelectPreset = viewModel::selectPreset,
         onStep = viewModel::stepPeriod,
         onStepToNow = viewModel::stepToNow,
@@ -111,12 +114,18 @@ fun ReportsScreen(
     /** One period back (-1) or forward (+1), for the arrows either side of its name. */
     onStep: (Int) -> Unit = {},
     onStepToNow: () -> Unit = {},
+    /** Non-null when Reports is pushed inside Home (Shared occupies the bottom bar slot). */
+    onBack: (() -> Unit)? = null,
 ) {
     var openPicker by rememberSaveable { mutableStateOf<RangeBound?>(null) }
     val actions = remember(onDrillDown) { ReportActions(onDrillDown = onDrillDown) }
 
     CentsLargeTitleScaffold(
         title = stringResource(R.string.tab_reports),
+        leading =
+            onBack?.let { back ->
+                { CentsBackButton(label = stringResource(R.string.tab_home), onClick = back) }
+            },
         // Customize beside Settings, which is last on every tab. Its own glyph, the cards in a
         // grid, so the two are not one icon twice.
         trailing = {

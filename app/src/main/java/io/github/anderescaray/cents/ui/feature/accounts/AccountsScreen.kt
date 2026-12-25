@@ -23,6 +23,7 @@ import io.github.anderescaray.cents.domain.model.Account
 import io.github.anderescaray.cents.domain.model.AccountWithBalance
 import io.github.anderescaray.cents.domain.model.MoneyFigures
 import io.github.anderescaray.cents.domain.model.NetWorth
+import io.github.anderescaray.cents.ui.SharedWalletEntry
 import io.github.anderescaray.cents.ui.components.CentsLargeTitleScaffold
 import io.github.anderescaray.cents.ui.components.CentsListRow
 import io.github.anderescaray.cents.ui.components.CentsListSection
@@ -33,6 +34,7 @@ import io.github.anderescaray.cents.ui.components.RoundIconButton
 import io.github.anderescaray.cents.ui.components.SettingsButton
 import io.github.anderescaray.cents.ui.components.arrive
 import io.github.anderescaray.cents.ui.components.displayMoney
+import io.github.anderescaray.cents.ui.rememberSharedWalletState
 import io.github.anderescaray.cents.ui.theme.CentsDimens
 import io.github.anderescaray.cents.ui.theme.CentsTheme
 
@@ -53,6 +55,8 @@ fun AccountsScreen(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val onToggleHideAmounts = LocalToggleHideAmounts.current
+    val sharedWallet = rememberSharedWalletState()
+    val personalTotal = state.netWorth?.total
     val open: (Long) -> Unit = { id -> if (id in state.brokerIds) onOpenInvestmentAccount(id) else onOpenAccount(id) }
 
     CentsLargeTitleScaffold(
@@ -68,10 +72,6 @@ fun AccountsScreen(
             SettingsButton(onClick = onOpenSettings)
         },
     ) {
-        item(key = "shared-wallet") {
-            io.github.anderescaray.cents.ui
-                .SharedWalletEntry(state.netWorth?.total)
-        }
         if (state.showEmptyState) {
             emptyState()
         } else {
@@ -83,6 +83,12 @@ fun AccountsScreen(
                 footer = { totalFooter(state) },
                 onOpenAccount = open,
             )
+        }
+
+        if (sharedWallet != null && sharedWallet.hasContent(personalTotal)) {
+            item(key = "shared-wallet") {
+                SharedWalletEntry(state = sharedWallet, personal = personalTotal)
+            }
         }
 
         if (state.archived.isNotEmpty()) {

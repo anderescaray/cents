@@ -82,6 +82,19 @@ class ReviewFixesTest {
     }
 
     @Test
+    fun `tapping Home while Reports is pushed inside Home pops cleanly back to Home`() {
+        lateinit var nav: NavHostController
+        composeRule.setContent { nav = rememberNavController().also { Graph(it) } }
+
+        composeRule.runOnIdle { nav.navigate(Destination.Reports) { launchSingleTop = true } }
+        composeRule.runOnIdle {
+            assertEquals(listOf("Home", "Reports"), nav.routes())
+            nav.selectTab(TopLevelTab.HOME, current = TopLevelTab.HOME)
+        }
+        composeRule.runOnIdle { assertEquals(listOf("Home"), nav.routes()) }
+    }
+
+    @Test
     fun `two quick changes to the report arrangement both stick, and nothing is drawn before it is read`() =
         runTest {
             val repository = StoredLayout(ReportLayout(hidden = setOf(ReportCard.entries.last().key)))

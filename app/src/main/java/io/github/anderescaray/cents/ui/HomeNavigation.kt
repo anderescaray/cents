@@ -11,6 +11,7 @@ import io.github.anderescaray.cents.ui.navigation.Destination
 /** Home, and the inbox it opens. */
 internal fun NavGraphBuilder.homeRoutes(navController: NavHostController) {
     composable<Destination.Home> {
+        val sharedInBar = LocalSharingNavigation.current.visible
         WithShared { shared ->
             HomeScreen(
                 onAdd = { kind -> navController.openNewMovement(kind) },
@@ -25,6 +26,12 @@ internal fun NavGraphBuilder.homeRoutes(navController: NavHostController) {
                 onOpenPending = { navController.navigate(Destination.PendingCharges) { launchSingleTop = true } },
                 onOpenMovements = { navController.openMovementsList() },
                 onCreateAccount = { navController.navigate(Destination.AccountEdit()) { launchSingleTop = true } },
+                onOpenReports =
+                    if (sharedInBar) {
+                        { navController.navigate(Destination.Reports) { launchSingleTop = true } }
+                    } else {
+                        null
+                    },
                 shared = shared,
             )
         }

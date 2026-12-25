@@ -79,4 +79,12 @@ class TabTravelTest {
             assertEquals(SlideDirection.Start, slideDirectionFor(from = tab, to = tab))
         }
     }
+
+    @Test
+    fun `Shared sits between Transactions and Wallet in slide order`() {
+        assertEquals(SlideDirection.Start, slideDirectionFor(from = TopLevelTab.TRANSACTIONS, to = TopLevelTab.SHARED))
+        assertEquals(SlideDirection.Start, slideDirectionFor(from = TopLevelTab.SHARED, to = TopLevelTab.ACCOUNTS))
+        assertEquals(SlideDirection.End, slideDirectionFor(from = TopLevelTab.ACCOUNTS, to = TopLevelTab.SHARED))
+        assertEquals(SlideDirection.End, slideDirectionFor(from = TopLevelTab.SHARED, to = TopLevelTab.TRANSACTIONS))
+    }
 }

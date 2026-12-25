@@ -25,6 +25,7 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavHostController
 import io.github.anderescaray.cents.ui.navigation.TopLevelTab
+import io.github.anderescaray.cents.ui.navigation.activeTabs
 import kotlinx.coroutines.delay
 import kotlin.math.abs
 
@@ -35,7 +36,13 @@ import kotlin.math.abs
 internal fun swipeTarget(
     current: TopLevelTab,
     towardsNext: Boolean,
-): TopLevelTab? = TopLevelTab.entries.getOrNull(current.ordinal + if (towardsNext) 1 else -1)
+    sharedInBar: Boolean = false,
+): TopLevelTab? {
+    val tabs = activeTabs(sharedInBar)
+    val index = tabs.indexOf(current)
+    if (index < 0) return null
+    return tabs.getOrNull(index + if (towardsNext) 1 else -1)
+}
 
 /**
  * The screens, with a sideways swipe moving to the tab beside [swipeFrom]; null, as on anything
@@ -81,15 +88,7 @@ internal fun SwipeableTabs(
         remember(navController) {
             { towardsNext ->
                 from?.let { current ->
-                    val next = swipeTarget(current, towardsNext)
-                    val destination =
-                        if (!showShared &&
-                            next == TopLevelTab.SHARED
-                        ) {
-                            swipeTarget(next, towardsNext)
-                        } else {
-                            next
-                        }
+                    val destination = swipeTarget(current, towardsNext, sharedInBar = showShared)
                     destination?.let { to ->
                         swiping = true
                         swipes++

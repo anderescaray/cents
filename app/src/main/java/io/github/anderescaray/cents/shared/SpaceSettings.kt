@@ -6,15 +6,18 @@ import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.anderescaray.cents.R
+import io.github.anderescaray.cents.ui.components.CentsActionRow
 import io.github.anderescaray.cents.ui.components.CentsAlert
 import io.github.anderescaray.cents.ui.components.CentsButton
 import io.github.anderescaray.cents.ui.components.CentsChip
@@ -87,16 +90,25 @@ private fun Endings(
 ) {
     val archive = if (space.archived) R.string.sh_unarchive else R.string.sh_archive
     CentsListSection {
-        CentsListRow(stringResource(archive), onClick = {
-            if (space.archived) vm.archive(space, false) else choose(Ending.ARCHIVE)
-        })
+        CentsListRow(
+            stringResource(archive),
+            showSeparator = space.linked || space.admin,
+            onClick = {
+                if (space.archived) vm.archive(space, false) else choose(Ending.ARCHIVE)
+            },
+        )
         if (space.linked) {
             CentsListRow(stringResource(R.string.sh_leave), showSeparator = space.admin, onClick = {
                 choose(Ending.LEAVE)
             })
         }
         if (space.admin) {
-            CentsListRow(stringResource(R.string.sh_delete), showSeparator = false, onClick = { choose(Ending.DELETE) })
+            CentsActionRow(
+                label = stringResource(R.string.sh_delete),
+                onClick = { choose(Ending.DELETE) },
+                modifier = Modifier.minimumInteractiveComponentSize(),
+                destructive = true,
+            )
         }
     }
 }

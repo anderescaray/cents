@@ -36,8 +36,8 @@ private data class Meaning(
 )
 
 /**
- * What a movement of the owner's is to one of their spaces. The movement stays the bank's: only
- * what is chosen here reaches the space, never its account, its category or its note.
+ * What a movement of the owner's is to people or to one of their spaces. The movement stays the
+ * bank's: only what is chosen here reaches a space, never its account, its category or its note.
  */
 @Composable
 internal fun ShareMovement(
@@ -45,25 +45,37 @@ internal fun ShareMovement(
     open: Boolean = false,
 ) {
     val vm: SharedViewModel = hiltViewModel()
+    ShareMovementContent(movement = movement, vm = vm, open = open)
+}
+
+@Composable
+internal fun ShareMovementContent(
+    movement: Transaction,
+    vm: SharedViewModel,
+    open: Boolean = false,
+) {
     val data by vm.book.collectAsStateWithLifecycle()
     val links by vm.links.collectAsStateWithLifecycle()
     val book = data ?: return
     SharedProblem(vm)
-    if (movement.amount.currency != "EUR" || book.spaces.isEmpty()) return
+    val supportedKind = movement.kind == TransactionKind.EXPENSE || movement.kind == TransactionKind.INCOME
+    if (movement.amount.currency != "EUR" || book.spaces.isEmpty() || !supportedKind) return
     val record = links.entries.find { it.value == movement.id }?.key
     val linked = record?.let { id -> book.spaces.values.find { id in it.recordNames } }
     var choosing by rememberSaveable { mutableStateOf(open) }
     var into by remember { mutableStateOf<Pair<Space, HouseKind?>?>(null) }
+    val chipLabel =
+        if (linked != null) {
+            linkedMovementLabel(linked, checkNotNull(record), book, movement)
+        } else {
+            stringResource(
+                if (movement.kind == TransactionKind.EXPENSE) R.string.sh_split else R.string.people_received_chip,
+            )
+        }
     Choices {
         // Lines up with the chips above, which stand on the screen's margin.
         CentsChip(
-            if (linked ==
-                null
-            ) {
-                stringResource(R.string.sh_split)
-            } else {
-                stringResource(R.string.sh_shared_with, linked.name)
-            },
+            chipLabel,
             { choosing = true },
             Modifier.padding(start = CentsDimens.screenMargin),
             selected = linked != null,
@@ -72,35 +84,81 @@ internal fun ShareMovement(
     }
     val close = { choosing = false }
     when {
-        !choosing -> {
-            Unit
-        }
-
-        linked != null -> {
-            Linked(linked, checkNotNull(record), movement, vm, close)
-        }
-
-        record == null -> {
-            Form(stringResource(R.string.sh_split), close) {
-                book.ordered.filter { !it.archived && !it.local.lost }.forEach { space ->
-                    Meanings(space, Sharing(book.selfId, movement, links, vm, close)) { into = space to it }
-                }
-            }
+        !choosing -> Unit
+        linked != null -> Linked(linked, checkNotNull(record), chipLabel, movement, vm, close)
+        record == null -> ShareChooserSheet(book, movement, links, chipLabel, vm, close) { into = it }
+    }
+    into?.let { (space, kind) ->
+        if (kind == null) {
+            SplitForm(space, book.selfId, movement, vm) { into = null }
+        } else {
+            JointForm(space, kind, book.selfId, movement, vm) { into = null }
         }
     }
-    into?.let { (space, kind) -> IntoSpace(space, kind, book.selfId, movement, vm) { into = null } }
 }
 
 @Composable
-private fun IntoSpace(
-    space: Space,
-    kind: HouseKind?,
-    self: String,
+private fun ShareChooserSheet(
+    book: SharedBook,
     movement: Transaction,
+    links: Map<String, Long>,
+    title: String,
     vm: SharedViewModel,
     close: () -> Unit,
+    onInto: (Pair<Space, HouseKind?>) -> Unit,
 ) {
-    if (kind == null) SplitForm(space, self, movement, vm, close) else JointForm(space, kind, self, movement, vm, close)
+    val regularSpaces = remember(book) { book.ordered.filter { !it.direct && !it.archived && !it.local.lost } }
+    val hasPeople = remember(book) { book.contacts().isNotEmpty() }
+    var tab by rememberSaveable { mutableStateOf(if (hasPeople || regularSpaces.isEmpty()) 0 else 1) }
+
+    Form(title, close) {
+        Options(listOf(R.string.sh_people, R.string.sh_spaces), tab) { tab = it }
+        if (tab == 0) {
+            PeopleMovementPanel(book, movement, vm, close)
+        } else {
+            SpacesMovementPanel(regularSpaces, Sharing(book.selfId, movement, links, vm, close), onInto)
+        }
+    }
+}
+
+@Composable
+private fun SpacesMovementPanel(
+    spaces: List<Space>,
+    sharing: Sharing,
+    onInto: (Pair<Space, HouseKind?>) -> Unit,
+) {
+    if (spaces.isEmpty()) {
+        Note(stringResource(R.string.people_no_spaces_yet))
+        return
+    }
+    val splitLabel = stringResource(R.string.sh_as_expense)
+    val sections =
+        spaces.mapNotNull { space ->
+            val split = Meaning(splitLabel, choose = sharing.then { onInto(space to null) })
+            val items =
+                written(space, sharing) +
+                    listOf(split).filter { sharing.paying } +
+                    joint(space, sharing) { onInto(space to it) } +
+                    payments(space, sharing)
+            if (items.isEmpty()) null else space to items
+        }
+    if (sections.isEmpty()) {
+        Note(stringResource(R.string.people_no_space_matches))
+        return
+    }
+    sections.forEach { (space, items) ->
+        CentsListSection(header = space.name) {
+            items.forEachIndexed { index, meaning ->
+                CentsListRow(
+                    meaning.title,
+                    subtitle = meaning.detail,
+                    showChevron = true,
+                    showSeparator = index != items.lastIndex,
+                    onClick = meaning.choose,
+                )
+            }
+        }
+    }
 }
 
 private val Space.recordNames: Set<String> get() = expenses.keys + household.entries.map { it.id }
@@ -109,6 +167,7 @@ private val Space.recordNames: Set<String> get() = expenses.keys + household.ent
 private fun Linked(
     space: Space,
     record: String,
+    label: String,
     movement: Transaction,
     vm: SharedViewModel,
     close: () -> Unit,
@@ -118,14 +177,12 @@ private fun Linked(
             .find { it.id == record }
             ?.cents ?: 0L
     val differs = cents != movement.amount.minorUnits
+    val removeLabel = if (space.direct) R.string.people_remove_direct else R.string.sh_unshare
     CentsActionSheet(
-        title = stringResource(R.string.sh_shared_with, space.name),
+        title = label,
         message =
             if (differs) {
-                stringResource(
-                    R.string.sh_differs,
-                    euros(cents),
-                )
+                stringResource(R.string.sh_differs, displayEuros(cents))
             } else {
                 stringResource(R.string.sh_unshare_note)
             },
@@ -135,7 +192,7 @@ private fun Linked(
                     vm.record { unlink(movement.id, erase = false) }
                     close()
                 }),
-                CentsSheetAction(stringResource(R.string.sh_unshare), {
+                CentsSheetAction(stringResource(removeLabel), {
                     vm.erase(space, record)
                     close()
                 }, destructive = true),
@@ -164,30 +221,11 @@ private class Sharing(
         }
 
     fun record(action: suspend SharedLedger.() -> Unit) = then { vm.record { action() } }
-}
 
-/** Only what fits: the same money, in the direction it went, and never more than is owed. */
-@Composable
-private fun Meanings(
-    space: Space,
-    sharing: Sharing,
-    into: (HouseKind?) -> Unit,
-) {
-    val split = Meaning(stringResource(R.string.sh_as_expense), choose = sharing.then { into(null) })
-    val meanings =
-        written(space, sharing) + listOf(split).filter { sharing.paying } + joint(space, sharing, into) +
-            payments(space, sharing)
-    if (meanings.isEmpty()) return
-    CentsListSection(header = space.name) {
-        meanings.forEachIndexed { index, meaning ->
-            CentsListRow(
-                meaning.title,
-                subtitle = meaning.detail,
-                showChevron = true,
-                showSeparator = index != meanings.lastIndex,
-                onClick = meaning.choose,
-            )
-        }
+    fun couldBe(expense: SharedExpense): Boolean {
+        val near = ChronoUnit.DAYS.between(expense.day, movement.date) in -NEAR..NEAR
+        val mine = if (paying) expense.payer == self else expense.settlement && self in expense.shares
+        return near && mine && !expense.refund
     }
 }
 
@@ -206,7 +244,7 @@ private fun payments(
             val settlement = payment.settle(sharing.cents, sharing.self, sharing.movement.date)
             Meaning(
                 "$label · $other",
-                euros(payment.cents),
+                displayEuros(payment.cents),
                 sharing.record { settle(space.id, settlement, sharing.asIs) },
             )
         }
@@ -231,12 +269,6 @@ private fun written(
         }
 }
 
-private fun Sharing.couldBe(expense: SharedExpense): Boolean {
-    val near = ChronoUnit.DAYS.between(expense.day, movement.date) in -NEAR..NEAR
-    val mine = if (paying) expense.payer == self else expense.settlement && self in expense.shares
-    return near && mine && !expense.refund
-}
-
 @Composable
 private fun joint(
     space: Space,
@@ -252,7 +284,8 @@ private fun joint(
         listOf(R.string.sh_as_advance to HouseKind.ADVANCE, R.string.sh_as_deposit to HouseKind.DEPOSIT)
             .filter { sharing.paying }
             .map { (text, kind) -> Meaning(stringResource(text), choose = sharing.then { into(kind) }) }
-    return given + listOf(Meaning(label, euros(owed), sharing.then { into(back) })).filter { owed >= sharing.cents }
+    return given +
+        listOf(Meaning(label, displayEuros(owed), sharing.then { into(back) })).filter { owed >= sharing.cents }
 }
 
 private const val NEAR = 7L
@@ -297,7 +330,7 @@ private fun JointForm(
     var name by remember { mutableStateOf("") }
     val advance = kind == HouseKind.ADVANCE
     Form(space.name, close) {
-        Heading(euros(movement.amount.minorUnits))
+        Heading(displayEuros(movement.amount.minorUnits))
         Choices {
             accounts.forEach {
                 CentsChip(it.name, { account = it.id }, selected = account == it.id, emoji = it.emoji.ifBlank { null })

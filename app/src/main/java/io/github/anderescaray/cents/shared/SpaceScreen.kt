@@ -87,7 +87,7 @@ internal fun SpaceScreen(
             }
 
             SpacePage.BALANCES -> {
-                item("balances") { Balances(space, book.selfId, vm) }
+                item("balances") { Balances(space, book, vm) }
                 if (space.isHouse && space.expenses.isNotEmpty()) {
                     item("report") { SpaceReport(space, book.selfId, vm) }
                 }

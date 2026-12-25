@@ -29,10 +29,11 @@ import io.github.anderescaray.cents.ui.util.medium
 internal fun Contacts(
     book: SharedBook,
     vm: SharedViewModel,
+    adding: Boolean = false,
+    onAdding: (Boolean) -> Unit = {},
     open: (String) -> Unit,
 ) {
     var selected by rememberSaveable { mutableStateOf<String?>(null) }
-    var adding by rememberSaveable { mutableStateOf(false) }
     val contacts = remember(book) { book.contacts() }
     val byId = remember(contacts) { contacts.associateBy { it.id } }
     Column(verticalArrangement = Arrangement.spacedBy(CentsDimens.sectionSpacing)) {
@@ -55,13 +56,13 @@ internal fun Contacts(
         }
         CentsButton(
             stringResource(R.string.sh_add_person),
-            { adding = true },
+            { onAdding(true) },
             Modifier.padding(horizontal = CentsDimens.screenMargin),
         )
     }
     if (adding) {
-        NewPerson(vm, { adding = false }) { personId ->
-            adding = false
+        NewPerson(vm, { onAdding(false) }) { personId ->
+            onAdding(false)
             selected = personId
         }
     }

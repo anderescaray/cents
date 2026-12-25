@@ -34,9 +34,10 @@ import java.time.LocalDate
 @Composable
 internal fun Balances(
     space: Space,
-    self: String,
+    book: SharedBook,
     vm: SharedViewModel,
 ) {
+    val self = book.selfId
     var selected by remember { mutableStateOf<Payment?>(null) }
     val payments = remember(space) { space.payments() }
     val balances = remember(space) { space.balances() }
@@ -116,10 +117,12 @@ internal fun SettleForm(
 
 /** What the group spent and on what, against its own limit and the owner's private ones. */
 @Composable
+@Suppress("UnusedParameter")
 internal fun SpaceReport(
     space: Space,
     self: String,
     vm: SharedViewModel,
+    openExpenses: ((ExpenseFilter) -> Unit)? = null,
 ) {
     var editing by remember { mutableStateOf(false) }
     val total = remember(space) { space.spent() }

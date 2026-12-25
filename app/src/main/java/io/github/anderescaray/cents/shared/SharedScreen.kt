@@ -115,6 +115,7 @@ private fun SharedHome(
     var page by rememberSaveable { mutableStateOf(0) }
     var archived by rememberSaveable { mutableStateOf(false) }
     var ordering by remember { mutableStateOf(false) }
+    var addingPerson by rememberSaveable { mutableStateOf(false) }
     val unreachable by vm.unreachable.collectAsStateWithLifecycle()
     val spaces = book.ordered.filterNot { it.direct }
     CentsLargeTitleScaffold(
@@ -131,7 +132,7 @@ private fun SharedHome(
             }
         }
         if (page == 1) {
-            item("contacts") { Contacts(book, vm, open) }
+            item("contacts") { Contacts(book, vm, addingPerson, { addingPerson = it }, open) }
         } else {
             spaceCards(
                 spaces.filter { it.archived == archived },

@@ -158,24 +158,46 @@ fun Space.lastActivity(): Activity? {
 
 /**
  * The payments already made that rest on [expense]: without it, somebody would have paid back more
- * than they owe. They have to be looked at before it can be taken out.
+ * than they owed that day. They have to be looked at before it can be taken out.
+ *
+ * Read day by day, with the expense and without it. Today's balance alone cannot say it: what was
+ * settled long before, or offset since, would look as if it rested on this one.
  */
 fun Space.settledBy(expense: SharedExpense): List<SharedExpense> {
     if (expense.settlement) return emptyList()
-    val sign = if (expense.refund) -1L else 1L
-    val standing = balances()
-    val payments = expenses.values.filter { it.settlement }
-    val overpaid =
-        (expense.shares.keys + expense.payer).filter { person ->
-            val put = if (person == expense.payer) expense.cents else 0L
-            val before = standing[person] ?: 0L
-            val after = before - sign * (put - (expense.shares[person] ?: 0L))
-            val paid = payments.filter { it.payer == person }.sumOf { it.cents }
-            val received = payments.filter { person in it.shares }.sumOf { it.cents }
-            minOf(paid, after.coerceAtLeast(0L)) > minOf(paid, before.coerceAtLeast(0L)) ||
-                minOf(received, (-after).coerceAtLeast(0L)) > minOf(received, (-before).coerceAtLeast(0L))
+    val real = mutableMapOf<String, Long>()
+    val without = mutableMapOf<String, Long>()
+    val resting = mutableListOf<SharedExpense>()
+    expenses.values
+        .sortedWith(compareBy(SharedExpense::date, SharedExpense::settlement, SharedExpense::id))
+        .forEach { record ->
+            val rests = record.settlement && overpays(record, without) > overpays(record, real)
+            real.apply(record)
+            // One that rests on it goes with it, so that it hides none of the ones after.
+            if (rests) {
+                resting += record
+            } else if (record.id != expense.id) {
+                without.apply(record)
+            }
         }
-    return payments
-        .filter { payment -> payment.payer in overpaid || payment.shares.keys.any { it in overpaid } }
-        .sortedByDescending { it.date }
+    return resting.asReversed()
+}
+
+/** How far [payment] goes past what was owed, on whichever side it does most. */
+private fun Space.overpays(
+    payment: SharedExpense,
+    standing: Map<String, Long>,
+): Long {
+    val to = payment.shares.keys.single()
+    // In a direct ledger the owner's own balance mixes people whose debts never offset.
+    val owner = local.owner.takeIf { direct }
+    val paid = if (payment.payer == owner) 0L else (standing[payment.payer] ?: 0L) + payment.cents
+    val received = if (to == owner) 0L else payment.cents - (standing[to] ?: 0L)
+    return maxOf(paid, received).coerceIn(0L, payment.cents)
+}
+
+private fun MutableMap<String, Long>.apply(record: SharedExpense) {
+    (record.shares.keys + record.payer).forEach { who ->
+        this[who] = Math.addExact(this[who] ?: 0L, record.effectOn(who).change)
+    }
 }

@@ -141,9 +141,8 @@ internal fun CentsApp(
                     selectedKey = currentTab?.name.orEmpty(),
                     onSelect = { key -> navController.selectTab(TopLevelTab.valueOf(key), currentTab) },
                     // On Shared it adds there, and still offers a movement of the owner's own.
-                    onAdd = { if (onShared) sharing.ask(SharedRequest(add = true)) else sharing.newMovement() },
-                    addLabel =
-                        stringResource(if (onShared) R.string.sh_core_add else R.string.action_add_movement),
+                    onAdd = { sharing.add(onShared) },
+                    addLabel = stringResource(sharing.addLabel(onShared)),
                 )
             }
         }

@@ -76,6 +76,11 @@ internal data class SharingNavigation(
         ask(SharedRequest(space = id))
         open()
     }
+
+    /** What the capsule's add button does: on Shared it adds there, everywhere else a movement. */
+    fun add(onShared: Boolean) = if (onShared) ask(SharedRequest(add = true)) else newMovement()
+
+    fun addLabel(onShared: Boolean) = if (onShared) R.string.sh_core_add else R.string.action_add_movement
 }
 
 internal val LocalSharingNavigation = compositionLocalOf { SharingNavigation() }

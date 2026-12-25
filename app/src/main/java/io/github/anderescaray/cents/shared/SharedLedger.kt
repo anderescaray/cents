@@ -49,6 +49,24 @@ class Erased internal constructor(
     internal val links: Map<Long, SharedLink>,
 )
 
+/** A standalone debt between the owner and one person, outside any bank movement or space. */
+data class DirectDebt(
+    val personId: String,
+    val personName: String,
+    val cents: Long,
+    val title: String,
+    val owesMe: Boolean,
+    val date: LocalDate? = null,
+)
+
+/** An existing personal bank movement being assigned to people outside shared spaces. */
+data class DirectMovement(
+    val transactionId: Long,
+    val cents: Long,
+    val title: String,
+    val date: LocalDate,
+)
+
 /**
  * Where the owner's own books and a space meet. The movement is the bank's and is never touched:
  * what is written is that it belongs to a space, and as what (`docs/shared-finances.md`).
@@ -77,6 +95,105 @@ class SharedLedger
             spaceId: String,
             expense: SharedExpense,
         ) = pay(spaceId, expense, Booking.Existing(transactionId))
+
+        /** Records a standalone debt in the local direct ledger, touching no bank account. */
+        suspend fun recordDirectDebt(
+            debt: DirectDebt,
+            youLabel: String,
+        ) = database.withTransaction {
+            val book = store.edit { it.withDirectPeople(mapOf(debt.personId to debt.personName), youLabel) }
+            val self = book.selfId
+            val day = debt.date ?: LocalDate.now(clock)
+            val expense =
+                SharedExpense(
+                    id = newId(),
+                    title = debt.title.trim(),
+                    cents = debt.cents,
+                    payer = if (debt.owesMe) self else debt.personId,
+                    shares = mapOf((if (debt.owesMe) debt.personId else self) to debt.cents),
+                    date = day.toString(),
+                    by = self,
+                )
+            pay(DIRECT_LEDGER_ID, expense, Booking.None)
+        }
+
+        /** Splits an existing bank expense across [people] in the local direct ledger without creating a space. */
+        suspend fun shareWithPeople(
+            movement: DirectMovement,
+            people: Map<String, String>,
+            shares: Map<String, Long>,
+            youLabel: String,
+        ) = database.withTransaction {
+            val book = store.edit { it.withDirectPeople(people, youLabel) }
+            val self = book.selfId
+            val expense =
+                SharedExpense(
+                    id = newId(),
+                    title = movement.title.trim(),
+                    cents = movement.cents,
+                    payer = self,
+                    shares = shares,
+                    date = movement.date.toString(),
+                    by = self,
+                )
+            share(movement.transactionId, DIRECT_LEDGER_ID, expense)
+        }
+
+        /**
+         * Records an existing bank expense given wholly to [personId] in the local direct ledger.
+         * Records a settlement when the owner already owed them at least [movement.cents] individually;
+         * otherwise records a shared expense so future repayments reconcile against it.
+         */
+        suspend fun giveToPerson(
+            movement: DirectMovement,
+            personId: String,
+            personName: String,
+            youLabel: String,
+        ) = database.withTransaction {
+            val book = store.edit { it.withDirectPeople(mapOf(personId to personName), youLabel) }
+            val self = book.selfId
+            val directBalance = book.directBalanceWith(personId)
+            val isSettlement = directBalance <= -movement.cents
+            val record =
+                SharedExpense(
+                    id = newId(),
+                    title = movement.title.trim(),
+                    cents = movement.cents,
+                    payer = self,
+                    shares = mapOf(personId to movement.cents),
+                    settlement = isSettlement,
+                    date = movement.date.toString(),
+                    by = self,
+                )
+            if (isSettlement) {
+                settle(DIRECT_LEDGER_ID, record, Booking.Existing(movement.transactionId))
+            } else {
+                share(movement.transactionId, DIRECT_LEDGER_ID, record)
+            }
+        }
+
+        /** Records an existing bank income received from [personId] in the local direct ledger. */
+        suspend fun receiveFromPerson(
+            movement: DirectMovement,
+            personId: String,
+            personName: String,
+            youLabel: String,
+        ) = database.withTransaction {
+            val book = store.edit { it.withDirectPeople(mapOf(personId to personName), youLabel) }
+            val self = book.selfId
+            val settlement =
+                SharedExpense(
+                    id = newId(),
+                    title = movement.title.trim(),
+                    cents = movement.cents,
+                    payer = personId,
+                    shares = mapOf(self to movement.cents),
+                    settlement = true,
+                    date = movement.date.toString(),
+                    by = self,
+                )
+            settle(DIRECT_LEDGER_ID, settlement, Booking.Existing(movement.transactionId))
+        }
 
         /** Something the owner paid for the space, and the movement it is in their own books, if any. */
         suspend fun pay(
@@ -345,3 +462,15 @@ class SharedLedger
             val putIn = setOf(LinkRole.ADVANCE, LinkRole.CONTRIBUTION)
         }
     }
+
+/** Adds [name] to the local direct ledger (creating it if needed) and returns their new member id. */
+internal suspend fun SharedStore.addDirectPerson(
+    name: String,
+    youLabel: String,
+): String {
+    val clean = name.trim()
+    require(clean.isNotBlank())
+    val personId = newId()
+    edit { book -> book.withDirectPeople(mapOf(personId to clean), youLabel) }
+    return personId
+}

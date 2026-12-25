@@ -15,6 +15,22 @@ internal fun newId() = UUID.randomUUID().toString()
 /** The same text gives the same id on every phone, for things two of them can create at once. */
 internal fun stableId(text: String): String = UUID.nameUUIDFromBytes(text.toByteArray()).toString()
 
+/** Stable id for the device-local bilateral direct-people ledger. Never synced to Supabase. */
+internal const val DIRECT_LEDGER_ID = "direct-people-ledger"
+
+/** Deduplicated contact visible on this phone: canonical id, display name, and aliased member ids. */
+data class ContactEntry(
+    val id: String,
+    val name: String,
+    val memberIds: Set<String>,
+)
+
+/** One individual entry outside shared spaces, paired with the direct space that holds it. */
+internal data class DirectItem(
+    val space: Space,
+    val expense: SharedExpense,
+)
+
 /** Every space on this phone, and what this phone alone knows about them. */
 data class SharedBook(
     /** Who the owner is in every space. Never derived from a name. */
@@ -26,9 +42,20 @@ data class SharedBook(
 
     fun people(): Map<String, String> =
         spaces.values
+            .sortedByDescending { it.direct }
             .flatMap { it.members.entries }
             .associate { it.toPair() }
             .minus(selfId)
+
+    fun contacts(): List<ContactEntry> {
+        val all = people()
+        return all.keys
+            .groupBy(::contact)
+            .map { (canonical, ids) ->
+                val name = all[canonical] ?: all.getValue(ids.first())
+                ContactEntry(canonical, name, ids.toSet())
+            }.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.name })
+    }
 
     fun contact(id: String) = aliases[id] ?: id
 
@@ -56,6 +83,53 @@ data class SharedBook(
                     }
                 }
             }.filterValues { it != 0L }
+
+    /** Net balance with [person] across direct (outside-space) ledgers only. */
+    fun directBalanceWith(person: String): Long =
+        balancesWith(person)
+            .filterKeys { spaces[it]?.direct == true }
+            .values
+            .sum()
+
+    /** Individual items involving any of [personIds] across all direct ledgers, newest first. */
+    internal fun directItemsFor(personIds: Set<String>): List<DirectItem> =
+        spaces.values
+            .filter { it.direct }
+            .flatMap { space ->
+                space.expenses.values
+                    .filter { expense ->
+                        expense.payer in personIds || expense.shares.keys.any { it in personIds }
+                    }.map { DirectItem(space, it) }
+            }.sortedWith(compareByDescending<DirectItem> { it.expense.date }.thenByDescending { it.expense.id })
+
+    /** Ensures the local bilateral direct ledger exists and includes every entry in [people]. */
+    internal fun withDirectPeople(
+        people: Map<String, String>,
+        youLabel: String,
+    ): SharedBook {
+        val ownerName = settings.name.ifBlank { youLabel }
+        val existing = spaces[DIRECT_LEDGER_ID]
+        val mergedMembers =
+            buildMap {
+                if (existing != null) putAll(existing.members)
+                putIfAbsent(selfId, ownerName)
+                people.forEach { (id, name) ->
+                    val clean = name.trim()
+                    if (id != selfId && clean.isNotBlank()) putIfAbsent(id, clean)
+                }
+            }
+        val directSpace =
+            existing?.copy(
+                members = mergedMembers,
+                local = existing.local.copy(direct = true, owner = selfId),
+            ) ?: Space(
+                id = DIRECT_LEDGER_ID,
+                name = "",
+                members = mergedMembers,
+                local = LocalState(direct = true, owner = selfId),
+            )
+        return copy(spaces = spaces + (DIRECT_LEDGER_ID to directSpace))
+    }
 
     /** The spaces in the owner's order: the ones never moved come after, in the order they were made. */
     val ordered: List<Space> get() {
@@ -85,6 +159,8 @@ data class LocalState(
     val pinned: Boolean = false,
     /** Two people's debts, listed under the person rather than as a space. */
     val direct: Boolean = false,
+    /** Owner id for a bilateral direct-people ledger; non-owner members never owe each other. */
+    val owner: String = "",
     /** The owner's own limits for their share, by category. The blank one is for everything. */
     val budgets: Map<String, Long> = emptyMap(),
     val alerts: Set<SpaceAlert> = SpaceAlert.entries.toSet(),
@@ -163,7 +239,11 @@ data class Space(
         if (before == now || before !in members) {
             this
         } else {
-            copy(members = members + (now to members.getValue(before)), merges = merges + (before to now))
+            copy(
+                members = members + (now to members.getValue(before)),
+                merges = merges + (before to now),
+                local = if (local.owner == before) local.copy(owner = now) else local,
+            )
         }
 
     fun save(expense: SharedExpense): Space {
@@ -253,6 +333,29 @@ data class Space(
 
     fun payments(): List<Payment> {
         val amounts = balances()
+        return if (direct && local.owner.isNotBlank()) {
+            directPayments(amounts, local.owner)
+        } else {
+            simplifiedPayments(amounts)
+        }
+    }
+
+    private fun directPayments(
+        amounts: Map<String, Long>,
+        owner: String,
+    ): List<Payment> =
+        amounts.entries
+            .filter { (id, balance) -> id != owner && balance != 0L }
+            .sortedWith(compareBy<Map.Entry<String, Long>> { it.value }.thenBy { it.key })
+            .map { (id, balance) ->
+                if (balance < 0L) {
+                    Payment(from = id, to = owner, cents = -balance)
+                } else {
+                    Payment(from = owner, to = id, cents = balance)
+                }
+            }
+
+    private fun simplifiedPayments(amounts: Map<String, Long>): List<Payment> {
         val creditors = amounts.filterValues { it > 0 }.toMutableMap()
         return buildList {
             amounts
@@ -383,6 +486,14 @@ fun equalShares(
 }
 
 internal fun SharedExpense.usesExactShares(): Boolean = shares != equalShares(cents, shares.keys)
+
+/** Signed effect of this direct entry on what [personIds] owe the owner (+ they owe you, - you owe them). */
+internal fun SharedExpense.impactWith(personIds: Set<String>): Long {
+    val sign = if (refund) -1L else 1L
+    val paidByPerson = if (payer in personIds) cents else 0L
+    val personShare = shares.entries.sumOf { (member, amount) -> if (member in personIds) amount else 0L }
+    return sign * (personShare - paidByPerson)
+}
 
 /** Joint movements nobody has filed yet. */
 val Space.unfiled: List<HouseEntry>

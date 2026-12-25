@@ -393,3 +393,22 @@ val SheetForms: List<KClass<out Destination>> =
  */
 val TopLevelTab.routes: List<KClass<out Destination>>
     get() = listOf(destination::class) + owns
+
+/**
+ * The four tabs shown in the bottom capsule. The centre add button always stays in the middle:
+ * [TopLevelTab.SHARED] takes [TopLevelTab.REPORTS]'s slot once the owner has a shared space, and
+ * Reports moves into Home.
+ */
+fun activeTabs(sharedInBar: Boolean): List<TopLevelTab> =
+    TopLevelTab.entries.filter { it != if (sharedInBar) TopLevelTab.REPORTS else TopLevelTab.SHARED }
+
+/**
+ * The tab in the active bottom capsule that owns [this] tab's routes, or null when [this] tab is
+ * hidden and its screens should fall back to whatever tab sits beneath them on the stack.
+ */
+fun TopLevelTab.inBar(sharedInBar: Boolean): TopLevelTab? =
+    when {
+        sharedInBar && this == TopLevelTab.REPORTS -> TopLevelTab.HOME
+        !sharedInBar && this == TopLevelTab.SHARED -> null
+        else -> this
+    }

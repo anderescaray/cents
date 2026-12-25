@@ -13,6 +13,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
@@ -79,8 +80,10 @@ internal fun CentsApp(
     onSharedOpened: () -> Unit = {},
     navController: NavHostController = rememberNavController(),
 ) {
+    val sharing = rememberSharingNavigation(navController)
+    val sharedInBar by rememberUpdatedState(sharing.visible)
     val backStack by navController.currentBackStack.collectAsState()
-    val currentTab = backStack.selectedTab()
+    val currentTab = backStack.selectedTab(sharedInBar = sharing.visible)
     val top = backStack.lastOrNull()?.destination
     // The capsule comes back only once no form is on screen at all — not the moment one is
     // popped. Shown at the pop, it took its height from a sheet that was still falling, and the
@@ -94,12 +97,10 @@ internal fun CentsApp(
     // Before anything is drawn from the database: whatever repeats has to be in it first, or
     // the list opens a frame short of the rent.
     GenerateDueMovements()
-
     OpenPendingFromNotification(openPending, navController)
     OpenInvestmentsFromNotification(openInvestments, navController)
     OpenCapturedFromNotification(
         transactionId = openCapturedTransactionId,
-        // On top of the movements list, so back from the form shows it among the rest.
         onOpenTransaction = { id ->
             navController.openMovementsList()
             navController.navigate(Destination.TransactionForm(transactionId = id, share = shareCaptured)) {
@@ -108,18 +109,10 @@ internal fun CentsApp(
         },
         onOpened = onCapturedOpened,
     )
-
-    val sharing = rememberSharingNavigation { navController.navigate(Destination.Shared) { launchSingleTop = true } }
     OpenShared(sharedRequest, sharing, onSharedOpened)
     val privacy: AmountPrivacyViewModel = hiltViewModel()
     val hideAmounts by privacy.hidden.collectAsStateWithLifecycle()
 
-    // Test tags are exposed as resource ids so that the benchmarks, which drive the app from
-    // outside its process, can find a tab without depending on the phone's language.
-    // The canvas is painted here, under every screen, and is what shows through anything not
-    // opaque edge to edge: a tab change's cross-fade, a sheet's rounded corners. Without it the
-    // window showed instead, and a tab change flashed white. The window is the canvas too
-    // (themes.xml), for the frames before this one exists.
     androidx.compose.runtime.CompositionLocalProvider(
         LocalSharingNavigation provides sharing,
         LocalHideAmounts provides hideAmounts,
@@ -132,30 +125,26 @@ internal fun CentsApp(
                     .background(CentsTheme.colors.groupedBackground)
                     .semantics { testTagsAsResourceId = true },
         ) {
-            SwipeableTabs(
-                navController = navController,
-                swipeFrom = currentTab.takeIf { onTabRoot },
-                modifier = Modifier.weight(1f),
-            ) { slideTabs -> CentsNavHost(navController = navController, slideTabs = slideTabs) }
-
-            // Not under a form: its keypad or its own button is where the capsule would be.
+            SwipeableTabs(navController, currentTab.takeIf { onTabRoot }, Modifier.weight(1f)) { slideTabs ->
+                CentsNavHost(navController, slideTabs) { sharedInBar }
+            }
             AnimatedVisibility(
                 visible = currentTab != null && !formOnScreen,
                 enter =
                     fadeIn(tween(BAR_RETURN_MS)) +
                         slideInVertically(tween(BAR_RETURN_MS, easing = EaseOutExpo)) { it / 2 },
-                // Gone at once: a form is already rising over the place it stood.
                 exit = ExitTransition.None,
             ) {
                 CentsTabBar(
                     items = sharing.tabs(),
                     selectedKey = currentTab?.name.orEmpty(),
                     onSelect = { key -> navController.selectTab(TopLevelTab.valueOf(key), currentTab) },
-                    onAdd = if (sharing.visible) null else ({ navController.openNewMovement(TransactionKind.EXPENSE) }),
+                    onAdd = { navController.openNewMovement(TransactionKind.EXPENSE) },
                     addLabel = stringResource(R.string.action_add_movement),
                 )
             }
         }
+        SharedTabMovedNotice(sharing)
     }
 }
 
@@ -196,15 +185,16 @@ private fun OpenPendingFromNotification(
 private fun CentsNavHost(
     navController: NavHostController,
     slideTabs: () -> Boolean,
+    sharedInBar: () -> Boolean,
 ) {
     NavHost(
         navController = navController,
         startDestination = Destination.Home,
-        enterTransition = { arriving(slideTabs = slideTabs()) },
-        exitTransition = { leaving(slideTabs = slideTabs()) },
+        enterTransition = { arriving(slideTabs = slideTabs(), sharedInBar = sharedInBar()) },
+        exitTransition = { leaving(slideTabs = slideTabs(), sharedInBar = sharedInBar()) },
         // A swipe back to Home is a pop (switchToTab pops to it), and slides like any other swipe.
-        popEnterTransition = { arriving(BACKWARDS, slideTabs = slideTabs()) },
-        popExitTransition = { leaving(BACKWARDS, slideTabs = slideTabs()) },
+        popEnterTransition = { arriving(BACKWARDS, slideTabs = slideTabs(), sharedInBar = sharedInBar()) },
+        popExitTransition = { leaving(BACKWARDS, slideTabs = slideTabs(), sharedInBar = sharedInBar()) },
     ) {
         sharedRoute(navController)
         homeRoutes(navController)
@@ -217,6 +207,7 @@ private fun CentsNavHost(
         investmentRoutes(navController)
 
         composable<Destination.Reports> {
+            val pushedFromHome = LocalSharingNavigation.current.visible
             ReportsScreen(
                 // The same move the tab bar makes, because a drill-down *is* switching to
                 // the movements tab — with the filter already applied. Pushing the list on
@@ -225,6 +216,7 @@ private fun CentsNavHost(
                 onOpenBudgets = { navController.navigate(Destination.Budgets) { launchSingleTop = true } },
                 onCustomize = { navController.navigate(Destination.ReportsCustomize) { launchSingleTop = true } },
                 onOpenSettings = { navController.openSettings() },
+                onBack = if (pushedFromHome) ({ navController.popBackStack() }) else null,
             )
         }
         composable<Destination.ReportsCustomize> { entry ->

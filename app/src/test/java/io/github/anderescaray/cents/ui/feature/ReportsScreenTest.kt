@@ -645,6 +645,32 @@ class ReportsScreenTest {
         assertEquals(1, customize)
     }
 
+    @Test
+    fun `back button appears when pushed from Home and is omitted as a top-level tab`() {
+        var back = 0
+        composeRule.setContent {
+            CentsTheme {
+                ReportsScreen(
+                    state = fullState(),
+                    onSelectPreset = {},
+                    onSetRange = { _, _ -> },
+                    onDrillDown = {},
+                    onBack = { back++ },
+                )
+            }
+        }
+
+        composeRule.onNodeWithContentDescription("Back to Home").performClick()
+        assertEquals(1, back)
+    }
+
+    @Test
+    fun `back button is absent when Reports is a top-level tab`() {
+        setContent(fullState())
+
+        composeRule.onNodeWithContentDescription("Back to Home").assertDoesNotExist()
+    }
+
     private fun setContent(
         state: ReportsUiState,
         onSelectPreset: (PeriodPreset) -> Unit = {},

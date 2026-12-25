@@ -75,6 +75,37 @@ class TabOwnershipTest {
         }
     }
 
+    @Test
+    fun `both bar layouts keep four tabs and swap Reports with Shared`() {
+        assertEquals(
+            listOf(TopLevelTab.HOME, TopLevelTab.TRANSACTIONS, TopLevelTab.REPORTS, TopLevelTab.ACCOUNTS),
+            activeTabs(sharedInBar = false),
+        )
+        assertEquals(
+            listOf(TopLevelTab.HOME, TopLevelTab.TRANSACTIONS, TopLevelTab.SHARED, TopLevelTab.ACCOUNTS),
+            activeTabs(sharedInBar = true),
+        )
+    }
+
+    @Test
+    fun `inBar maps Reports into Home when Shared is in the bar and never returns a hidden tab`() {
+        assertEquals(TopLevelTab.HOME, TopLevelTab.REPORTS.inBar(sharedInBar = true))
+        assertEquals(TopLevelTab.REPORTS, TopLevelTab.REPORTS.inBar(sharedInBar = false))
+        assertEquals(TopLevelTab.SHARED, TopLevelTab.SHARED.inBar(sharedInBar = true))
+        assertEquals(null, TopLevelTab.SHARED.inBar(sharedInBar = false))
+
+        for (sharedInBar in listOf(false, true)) {
+            val shown = activeTabs(sharedInBar)
+            for (tab in TopLevelTab.entries) {
+                val resolved = tab.inBar(sharedInBar)
+                assertTrue(
+                    "$tab resolved to $resolved which is not in $shown",
+                    resolved == null || resolved in shown,
+                )
+            }
+        }
+    }
+
     /** The lookup [owningTab][io.github.anderescaray.cents.ui.owningTab] makes, minus `hasRoute`. */
     private fun tabOwning(route: KClass<out Destination>): TopLevelTab? =
         TopLevelTab.entries.firstOrNull { route in it.routes }

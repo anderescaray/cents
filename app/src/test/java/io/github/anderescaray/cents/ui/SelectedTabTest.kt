@@ -3,6 +3,8 @@ package io.github.anderescaray.cents.ui
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavHostController
@@ -11,7 +13,9 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import io.github.anderescaray.cents.ui.navigation.Destination
 import io.github.anderescaray.cents.ui.navigation.TopLevelTab
+import io.github.anderescaray.cents.ui.navigation.activeTabs
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -37,6 +41,7 @@ class SelectedTabTest {
 
     private lateinit var navController: NavHostController
     private var selected: TopLevelTab? = null
+    private var sharedInBar by mutableStateOf(false)
 
     @Test
     fun `the app opens on Home, and the capsule lights it`() {
@@ -223,18 +228,94 @@ class SelectedTabTest {
         assertEquals(TopLevelTab.REPORTS, selected)
     }
 
-    private fun start() {
+    @Test
+    fun `when Shared is in the bar, Reports, Budgets, and Customize keep Home selected`() {
+        start(shared = true)
+
+        push(Destination.Reports)
+        assertEquals(TopLevelTab.HOME, selected)
+        val topOnReports =
+            navController.currentBackStack.value
+                .last()
+                .destination
+        assertFalse(
+            "pushed Reports is not a tab root when Shared is in the bar",
+            topOnReports.hasRoute(selected!!.destination::class),
+        )
+
+        push(Destination.Budgets)
+        assertEquals(TopLevelTab.HOME, selected)
+
+        composeRule.runOnIdle { navController.popBackStack() }
+        composeRule.waitForIdle()
+        push(Destination.ReportsCustomize)
+        assertEquals(TopLevelTab.HOME, selected)
+
+        composeRule.runOnIdle { navController.popBackStack() }
+        composeRule.runOnIdle { navController.popBackStack() }
+        composeRule.waitForIdle()
+        assertEquals(TopLevelTab.HOME, selected)
+        assertTrue(
+            navController.currentBackStack.value
+                .last()
+                .destination
+                .hasRoute(Destination.Home::class),
+        )
+    }
+
+    @Test
+    fun `when Shared is not in the bar, opening Shared from Wallet keeps Wallet selected`() {
+        start(shared = false)
+
+        switchTo(TopLevelTab.ACCOUNTS)
+        push(Destination.Shared)
+
+        assertEquals(TopLevelTab.ACCOUNTS, selected)
+    }
+
+    @Test
+    fun `toggling Shared off while on Shared never leaves an orphaned tab selected`() {
+        start(shared = true)
+
+        switchTo(TopLevelTab.SHARED)
+        assertEquals(TopLevelTab.SHARED, selected)
+
+        sharedInBar = false
+        composeRule.waitForIdle()
+
+        assertEquals(TopLevelTab.HOME, selected)
+        assertTrue(selected in activeTabs(sharedInBar = false))
+    }
+
+    @Test
+    fun `toggling Shared on while on Reports moves selection cleanly to Home`() {
+        start(shared = false)
+
+        switchTo(TopLevelTab.REPORTS)
+        assertEquals(TopLevelTab.REPORTS, selected)
+
+        sharedInBar = true
+        composeRule.waitForIdle()
+
+        assertEquals(TopLevelTab.HOME, selected)
+        assertTrue(selected in activeTabs(sharedInBar = true))
+    }
+
+    private fun start(shared: Boolean = false) {
+        sharedInBar = shared
         composeRule.setContent {
             navController = rememberNavController()
             val backStack by navController.currentBackStack.collectAsState()
-            val tab = backStack.selectedTab()
+            val tab = backStack.selectedTab(sharedInBar = sharedInBar)
             SideEffect { selected = tab }
 
             NavHost(navController = navController, startDestination = Destination.Home) {
                 composable<Destination.Home> {}
                 composable<Destination.Transactions> {}
+                composable<Destination.Shared> {}
                 composable<Destination.Accounts> {}
                 composable<Destination.Reports> {}
+                composable<Destination.ReportsCustomize> {}
                 composable<Destination.Settings> {}
                 composable<Destination.AccountDetail> {}
                 composable<Destination.Categories> {}

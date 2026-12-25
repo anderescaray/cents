@@ -2,6 +2,7 @@ package io.github.anderescaray.cents.ui.feature.home
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -9,11 +10,13 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -23,6 +26,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
@@ -189,6 +193,7 @@ internal fun MonthCard(
     state: HomeUiState,
     onOpenCategory: (CategorySpending) -> Unit,
     modifier: Modifier = Modifier,
+    onOpenReports: (() -> Unit)? = null,
 ) {
     val spending = state.spending
     CentsCard(modifier = modifier.padding(horizontal = CentsDimens.screenMargin)) {
@@ -217,13 +222,52 @@ internal fun MonthCard(
                 style = CentsTheme.typography.subhead,
                 color = CentsTheme.colors.secondaryLabel,
             )
-            return@CentsCard
+        } else {
+            MonthRing(spending = spending, modifier = Modifier.align(Alignment.CenterHorizontally))
+            Spacer(Modifier.height(CentsDimens.spacingL))
+            spending.slices.take(MONTH_ROWS).forEach { slice ->
+                CategoryRow(slice = slice, onClick = { onOpenCategory(slice) })
+            }
         }
-        MonthRing(spending = spending, modifier = Modifier.align(Alignment.CenterHorizontally))
-        Spacer(Modifier.height(CentsDimens.spacingL))
-        spending.slices.take(MONTH_ROWS).forEach { slice ->
-            CategoryRow(slice = slice, onClick = { onOpenCategory(slice) })
+        if (onOpenReports != null) {
+            MonthReportsRow(onOpenReports)
         }
+    }
+}
+
+@Composable
+private fun MonthReportsRow(onOpenReports: () -> Unit) {
+    Spacer(Modifier.height(CentsDimens.spacingM))
+    Box(
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .height(CentsDimens.separatorThickness)
+                .background(CentsTheme.colors.separator),
+    )
+    Spacer(Modifier.height(CentsDimens.spacingXs))
+    Row(
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .testTag(HOME_OPEN_REPORTS_ROW_TAG)
+                .tappable(onClick = onOpenReports)
+                .padding(top = CentsDimens.spacingXs),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(CentsDimens.spacingS),
+    ) {
+        Text(
+            text = stringResource(R.string.home_open_reports),
+            style = CentsTheme.typography.headline,
+            color = CentsTheme.colors.accentText,
+            modifier = Modifier.weight(1f),
+        )
+        Icon(
+            painter = painterResource(R.drawable.ic_chevron_right),
+            contentDescription = null,
+            tint = CentsTheme.colors.accentText,
+            modifier = Modifier.size(CHEVRON_SIZE.dp),
+        )
     }
 }
 
@@ -388,3 +432,5 @@ private const val MONTH_ROWS = 5
 /** On a tablet a fraction of the width is a ring the size of the screen. */
 private const val RING_MAX = 220
 private const val PERCENT = 100
+private const val CHEVRON_SIZE = 16
+internal const val HOME_OPEN_REPORTS_ROW_TAG = "homeOpenReports"

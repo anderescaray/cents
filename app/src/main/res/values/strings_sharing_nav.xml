@@ -1,7 +1,9 @@
 <resources>
     <string name="sharing_tab">Shared</string>
-    <string name="sharing_enable">Show Shared in the tab bar</string>
-    <string name="sharing_disable">Restore the add button</string>
+    <string name="sharing_tab_in_bar">Shared in bottom bar</string>
+    <string name="sharing_moved_notice_title">Shared is now in the bottom bar</string>
+    <string name="sharing_moved_notice_message">Shared now appears in the bottom bar while + stays in the center. Reports and Budgets have moved to Home, with all your charts and card settings intact. You can change this anytime in Settings.</string>
+    <string name="home_open_reports">View reports</string>
     <string name="sharing_scan">Scan invitation</string>
     <string name="sharing_qr">Invitation QR code</string>
     <string name="sharing_joint">Joint accounts · %1$s</string>

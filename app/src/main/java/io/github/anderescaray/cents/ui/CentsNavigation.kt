@@ -15,6 +15,7 @@ import io.github.anderescaray.cents.ui.components.EaseOutQuint
 import io.github.anderescaray.cents.ui.navigation.Destination
 import io.github.anderescaray.cents.ui.navigation.SheetForms
 import io.github.anderescaray.cents.ui.navigation.TopLevelTab
+import io.github.anderescaray.cents.ui.navigation.inBar
 import io.github.anderescaray.cents.ui.navigation.routes
 
 /** How long a push or pop takes: a brisk slide, not a slow fade. */
@@ -42,8 +43,10 @@ internal const val SHEET_FALL_MS = 200
  * Null for a screen more than one tab can reach — see [TopLevelTab.owns], which is where that
  * is decided, so the bar and the slide can never disagree about who owns what.
  */
-internal fun NavDestination.owningTab(): TopLevelTab? =
-    TopLevelTab.entries.firstOrNull { tab -> tab.routes.any { hasRoute(it) } }
+internal fun NavDestination.owningTab(sharedInBar: Boolean? = null): TopLevelTab? {
+    val tab = TopLevelTab.entries.firstOrNull { candidate -> candidate.routes.any { hasRoute(it) } }
+    return if (sharedInBar == null) tab else tab?.inBar(sharedInBar)
+}
 
 /**
  * The tab the bar shows as selected: the nearest screen *down* the stack that a tab owns.
@@ -65,8 +68,8 @@ internal fun NavDestination.owningTab(): TopLevelTab? =
  * Null before the graph is set — the one state where there is honestly no answer rather than a
  * first tab to fall back on.
  */
-internal fun List<NavBackStackEntry>.selectedTab(): TopLevelTab? =
-    asReversed().firstNotNullOfOrNull { it.destination.owningTab() }
+internal fun List<NavBackStackEntry>.selectedTab(sharedInBar: Boolean? = null): TopLevelTab? =
+    asReversed().firstNotNullOfOrNull { it.destination.owningTab(sharedInBar) }
 
 /**
  * Which way this navigation is travelling, so the slide agrees with it.
@@ -82,10 +85,10 @@ internal fun List<NavBackStackEntry>.selectedTab(): TopLevelTab? =
  * an account's detail, but it is Accounts you went to. A push inside a tab has the same tab on
  * both sides and stays a forward slide, and so does anything involving a screen no tab owns.
  */
-internal fun AnimatedContentTransitionScope<NavBackStackEntry>.travelDirection() =
+internal fun AnimatedContentTransitionScope<NavBackStackEntry>.travelDirection(sharedInBar: Boolean = false) =
     slideDirectionFor(
-        from = initialState.destination.owningTab(),
-        to = targetState.destination.owningTab(),
+        from = initialState.destination.owningTab(sharedInBar),
+        to = targetState.destination.owningTab(sharedInBar),
     )
 
 /**
@@ -154,9 +157,9 @@ internal fun NavHostController.openMovementsList() {
  * went, and a slide on top of that would be two motions for one tap. A swipe slides, because
  * there the slide is the finger's own motion carried on.
  */
-internal fun AnimatedContentTransitionScope<NavBackStackEntry>.isTabSwitch(): Boolean {
-    val from = initialState.destination.owningTab()
-    val to = targetState.destination.owningTab()
+internal fun AnimatedContentTransitionScope<NavBackStackEntry>.isTabSwitch(sharedInBar: Boolean = false): Boolean {
+    val from = initialState.destination.owningTab(sharedInBar)
+    val to = targetState.destination.owningTab(sharedInBar)
     return from != null && to != null && from != to
 }
 
@@ -169,85 +172,93 @@ private fun NavDestination.isSheet(): Boolean = SheetForms.any { hasRoute(it) }
  * is exactly the kind of thing that drifts.
  */
 internal fun AnimatedContentTransitionScope<NavBackStackEntry>.arriving(
-    direction: AnimatedContentTransitionScope.SlideDirection = travelDirection(),
+    direction: AnimatedContentTransitionScope.SlideDirection? = null,
     slideTabs: Boolean = false,
-): EnterTransition =
-    when {
-        targetState.destination.isSheet() && direction != BACKWARDS -> {
+    sharedInBar: Boolean = false,
+): EnterTransition {
+    val travel = direction ?: travelDirection(sharedInBar)
+    val tabSwitch = isTabSwitch(sharedInBar)
+    return when {
+        targetState.destination.isSheet() && travel != BACKWARDS -> {
             slideIntoContainer(
                 AnimatedContentTransitionScope.SlideDirection.Up,
                 animationSpec = tween(SHEET_RISE_MS, easing = EaseOutExpo),
             )
         }
 
-        initialState.destination.isSheet() && direction == BACKWARDS -> {
+        initialState.destination.isSheet() && travel == BACKWARDS -> {
             EnterTransition.None
         }
 
         // A swipe slides the tabs the way the finger went; a tap on the capsule fades.
-        isTabSwitch() && slideTabs -> {
-            slideIntoContainer(direction, animationSpec = tween(PUSH_DURATION_MS, easing = EaseOutExpo))
+        tabSwitch && slideTabs -> {
+            slideIntoContainer(travel, animationSpec = tween(PUSH_DURATION_MS, easing = EaseOutExpo))
         }
 
-        isTabSwitch() -> {
+        tabSwitch -> {
             fadeIn(tween(TAB_FADE_MS))
         }
 
         // A push arrives the whole width; the screen a pop returns to comes back from its quarter.
-        direction == BACKWARDS -> {
+        travel == BACKWARDS -> {
             slideIntoContainer(
-                direction,
+                travel,
                 animationSpec = tween(PUSH_DURATION_MS, easing = EaseOutQuint),
                 initialOffset = { it / PARALLAX_DIVISOR },
             )
         }
 
         else -> {
-            slideIntoContainer(direction, animationSpec = tween(PUSH_DURATION_MS, easing = EaseOutQuint))
+            slideIntoContainer(travel, animationSpec = tween(PUSH_DURATION_MS, easing = EaseOutQuint))
         }
     }
+}
 
 /** The mirror of [arriving], for the screen being left behind. */
 internal fun AnimatedContentTransitionScope<NavBackStackEntry>.leaving(
-    direction: AnimatedContentTransitionScope.SlideDirection = travelDirection(),
+    direction: AnimatedContentTransitionScope.SlideDirection? = null,
     slideTabs: Boolean = false,
-): ExitTransition =
-    when {
+    sharedInBar: Boolean = false,
+): ExitTransition {
+    val travel = direction ?: travelDirection(sharedInBar)
+    val tabSwitch = isTabSwitch(sharedInBar)
+    return when {
         // The screen under a rising sheet stays where it is, the way a sheet covers it.
-        targetState.destination.isSheet() && direction != BACKWARDS -> {
+        targetState.destination.isSheet() && travel != BACKWARDS -> {
             ExitTransition.KeepUntilTransitionsFinished
         }
 
-        initialState.destination.isSheet() && direction == BACKWARDS -> {
+        initialState.destination.isSheet() && travel == BACKWARDS -> {
             slideOutOfContainer(
                 AnimatedContentTransitionScope.SlideDirection.Down,
                 animationSpec = tween(SHEET_FALL_MS, easing = EaseInSharp),
             )
         }
 
-        isTabSwitch() && slideTabs -> {
-            slideOutOfContainer(direction, animationSpec = tween(PUSH_DURATION_MS, easing = EaseOutExpo))
+        tabSwitch && slideTabs -> {
+            slideOutOfContainer(travel, animationSpec = tween(PUSH_DURATION_MS, easing = EaseOutExpo))
         }
 
         // The tab left stays opaque while the new one fades in on top of it. Fading both at
         // once dimmed every card halfway through, a blink between two screens that are both lit.
-        isTabSwitch() -> {
+        tabSwitch -> {
             ExitTransition.KeepUntilTransitionsFinished
         }
 
         // The screen being covered only steps back a quarter, behind the one sliding over it.
-        direction != BACKWARDS -> {
+        travel != BACKWARDS -> {
             slideOutOfContainer(
-                direction,
+                travel,
                 animationSpec = tween(PUSH_DURATION_MS, easing = EaseOutQuint),
                 targetOffset = { it / PARALLAX_DIVISOR },
             )
         }
 
         else -> {
-            slideOutOfContainer(direction, animationSpec = tween(PUSH_DURATION_MS, easing = EaseOutQuint))
+            slideOutOfContainer(travel, animationSpec = tween(PUSH_DURATION_MS, easing = EaseOutQuint))
         }
     }
+}
 
 /** A pop always travels back, whichever way the push that made it came from. */
 internal val BACKWARDS = AnimatedContentTransitionScope.SlideDirection.End

@@ -82,6 +82,7 @@ fun HomeScreen(
     onOpenPending: () -> Unit,
     onOpenMovements: () -> Unit,
     onCreateAccount: () -> Unit,
+    onOpenReports: (() -> Unit)? = null,
     shared: SharedGlance = SharedGlance(),
     viewModel: HomeViewModel = hiltViewModel(),
     inbox: InboxViewModel = hiltViewModel(),
@@ -107,6 +108,7 @@ fun HomeScreen(
                     onOpenMovements()
                 },
                 onCreateAccount = onCreateAccount,
+                onOpenReports = onOpenReports,
                 onToggleHideAmounts = onToggleHideAmounts,
             ),
     )
@@ -123,6 +125,7 @@ internal data class HomeActions(
     val onOpenPending: () -> Unit = {},
     val onOpenCategory: (CategorySpending) -> Unit = {},
     val onCreateAccount: () -> Unit = {},
+    val onOpenReports: (() -> Unit)? = null,
     val onToggleHideAmounts: (() -> Unit)? = null,
 )
 
@@ -166,21 +169,12 @@ private fun HomeList(
         // Named like every other tab. The month and the day belong to the month's card, which is
         // what they date, rather than heading a screen that is mostly about recording.
         item(key = "header") {
-            ScreenHeader(title = stringResource(R.string.tab_home)) {
-                if (!showsFigures && onToggleHideAmounts != null) {
-                    val hidden = LocalHideAmounts.current
-                    RoundIconButton(
-                        iconRes = if (hidden) R.drawable.ic_eye_off else R.drawable.ic_eye,
-                        contentDescription =
-                            stringResource(
-                                if (hidden) R.string.privacy_show_amounts else R.string.privacy_hide_amounts,
-                            ),
-                        onClick = onToggleHideAmounts,
-                        modifier = Modifier.testTag(AMOUNT_PRIVACY_BUTTON_TAG),
-                    )
-                }
-                SettingsButton(onClick = actions.onOpenSettings)
-            }
+            HomeHeader(
+                showsFigures = showsFigures,
+                onToggleHideAmounts = onToggleHideAmounts,
+                onOpenReports = actions.onOpenReports,
+                onOpenSettings = actions.onOpenSettings,
+            )
         }
 
         moneyFigures(state, onToggleHideAmounts)
@@ -209,9 +203,46 @@ private fun HomeList(
 
         if (!state.isLoading) {
             item(key = "month") {
-                MonthCard(state = state, onOpenCategory = actions.onOpenCategory, modifier = Modifier.arrive(3))
+                MonthCard(
+                    state = state,
+                    onOpenCategory = actions.onOpenCategory,
+                    onOpenReports = actions.onOpenReports,
+                    modifier = Modifier.arrive(3),
+                )
             }
         }
+    }
+}
+
+@Composable
+private fun HomeHeader(
+    showsFigures: Boolean,
+    onToggleHideAmounts: (() -> Unit)?,
+    onOpenReports: (() -> Unit)?,
+    onOpenSettings: () -> Unit,
+) {
+    ScreenHeader(title = stringResource(R.string.tab_home)) {
+        if (!showsFigures && onToggleHideAmounts != null) {
+            val hidden = LocalHideAmounts.current
+            RoundIconButton(
+                iconRes = if (hidden) R.drawable.ic_eye_off else R.drawable.ic_eye,
+                contentDescription =
+                    stringResource(
+                        if (hidden) R.string.privacy_show_amounts else R.string.privacy_hide_amounts,
+                    ),
+                onClick = onToggleHideAmounts,
+                modifier = Modifier.testTag(AMOUNT_PRIVACY_BUTTON_TAG),
+            )
+        }
+        onOpenReports?.let { openReports ->
+            RoundIconButton(
+                iconRes = R.drawable.ic_tab_reports,
+                contentDescription = stringResource(R.string.tab_reports),
+                onClick = openReports,
+                modifier = Modifier.testTag(HOME_REPORTS_BUTTON_TAG),
+            )
+        }
+        SettingsButton(onClick = onOpenSettings)
     }
 }
 
@@ -412,3 +443,5 @@ private fun LazyListScope.toCategorize(
         key = { "joint-${it.entry.id}" },
     ) { row -> JointWaitingCard(row, shared, inbox.today, Modifier.animateItem()) }
 }
+
+internal const val HOME_REPORTS_BUTTON_TAG = "homeReports"

@@ -114,8 +114,8 @@ private fun Start(
     go: (CreateStep) -> Unit,
 ) {
     Column {
-        TypeRow(TRIP_ICON, R.string.sh_createflow_trip, R.string.sh_createflow_trip_info) { go(CreateStep.TRIP) }
-        TypeRow(HOUSE_ICON, R.string.sh_createflow_house, R.string.sh_createflow_house_info, last = true) {
+        TypeRow(false, R.string.sh_createflow_trip, R.string.sh_createflow_trip_info) { go(CreateStep.TRIP) }
+        TypeRow(true, R.string.sh_createflow_house, R.string.sh_createflow_house_info, last = true) {
             go(CreateStep.HOUSE)
         }
     }
@@ -134,7 +134,7 @@ private fun Start(
 
 @Composable
 private fun TypeRow(
-    icon: String,
+    house: Boolean,
     title: Int,
     info: Int,
     last: Boolean = false,
@@ -144,14 +144,14 @@ private fun TypeRow(
     OpenRow(
         name,
         stringResource(info),
-        leading = { SpaceBadge(icon, name, icon) },
+        leading = { SpaceBadge(Space(TYPE_COLOR, name, emptyMap(), isHouse = house), size = ICON_SIZE) },
         last = last,
         onClick = onClick,
     )
 }
 
-private const val TRIP_ICON = "\uD83E\uDDF3"
-private const val HOUSE_ICON = "\uD83C\uDFE1"
+/** Neither kind is a space yet, so both rows share one colour. */
+private const val TYPE_COLOR = "kind"
 
 @Composable
 private fun NewSpace(
@@ -162,9 +162,9 @@ private fun NewSpace(
     open: (String) -> Unit,
 ) {
     val busy by vm.busy.collectAsStateWithLifecycle()
-    val icon = draft.icon.ifBlank { if (house) HOUSE_ICON else TRIP_ICON }
     val like = book.spaces[draft.like]
-    NameAndIcon(draft.id, draft.name, { draft.name = it }, icon, { draft.icon = it })
+    val shown = Space(draft.id, draft.name, emptyMap(), isHouse = house, icon = draft.icon)
+    NameAndIcon(shown, draft.name, { draft.name = it }, { draft.icon = it })
     SelfField(draft)
     SamePeople(book, like) { draft.like = it }
     Column(verticalArrangement = Arrangement.spacedBy(CentsDimens.spacingXs)) {
@@ -176,7 +176,7 @@ private fun NewSpace(
     CentsButton(stringResource(R.string.sh_createflow_create), {
         val people = like?.members.orEmpty() - book.selfId
         val members = mapOf(book.selfId to draft.self.trim()) + people
-        val space = Space(draft.id, draft.name.trim(), members, isHouse = house, icon = icon)
+        val space = Space(draft.id, draft.name.trim(), members, isHouse = house, icon = draft.icon)
         vm.perform(open) {
             if (space.id !in load().spaces) add(space)
             space.id

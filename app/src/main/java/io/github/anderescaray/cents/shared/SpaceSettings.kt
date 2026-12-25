@@ -60,7 +60,7 @@ private fun Identity(
     var name by rememberSaveable(space.name) { mutableStateOf(space.name) }
     val busy by vm.busy.collectAsStateWithLifecycle()
     Column(verticalArrangement = Arrangement.spacedBy(CentsDimens.spacingM)) {
-        NameAndIcon(space.id, name, { name = it }, space.icon, { icon -> vm.change(space) { it.copy(icon = icon) } })
+        NameAndIcon(space, name, { name = it }, { icon -> vm.change(space) { it.copy(icon = icon) } })
         if (name.isNotBlank() && name.trim() != space.name) {
             CentsButton(stringResource(R.string.sh_save), {
                 vm.perform {

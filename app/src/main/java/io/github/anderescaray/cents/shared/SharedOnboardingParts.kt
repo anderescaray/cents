@@ -27,7 +27,6 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
@@ -35,7 +34,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import io.github.anderescaray.cents.R
-import io.github.anderescaray.cents.ui.components.CategoryBadge
 import io.github.anderescaray.cents.ui.components.CentsListRow
 import io.github.anderescaray.cents.ui.components.CentsSheet
 import io.github.anderescaray.cents.ui.components.CentsTextField
@@ -46,6 +44,9 @@ import io.github.anderescaray.cents.ui.theme.CentsDimens
 import io.github.anderescaray.cents.ui.theme.CentsTheme
 
 private const val FIELD_RADIUS = 16
+
+/** The least a thumb needs. */
+internal val ICON_SIZE = 48.dp
 
 /**
  * A sheet whose rows reach both edges, as a picker's do. The sheet is already a card, so nothing
@@ -175,30 +176,12 @@ internal fun TextLink(
     }
 }
 
-/** An emoji on the space's own colour, or its initial. The words beside it say the same. */
-@Composable
-internal fun SpaceBadge(
-    id: String,
-    name: String,
-    icon: String,
-    modifier: Modifier = Modifier,
-) {
-    CategoryBadge(
-        name,
-        colorOf(id),
-        modifier.clearAndSetSemantics {},
-        size = 48.dp,
-        emoji = icon.ifBlank { null },
-    )
-}
-
 /** The icon and the name of a space, chosen together because they are always seen together. */
 @Composable
 internal fun NameAndIcon(
-    id: String,
+    space: Space,
     name: String,
     onName: (String) -> Unit,
-    icon: String,
     onIcon: (String) -> Unit,
 ) {
     var picking by remember { mutableStateOf(false) }
@@ -214,7 +197,7 @@ internal fun NameAndIcon(
                 .clip(CircleShape)
                 .clickable(role = Role.Button) { picking = true }
                 .semantics { contentDescription = change },
-        ) { SpaceBadge(id, name, icon) }
+        ) { SpaceBadge(space, size = ICON_SIZE) }
         LabelledField(stringResource(R.string.sh_createflow_name), name, onName, Modifier.weight(1f))
     }
     if (picking) {

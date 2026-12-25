@@ -1,0 +1,219 @@
+package io.github.anderescaray.cents.shared
+
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.junit4.StateRestorationTester
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.github.anderescaray.cents.R
+import io.github.anderescaray.cents.ui.theme.CentsTheme
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.ParameterizedRobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+
+/** The one split editor over a real store, once in each language the app speaks. */
+@RunWith(ParameterizedRobolectricTestRunner::class)
+class SharedSplitEditorTest(
+    private val language: String,
+) : SharedSplitEditorHarness() {
+    private var open by mutableStateOf(true)
+
+    private fun show(
+        editing: String? = null,
+        save: ((ExpenseDraft) -> Unit)? = null,
+    ) {
+        RuntimeEnvironment.setQualifiers("$language-w411dp-h2000dp")
+        val restoration = StateRestorationTester(rule)
+        restorer = restoration
+        restoration.setContent {
+            CentsTheme {
+                val book by vm.book.collectAsStateWithLifecycle()
+                val space = book?.spaces?.get(TRIP)
+                if (open && space != null) {
+                    val previous = editing?.let(space.expenses::getValue)
+                    ExpenseForm(space, self, vm, { open = false }, previous) { draft ->
+                        if (save == null) vm.save(space, draft) { open = false } else save(draft)
+                    }
+                }
+            }
+        }
+        await { shown(text(R.string.sh_editor_save)) }
+    }
+
+    private lateinit var restorer: StateRestorationTester
+
+    private fun type(
+        amount: String,
+        title: String = "Dinner",
+    ) {
+        rule.onNodeWithTag(EXPENSE_AMOUNT_TAG).performTextInput(amount)
+        rule.onNodeWithTag(EXPENSE_TITLE_TAG).performTextInput(title)
+    }
+
+    private fun share(
+        person: String,
+        typed: String,
+    ) = rule.onNodeWithTag(shareTag(person)).performTextReplacement(typed)
+
+    private fun summary(text: String) = rule.onNodeWithTag(EDITOR_SUMMARY_TAG).assertTextEquals(text)
+
+    private fun button() = rule.onNodeWithText(text(R.string.sh_editor_save))
+
+    private fun saved(): SharedExpense {
+        press(R.string.sh_editor_save)
+        await { !open }
+        return trip().expenses.values.single()
+    }
+
+    @Test
+    fun `120 paid for four says what is mine and what comes back, and saves it`() {
+        show()
+        button().assertIsNotEnabled()
+        summary(text(R.string.sh_editor_no_total))
+        type("120")
+        val share = text(R.string.sh_editor_share, euros(3_000L))
+        summary("$share · ${text(R.string.sh_editor_back, euros(9_000L))}")
+        assertEquals(trip().members.keys.associateWith { 3_000L }, saved().shares)
+    }
+
+    @Test
+    fun `what somebody else paid is owed, and a shop refund turns it round`() {
+        show()
+        type("120")
+        press("Ana")
+        val share = text(R.string.sh_editor_share, euros(3_000L))
+        summary("$share · ${text(R.string.sh_editor_owe, euros(3_000L))}")
+        press(R.string.sh_editor_refund)
+        val down = text(R.string.sh_editor_share_down, euros(3_000L))
+        summary("$down · ${text(R.string.sh_editor_back, euros(3_000L))}")
+    }
+
+    @Test
+    fun `percentages are saved as cents`() {
+        show()
+        type("100")
+        press(R.string.sh_editor_custom)
+        press(R.string.sh_editor_percent)
+        share(self, "40")
+        summary(text(R.string.sh_editor_over, text(R.string.sh_editor_points, "15")))
+        button().assertIsNotEnabled()
+        share("ana", "10")
+        assertEquals(mapOf(self to 4_000L, "ana" to 1_000L, "luis" to 2_500L, "bea" to 2_500L), saved().shares)
+    }
+
+    @Test
+    fun `what is left is given to one person`() {
+        show()
+        type("100")
+        press(R.string.sh_editor_custom)
+        share("ana", "22")
+        summary(text(R.string.sh_editor_missing, euros(300L)))
+        press(R.string.sh_editor_give_rest)
+        // Luis is a payer and a row too: the chip that takes the rest is the last one.
+        pressLast("Luis")
+        assertEquals(2_800L, saved().shares["luis"])
+    }
+
+    @Test
+    fun `a failed save keeps everything typed`() {
+        show { vm.submit({ open = false }) { throw Stale() } }
+        type("120")
+        press(R.string.sh_editor_save)
+        await { vm.error.value != null }
+        assertTrue(open)
+        rule.onNodeWithTag(EXPENSE_TITLE_TAG).assertTextEquals("Dinner")
+        button().assertIsEnabled()
+        assertTrue(trip().expenses.isEmpty())
+    }
+
+    @Test
+    fun `a turned phone keeps the draft`() {
+        show()
+        type("120")
+        press(R.string.sh_editor_custom)
+        share("ana", "12")
+        restorer.emulateSavedInstanceStateRestore()
+        rule.onNodeWithTag(EXPENSE_TITLE_TAG).assertTextEquals("Dinner")
+        rule.onNodeWithTag(shareTag("ana")).assertTextEquals("12")
+        summary(text(R.string.sh_editor_missing, euros(1_800L)))
+    }
+
+    @Test
+    fun `closing asks only when something was typed`() {
+        show()
+        type("5")
+        press(R.string.action_cancel)
+        assertTrue(open)
+        press(R.string.sh_editor_discard_no)
+        rule.onNodeWithTag(EXPENSE_TITLE_TAG).assertTextEquals("Dinner")
+        press(R.string.action_cancel)
+        press(R.string.sh_editor_discard_yes)
+        assertFalse(open)
+        assertTrue(trip().expenses.isEmpty())
+    }
+
+    @Test
+    fun `closing an untouched form just closes it`() {
+        show()
+        press(R.string.action_cancel)
+        assertFalse(open)
+    }
+
+    @Test
+    fun `somebody added is in the split and is not who paid`() {
+        show()
+        type("100")
+        press(R.string.sh_editor_add_person)
+        rule.onNodeWithTag(NEW_PERSON_TAG).performTextInput("Marta")
+        press(R.string.sh_editor_add)
+        await { trip().members.containsValue("Marta") }
+        val expense = saved()
+        val marta =
+            trip()
+                .members.entries
+                .single { it.value == "Marta" }
+                .key
+        assertEquals(2_000L, expense.shares[marta])
+        assertEquals(self, expense.payer)
+    }
+
+    @Test
+    fun `who shares it is remembered only when asked`() {
+        show()
+        type("100")
+        press("Bea")
+        press(R.string.sh_editor_remember)
+        val payer = saved().payer
+        assertEquals(trip().members.keys, book().settings.participants[TRIP])
+        assertEquals("bea", payer)
+    }
+
+    @Test
+    fun `a new total on an expense split by amounts no longer adds up`() {
+        val shares = mapOf(self to 2_000L, "ana" to 8_000L)
+        runBlocking { store.update(TRIP) { it.save(SharedExpense("e", "Hotel", 10_000L, self, shares)) } }
+        show(editing = "e")
+        assertTrue(shown(text(R.string.sh_editor_affects, "Ana")))
+        rule.onNodeWithTag(EXPENSE_AMOUNT_TAG).performTextReplacement("120")
+        summary(text(R.string.sh_editor_missing, euros(2_000L)))
+        button().assertIsNotEnabled()
+    }
+
+    companion object {
+        @JvmStatic
+        @ParameterizedRobolectricTestRunner.Parameters(name = "{0}")
+        fun languages() = listOf("en", "es")
+    }
+}

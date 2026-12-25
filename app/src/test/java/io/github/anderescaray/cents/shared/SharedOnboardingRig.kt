@@ -1,0 +1,105 @@
+package io.github.anderescaray.cents.shared
+
+import io.github.anderescaray.cents.data.local.CentsDatabase
+import io.github.anderescaray.cents.data.local.createTestDatabase
+import io.github.anderescaray.cents.data.repository.RoomAccountRepository
+import io.github.anderescaray.cents.data.repository.RoomCategoryRepository
+import io.github.anderescaray.cents.family.FamilyProjection
+import io.github.anderescaray.cents.family.FamilySharing
+import io.github.anderescaray.cents.sharedsync.MemorySecrets
+import io.github.anderescaray.cents.sharedsync.SharedSync
+import io.github.anderescaray.cents.sharedsync.SyncServer
+import io.github.anderescaray.cents.ui.feature.ViewModelKeeper
+import kotlinx.coroutines.runBlocking
+import mockwebserver3.Dispatcher
+import mockwebserver3.MockResponse
+import mockwebserver3.MockWebServer
+import mockwebserver3.RecordedRequest
+import java.lang.reflect.Proxy
+import java.time.Clock
+import java.time.Instant
+import java.time.ZoneOffset
+
+/** A phone with its own store, with no service or with one that answers as [service] says. */
+internal class SharedOnboardingRig(
+    service: OnboardingService? = null,
+) {
+    private val clock = Clock.fixed(Instant.parse("2026-09-20T10:00:00Z"), ZoneOffset.UTC)
+    private val viewModels = ViewModelKeeper()
+    private val server = service?.let { MockWebServer().apply { dispatcher = it } }
+    private val db: CentsDatabase = createTestDatabase()
+    val store: SharedStore
+    val vm: SharedViewModel
+    val self: String
+
+    init {
+        server?.start()
+        val address = server?.url("/")?.toString()?.removeSuffix("/")
+        val sync = SharedSync({ MemorySecrets() }, address?.let { SyncServer(it, "test-key") })
+        store = SharedStore(db, sync, clock)
+        val projection = FamilyProjection(unused(), unused(), unused(), unused(), unused(), unused(), clock)
+        val family = FamilySharing({ MemorySecrets() }, sync, projection)
+        vm =
+            viewModels.keep(
+                SharedViewModel(
+                    store,
+                    SharedLedger(db, store, clock),
+                    SharedRefresh(store, family),
+                    family,
+                    RoomAccountRepository(db.accountDao(), db.transactionDao(), db, clock),
+                    RoomCategoryRepository(db.categoryDao(), db, clock),
+                ),
+            )
+        self = runBlocking { store.load().selfId }
+    }
+
+    fun book() = runBlocking { store.load() }
+
+    fun add(vararg spaces: Space) = runBlocking { spaces.forEach { store.add(it) } }
+
+    fun close() {
+        viewModels.cancelAll()
+        db.close()
+        server?.close()
+    }
+
+    private inline fun <reified T> unused(): T =
+        Proxy.newProxyInstance(T::class.java.classLoader, arrayOf(T::class.java)) { _, method, _ ->
+            error("${method.name} is not expected here")
+        } as T
+}
+
+/** Just enough of the service to be invited by it, or refused. No code in here is a real one. */
+internal class OnboardingService : Dispatcher() {
+    @Volatile
+    var invites = true
+
+    override fun dispatch(request: RecordedRequest): MockResponse {
+        val body =
+            when (request.url.pathSegments.last()) {
+                "signup" -> {
+                    """{"access_token":"t","refresh_token":"r","expires_at":9999999999,"user":{"id":"u1"}}"""
+                }
+
+                "cents_exchange" -> {
+                    """{"accepted":true,"seq":1,"more":false,"records":[],"stale":false,"self":"u1",""" +
+                        """"members":[{"id":"u1","admin":true}]}"""
+                }
+
+                // What the service says of a code that is wrong, spent or out of date alike.
+                "cents_join" -> {
+                    "null"
+                }
+
+                "cents_invite" -> {
+                    if (!invites) return MockResponse(code = 503)
+                    "true"
+                }
+
+                else -> {
+                    "true"
+                }
+            }
+        return MockResponse(body = body)
+    }
+}

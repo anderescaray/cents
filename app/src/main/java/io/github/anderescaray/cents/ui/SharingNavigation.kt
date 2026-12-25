@@ -29,11 +29,11 @@ import io.github.anderescaray.cents.shared.SharedStore
 import io.github.anderescaray.cents.shared.WithShared
 import io.github.anderescaray.cents.ui.components.CentsListRow
 import io.github.anderescaray.cents.ui.components.CentsTabItem
+import io.github.anderescaray.cents.ui.components.displayMoney
 import io.github.anderescaray.cents.ui.feature.filters.TransactionFiltersScreen
 import io.github.anderescaray.cents.ui.feature.transactions.TransactionsScreen
 import io.github.anderescaray.cents.ui.navigation.Destination
 import io.github.anderescaray.cents.ui.navigation.TopLevelTab
-import io.github.anderescaray.cents.ui.util.MoneyFormatter
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -102,8 +102,8 @@ internal fun SharedWalletEntry(personal: Money?) {
     val spaces by model.households.collectAsStateWithLifecycle(emptyList())
     val owed by model.owed.collectAsStateWithLifecycle(0L)
     val joint = Money(spaces.sumOf { it.household.balanceCents }, "EUR")
-    val debt = if (owed > 0) stringResource(R.string.sh_owe, MoneyFormatter.format(Money(owed, "EUR"))) else null
-    val held = if (spaces.isEmpty()) null else stringResource(R.string.sharing_joint, MoneyFormatter.format(joint))
+    val debt = if (owed > 0) stringResource(R.string.sh_owe, displayMoney(Money(owed, "EUR"))) else null
+    val held = if (spaces.isEmpty()) null else stringResource(R.string.sharing_joint, displayMoney(joint))
     CentsListRow(
         title = stringResource(R.string.sharing_tab),
         onClick = nav.open,
@@ -115,13 +115,13 @@ internal fun SharedWalletEntry(personal: Money?) {
             CentsListRow(
                 title = account.name,
                 subtitle = space.name,
-                value = MoneyFormatter.format(Money(space.household.balance(account.id), "EUR")),
+                value = displayMoney(Money(space.household.balance(account.id), "EUR")),
                 onClick = { nav.openSpace(space.id) },
             )
         }
     }
     if (spaces.isNotEmpty() && personal?.currency == "EUR") {
-        CentsListRow(title = stringResource(R.string.sharing_total, MoneyFormatter.format(personal + joint)))
+        CentsListRow(title = stringResource(R.string.sharing_total, displayMoney(personal + joint)))
     }
 }
 

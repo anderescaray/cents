@@ -31,6 +31,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -38,6 +39,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import io.github.anderescaray.cents.R
 import io.github.anderescaray.cents.domain.model.Money
 import io.github.anderescaray.cents.ui.theme.CentsDimens
 import io.github.anderescaray.cents.ui.theme.CentsTheme
@@ -167,6 +169,17 @@ fun AnimatedMoney(
     color: Color = CentsTheme.colors.label,
     withSign: Boolean = false,
 ) {
+    if (LocalHideAmounts.current) {
+        val hiddenLabel = stringResource(R.string.privacy_amount_hidden)
+        Text(
+            text = HIDDEN_AMOUNT,
+            style = style,
+            color = color,
+            maxLines = 1,
+            modifier = modifier.semantics { contentDescription = hiddenLabel },
+        )
+        return
+    }
     val reduce = rememberReduceMotion()
     var from by remember { mutableLongStateOf(money.minorUnits) }
     val progress = remember { Animatable(1f) }

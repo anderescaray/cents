@@ -48,7 +48,7 @@ internal fun Balances(
             payments.forEachIndexed { index, payment ->
                 CentsListRow(
                     title = space.direction(payment),
-                    value = euros(payment.cents),
+                    value = displayEuros(payment.cents),
                     onClick = { selected = payment },
                     showChevron = true,
                     showSeparator = index != payments.lastIndex,
@@ -59,7 +59,7 @@ internal fun Balances(
             balances.entries.forEachIndexed { index, (id, amount) ->
                 CentsListRow(
                     space.members[id].orEmpty(),
-                    value = euros(amount, signed = amount != 0L),
+                    value = displayEuros(amount, signed = amount != 0L),
                     valueColor = balanceColor(amount),
                     leading = { CategoryBadge(space.members[id], colorOf(id)) },
                     showSeparator = index != balances.size - 1,
@@ -142,11 +142,11 @@ internal fun SpaceReport(
                         space.categoryName(category).ifBlank { stringResource(R.string.sh_other) },
                         subtitle =
                             if (limit > 0) {
-                                stringResource(R.string.sh_share_of, euros(part), euros(limit))
+                                stringResource(R.string.sh_share_of, displayEuros(part), displayEuros(limit))
                             } else {
-                                stringResource(R.string.sh_share, euros(part))
+                                stringResource(R.string.sh_share, displayEuros(part))
                             },
-                        value = euros(cents),
+                        value = displayEuros(cents),
                         leading = { space.CategoryMark(category) },
                         showSeparator = category != categories.keys.last(),
                     )
@@ -182,7 +182,7 @@ private fun SpendingRing(
                     RingSlice(id, cents.toFloat() / total, space.categories[id]?.let { Color(it.shade) } ?: grey)
                 },
             modifier = Modifier.size(180.dp),
-        ) { Heading(euros(total)) }
+        ) { Heading(displayEuros(total)) }
     }
 }
 
@@ -198,10 +198,15 @@ internal fun LimitRow(
         subtitle =
             when {
                 limit <= 0 -> null
-                spent > limit -> stringResource(R.string.hh_over, euros(spent - limit))
-                else -> stringResource(R.string.sh_left, euros(limit - spent))
+                spent > limit -> stringResource(R.string.hh_over, displayEuros(spent - limit))
+                else -> stringResource(R.string.sh_left, displayEuros(limit - spent))
             },
-        value = if (limit > 0) stringResource(R.string.hh_progress, euros(spent), euros(limit)) else euros(spent),
+        value =
+            if (limit > 0) {
+                stringResource(R.string.hh_progress, displayEuros(spent), displayEuros(limit))
+            } else {
+                displayEuros(spent)
+            },
     )
     if (limit > 0) {
         BudgetBar(

@@ -40,6 +40,8 @@ import io.github.anderescaray.cents.domain.repository.reports.PeriodComparisonRe
 import io.github.anderescaray.cents.ui.components.CentsListRow
 import io.github.anderescaray.cents.ui.components.CentsListSection
 import io.github.anderescaray.cents.ui.components.CentsSegmentedControl
+import io.github.anderescaray.cents.ui.components.displayMoney
+import io.github.anderescaray.cents.ui.components.displaySignedMoney
 import io.github.anderescaray.cents.ui.components.rememberDrawOn
 import io.github.anderescaray.cents.ui.feature.reports.EmptyChart
 import io.github.anderescaray.cents.ui.feature.reports.LegendRow
@@ -48,7 +50,6 @@ import io.github.anderescaray.cents.ui.feature.reports.ReportSectionSource
 import io.github.anderescaray.cents.ui.feature.reports.ReportSectionState
 import io.github.anderescaray.cents.ui.theme.CentsDimens
 import io.github.anderescaray.cents.ui.theme.CentsTheme
-import io.github.anderescaray.cents.ui.util.MoneyFormatter
 import io.github.anderescaray.cents.ui.util.formatLocale
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
@@ -196,7 +197,7 @@ private fun SpendingVerdict(
     segment: ComparisonSegment,
 ) {
     val change = comparison.expensesChange
-    val amount = MoneyFormatter.format(if (change.isNegative) -change else change)
+    val amount = displayMoney(if (change.isNegative) -change else change)
     val (text, tone) =
         when {
             change.isZero -> {
@@ -266,7 +267,7 @@ private fun MeasureBars(
             )
         }
         Text(
-            text = MoneyFormatter.format(now),
+            text = displayMoney(now),
             style = CentsTheme.typography.headline,
             color = if (now.isNegative) CentsTheme.colors.destructiveText else CentsTheme.colors.label,
         )
@@ -295,7 +296,7 @@ private fun changeText(
         }
 
         percent == null -> {
-            MoneyFormatter.formatSigned(change)
+            displaySignedMoney(change)
         }
 
         else -> {
@@ -343,7 +344,7 @@ private fun Bar(
         )
         Spacer(Modifier.width(CentsDimens.spacingS))
         Text(
-            text = MoneyFormatter.format(amount),
+            text = displayMoney(amount),
             style = CentsTheme.typography.caption1,
             color = CentsTheme.colors.secondaryLabel,
             textAlign = TextAlign.End,

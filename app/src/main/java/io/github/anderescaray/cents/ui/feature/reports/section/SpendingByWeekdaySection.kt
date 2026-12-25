@@ -51,6 +51,9 @@ import io.github.anderescaray.cents.domain.model.WeekdaySpending
 import io.github.anderescaray.cents.domain.repository.reports.SpendingByWeekdayRepository
 import io.github.anderescaray.cents.ui.components.CentsListRow
 import io.github.anderescaray.cents.ui.components.CentsListSection
+import io.github.anderescaray.cents.ui.components.HIDDEN_AXIS_LABEL
+import io.github.anderescaray.cents.ui.components.LocalHideAmounts
+import io.github.anderescaray.cents.ui.components.displayMoney
 import io.github.anderescaray.cents.ui.components.weekdays
 import io.github.anderescaray.cents.ui.feature.reports.AmountRow
 import io.github.anderescaray.cents.ui.feature.reports.EmptyChart
@@ -59,7 +62,6 @@ import io.github.anderescaray.cents.ui.feature.reports.ReportSectionSource
 import io.github.anderescaray.cents.ui.feature.reports.ReportSectionState
 import io.github.anderescaray.cents.ui.theme.CentsDimens
 import io.github.anderescaray.cents.ui.theme.CentsTheme
-import io.github.anderescaray.cents.ui.util.MoneyFormatter
 import io.github.anderescaray.cents.ui.util.formatLocale
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -199,7 +201,7 @@ private fun DayRow(
 ) {
     CentsListRow(
         title = day.weekday.getDisplayName(JavaTextStyle.FULL, locale),
-        value = MoneyFormatter.format(day.total),
+        value = displayMoney(day.total),
         showChevron = true,
         showSeparator = !last,
         onClick = onClick,
@@ -246,6 +248,7 @@ internal fun WeekdayColumns(
 ) {
     val destructive = CentsTheme.colors.destructive
     val labelColor = CentsTheme.colors.secondaryLabel
+    val hidden = LocalHideAmounts.current
     val producer = remember { CartesianChartModelProducer() }
 
     LaunchedEffect(ordered) {
@@ -259,6 +262,10 @@ internal fun WeekdayColumns(
             ordered.map { it.weekday.getDisplayName(JavaTextStyle.SHORT, locale) }
         }
     val labelStyle = TextStyle(color = labelColor, fontSize = AXIS_LABEL_SIZE)
+    val startAxisFormatter =
+        remember(hidden, locale) {
+            CartesianValueFormatter { _, value, _ -> if (hidden) HIDDEN_AXIS_LABEL else axisAmount(value, locale) }
+        }
 
     CartesianChartHost(
         chart =
@@ -272,7 +279,7 @@ internal fun WeekdayColumns(
                 startAxis =
                     VerticalAxis.rememberStart(
                         label = rememberAxisLabelComponent(style = labelStyle),
-                        valueFormatter = CartesianValueFormatter { _, value, _ -> axisAmount(value, locale) },
+                        valueFormatter = startAxisFormatter,
                     ),
                 bottomAxis =
                     HorizontalAxis.rememberBottom(

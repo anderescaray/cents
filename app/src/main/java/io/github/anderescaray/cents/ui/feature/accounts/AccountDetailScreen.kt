@@ -31,6 +31,8 @@ import io.github.anderescaray.cents.ui.components.IconBadge
 import io.github.anderescaray.cents.ui.components.MovementBadge
 import io.github.anderescaray.cents.ui.components.NOTE_MAX_LINES
 import io.github.anderescaray.cents.ui.components.UndoBanner
+import io.github.anderescaray.cents.ui.components.displayMoney
+import io.github.anderescaray.cents.ui.components.displaySignedMoney
 import io.github.anderescaray.cents.ui.components.movementTitle
 import io.github.anderescaray.cents.ui.components.movementValueColor
 import io.github.anderescaray.cents.ui.components.open
@@ -38,7 +40,6 @@ import io.github.anderescaray.cents.ui.components.tappable
 import io.github.anderescaray.cents.ui.theme.CentsDimens
 import io.github.anderescaray.cents.ui.theme.CentsTheme
 import io.github.anderescaray.cents.ui.undo.DeletedTransaction
-import io.github.anderescaray.cents.ui.util.MoneyFormatter
 import io.github.anderescaray.cents.ui.util.relativeLabel
 import java.time.LocalDate
 
@@ -209,7 +210,7 @@ private fun RemoveCorrectionAlert(
 ) {
     CentsAlert(
         title = stringResource(R.string.balance_correction_remove_title),
-        message = stringResource(R.string.balance_correction_remove_message, MoneyFormatter.format(balanceAfter)),
+        message = stringResource(R.string.balance_correction_remove_message, displayMoney(balanceAfter)),
         confirmLabel = stringResource(R.string.balance_correction_remove_confirm),
         onConfirm = onConfirm,
         onDismiss = onDismiss,
@@ -228,7 +229,7 @@ private fun LazyListScope.balanceHeader(
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Text(
-                text = MoneyFormatter.format(account.balance),
+                text = displayMoney(account.balance),
                 style = CentsTheme.typography.largeTitle,
                 color =
                     if (account.balance.isNegative) {
@@ -264,12 +265,12 @@ private fun LazyListScope.monthSummary(summary: PeriodSummary) {
         CentsListSection(header = stringResource(R.string.transactions_this_month)) {
             CentsListRow(
                 title = stringResource(R.string.summary_income),
-                value = MoneyFormatter.format(summary.income),
+                value = displayMoney(summary.income),
                 valueColor = CentsTheme.colors.positiveText,
             )
             CentsListRow(
                 title = stringResource(R.string.summary_expenses),
-                value = MoneyFormatter.format(summary.expenses),
+                value = displayMoney(summary.expenses),
                 valueColor = CentsTheme.colors.destructiveText,
                 showSeparator = false,
             )
@@ -304,7 +305,7 @@ private fun LazyListScope.movementDay(
                     title = details.movementTitle(),
                     subtitle = movement.note?.takeIf { it.isNotBlank() },
                     subtitleMaxLines = NOTE_MAX_LINES,
-                    value = MoneyFormatter.formatSigned(movement.signedAmount),
+                    value = displaySignedMoney(movement.signedAmount),
                     valueColor = details.movementValueColor(),
                     leading = { details.MovementBadge() },
                     showSeparator = index != day.items.lastIndex || day.corrections.isNotEmpty(),
@@ -317,7 +318,7 @@ private fun LazyListScope.movementDay(
                 // Grey, like a transfer leg: it moves the balance and is neither earned nor spent.
                 CentsListRow(
                     title = stringResource(R.string.balance_correction_row),
-                    value = MoneyFormatter.formatSigned(correction.amount),
+                    value = displaySignedMoney(correction.amount),
                     valueColor = CentsTheme.colors.secondaryLabel,
                     // A badge like every movement beside it, so the titles line up.
                     leading = { IconBadge(iconRes = R.drawable.ic_wallet, color = CentsTheme.colors.secondaryLabel) },

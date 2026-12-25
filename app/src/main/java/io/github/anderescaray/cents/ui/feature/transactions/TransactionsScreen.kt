@@ -44,13 +44,14 @@ import io.github.anderescaray.cents.ui.components.NOTE_MAX_LINES
 import io.github.anderescaray.cents.ui.components.RoundIconButton
 import io.github.anderescaray.cents.ui.components.SettingsButton
 import io.github.anderescaray.cents.ui.components.UndoBanner
+import io.github.anderescaray.cents.ui.components.displayMoney
+import io.github.anderescaray.cents.ui.components.displaySignedMoney
 import io.github.anderescaray.cents.ui.components.movementTitle
 import io.github.anderescaray.cents.ui.components.movementValueColor
 import io.github.anderescaray.cents.ui.components.open
 import io.github.anderescaray.cents.ui.theme.CentsDimens
 import io.github.anderescaray.cents.ui.theme.CentsTheme
 import io.github.anderescaray.cents.ui.undo.DeletedTransaction
-import io.github.anderescaray.cents.ui.util.MoneyFormatter
 import io.github.anderescaray.cents.ui.util.relativeLabel
 import java.time.LocalDate
 
@@ -263,7 +264,7 @@ private fun LazyListScope.matchSummary(
                         state.matchCount,
                     ),
                 // Mixed currencies have no total, the same refusal the accounts list makes.
-                value = summary?.let { MoneyFormatter.formatSigned(it.net) },
+                value = summary?.let { displaySignedMoney(it.net) },
                 valueColor =
                     if (summary != null && summary.net.isNegative) {
                         CentsTheme.colors.destructiveText
@@ -275,12 +276,12 @@ private fun LazyListScope.matchSummary(
             if (summary != null) {
                 CentsListRow(
                     title = stringResource(R.string.summary_income),
-                    value = MoneyFormatter.format(summary.income),
+                    value = displayMoney(summary.income),
                     valueColor = CentsTheme.colors.positiveText,
                 )
                 CentsListRow(
                     title = stringResource(R.string.summary_expenses),
-                    value = MoneyFormatter.format(summary.expenses),
+                    value = displayMoney(summary.expenses),
                     valueColor = CentsTheme.colors.destructiveText,
                     showSeparator = offersWayOut,
                 )
@@ -318,17 +319,17 @@ private fun LazyListScope.monthSummary(summary: PeriodSummary) {
         CentsListSection(header = stringResource(R.string.transactions_this_month)) {
             CentsListRow(
                 title = stringResource(R.string.summary_income),
-                value = MoneyFormatter.format(summary.income),
+                value = displayMoney(summary.income),
                 valueColor = CentsTheme.colors.positiveText,
             )
             CentsListRow(
                 title = stringResource(R.string.summary_expenses),
-                value = MoneyFormatter.format(summary.expenses),
+                value = displayMoney(summary.expenses),
                 valueColor = CentsTheme.colors.destructiveText,
             )
             CentsListRow(
                 title = stringResource(R.string.summary_net),
-                value = MoneyFormatter.formatSigned(summary.net),
+                value = displaySignedMoney(summary.net),
                 valueColor =
                     if (summary.net.isNegative) {
                         CentsTheme.colors.destructiveText
@@ -388,7 +389,7 @@ private fun LazyListScope.day(
                     title = details.movementTitle(),
                     subtitle = details.subtitle(),
                     subtitleMaxLines = NOTE_MAX_LINES,
-                    value = MoneyFormatter.formatSigned(transaction.signedAmount),
+                    value = displaySignedMoney(transaction.signedAmount),
                     valueColor = details.movementValueColor(),
                     leading = { details.MovementBadge() },
                     showSeparator = index != day.items.lastIndex || day.joint.isNotEmpty(),
@@ -413,7 +414,7 @@ private fun TransactionDetails.subtitle(): String {
     val base = transaction.note?.takeIf { it.isNotBlank() } ?: accountName
     val described = groupName?.let { stringResource(R.string.transaction_row_in_group, it, base) } ?: base
     // What others gave back came off this expense in the reports; the amount is still the bank's.
-    val back = refunded?.let { stringResource(R.string.sh_given_back, MoneyFormatter.format(it)) }
+    val back = refunded?.let { stringResource(R.string.sh_given_back, displayMoney(it)) }
     val mark = back ?: linkRole?.let { stringResource(R.string.sharing_tab) }
     return listOfNotNull(mark, described).joinToString(" · ")
 }

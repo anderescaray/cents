@@ -78,8 +78,8 @@ internal fun Space.syncState(unreachable: Boolean): Int? =
 internal fun balanceLabel(cents: Long) =
     when {
         cents == 0L -> stringResource(R.string.sh_square)
-        cents > 0L -> stringResource(R.string.sh_owed, euros(cents))
-        else -> stringResource(R.string.sh_owe, euros(-cents))
+        cents > 0L -> stringResource(R.string.sh_owed, displayEuros(cents))
+        else -> stringResource(R.string.sh_owe, displayEuros(-cents))
     }
 
 @Composable

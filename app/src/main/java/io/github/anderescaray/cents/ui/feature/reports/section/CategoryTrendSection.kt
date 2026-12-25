@@ -38,6 +38,8 @@ import io.github.anderescaray.cents.domain.repository.reports.CategoryTrendRepos
 import io.github.anderescaray.cents.ui.components.CategoryBadge
 import io.github.anderescaray.cents.ui.components.CentsListRow
 import io.github.anderescaray.cents.ui.components.CentsListSection
+import io.github.anderescaray.cents.ui.components.HIDDEN_AXIS_LABEL
+import io.github.anderescaray.cents.ui.components.LocalHideAmounts
 import io.github.anderescaray.cents.ui.feature.reports.AmountRow
 import io.github.anderescaray.cents.ui.feature.reports.EmptyChart
 import io.github.anderescaray.cents.ui.feature.reports.ReportActions
@@ -230,6 +232,7 @@ internal fun TrendLine(
     modifier: Modifier = Modifier,
 ) {
     val labelColor = CentsTheme.colors.secondaryLabel
+    val hidden = LocalHideAmounts.current
     val producer = remember { CartesianChartModelProducer() }
 
     LaunchedEffect(trend) {
@@ -254,6 +257,13 @@ internal fun TrendLine(
             trend.buckets.map { it.whole.from.format(formatter) }
         }
     val labelStyle = TextStyle(color = labelColor, fontSize = AXIS_LABEL_SIZE)
+    val startAxisFormatter =
+        remember(hidden) {
+            // Minor units on an axis would read as a hundred times the money.
+            CartesianValueFormatter { _, value, _ ->
+                if (hidden) HIDDEN_AXIS_LABEL else (value / MINOR_UNITS_PER_UNIT).toLong().toString()
+            }
+        }
 
     CartesianChartHost(
         chart =
@@ -267,11 +277,7 @@ internal fun TrendLine(
                 startAxis =
                     VerticalAxis.rememberStart(
                         label = rememberAxisLabelComponent(style = labelStyle),
-                        // Minor units on an axis would read as a hundred times the money.
-                        valueFormatter =
-                            CartesianValueFormatter { _, value, _ ->
-                                (value / MINOR_UNITS_PER_UNIT).toLong().toString()
-                            },
+                        valueFormatter = startAxisFormatter,
                     ),
                 bottomAxis =
                     HorizontalAxis.rememberBottom(

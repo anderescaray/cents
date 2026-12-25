@@ -18,8 +18,8 @@ import io.github.anderescaray.cents.ui.components.CentsBackButton
 import io.github.anderescaray.cents.ui.components.CentsLargeTitleScaffold
 import io.github.anderescaray.cents.ui.components.CentsListRow
 import io.github.anderescaray.cents.ui.components.CentsListSection
+import io.github.anderescaray.cents.ui.components.displayMoney
 import io.github.anderescaray.cents.ui.theme.CentsDimens
-import io.github.anderescaray.cents.ui.util.MoneyFormatter
 
 /**
  * Invested (`DECISIONS.md` D40): every broker account with its live total, and above them what
@@ -120,10 +120,10 @@ private fun AccountRow(
         subtitle =
             stringResource(
                 R.string.investments_account_subtitle,
-                MoneyFormatter.format(item.cash),
-                MoneyFormatter.format(item.invested),
+                displayMoney(item.cash),
+                displayMoney(item.invested),
             ),
-        value = MoneyFormatter.format(item.total),
+        value = displayMoney(item.total),
         showChevron = true,
         showSeparator = showSeparator,
         onClick = onClick,

@@ -32,7 +32,7 @@ internal fun SpaceRules(
                 subtitle =
                     listOfNotNull(frequencyLabel(rule.frequency, rule.everyDays), rule.next(today)?.medium())
                         .joinToString(" · "),
-                value = euros(rule.cents),
+                value = displayEuros(rule.cents),
                 leading = { space.CategoryMark(rule.category) },
                 showSeparator = index != live.lastIndex,
                 onClick = { stopping = rule },

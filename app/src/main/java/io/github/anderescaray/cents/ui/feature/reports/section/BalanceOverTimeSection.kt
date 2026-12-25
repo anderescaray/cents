@@ -33,6 +33,9 @@ import io.github.anderescaray.cents.domain.model.ReportScope
 import io.github.anderescaray.cents.domain.repository.reports.BalanceOverTimeRepository
 import io.github.anderescaray.cents.ui.components.AnimatedMoney
 import io.github.anderescaray.cents.ui.components.CentsListSection
+import io.github.anderescaray.cents.ui.components.LocalHideAmounts
+import io.github.anderescaray.cents.ui.components.displayMoney
+import io.github.anderescaray.cents.ui.components.displaySignedMoney
 import io.github.anderescaray.cents.ui.components.headlineMoney
 import io.github.anderescaray.cents.ui.components.tappable
 import io.github.anderescaray.cents.ui.feature.reports.EmptyChart
@@ -106,6 +109,7 @@ data class BalanceOverTimeSection(
                 // A flat line at the opening balance would be true and would say nothing.
                 EmptyChart(stringResource(R.string.reports_balance_empty))
             } else {
+                val hidden = LocalHideAmounts.current
                 BalanceLine(
                     points = line,
                     above = CentsTheme.colors.positive,
@@ -113,11 +117,15 @@ data class BalanceOverTimeSection(
                     scrubbed = scrubbed,
                     onScrub = { scrubbed = it },
                     description =
-                        stringResource(
-                            R.string.reports_balance_line_description,
-                            MoneyFormatter.format(balance.opening),
-                            MoneyFormatter.format(line.last().balance),
-                        ),
+                        if (hidden) {
+                            stringResource(R.string.privacy_balance_line_description)
+                        } else {
+                            stringResource(
+                                R.string.reports_balance_line_description,
+                                MoneyFormatter.format(balance.opening),
+                                MoneyFormatter.format(line.last().balance),
+                            )
+                        },
                     modifier = Modifier.padding(horizontal = CentsDimens.rowHorizontalPadding),
                 )
                 Spacer(Modifier.height(CentsDimens.spacingM))
@@ -280,7 +288,7 @@ private fun ScrubHeadline(
         style = CentsTheme.typography.footnote,
         color = CentsTheme.colors.secondaryLabel,
     )
-    val text = MoneyFormatter.format(point.balance)
+    val text = displayMoney(point.balance)
     Text(
         text = headlineMoney(text, CentsTheme.typography.title1.fontSize, CentsTheme.colors.label),
         style = CentsTheme.typography.title1,
@@ -288,7 +296,7 @@ private fun ScrubHeadline(
         maxLines = 1,
     )
     Text(
-        text = MoneyFormatter.formatSigned(fromStart),
+        text = displaySignedMoney(fromStart),
         style = CentsTheme.typography.footnote,
         color = toneOf(fromStart),
     )

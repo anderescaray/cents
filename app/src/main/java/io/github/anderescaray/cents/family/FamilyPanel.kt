@@ -23,7 +23,7 @@ import io.github.anderescaray.cents.shared.SharedViewModel
 import io.github.anderescaray.cents.shared.Space
 import io.github.anderescaray.cents.shared.SwitchRow
 import io.github.anderescaray.cents.shared.colorOf
-import io.github.anderescaray.cents.shared.euros
+import io.github.anderescaray.cents.shared.displayEuros
 import io.github.anderescaray.cents.sharedsync.Peer
 import io.github.anderescaray.cents.ui.components.CategoryBadge
 import io.github.anderescaray.cents.ui.components.CentsActionRow
@@ -65,7 +65,7 @@ internal fun FamilyPanel(
                 CentsListRow(
                     name,
                     subtitle = stringResource(R.string.fam_shows_you),
-                    value = euros(report.total),
+                    value = displayEuros(report.total),
                     leading = { CategoryBadge(name, colorOf(person)) },
                     showChevron = true,
                     onClick = { reading = person },
@@ -162,7 +162,7 @@ private fun ReportSheet(
     Form(report.name, close) {
         Note(stringResource(R.string.fam_read_only))
         CentsListSection {
-            CentsListRow(stringResource(R.string.fam_total), value = euros(report.total), showSeparator = false)
+            CentsListRow(stringResource(R.string.fam_total), value = displayEuros(report.total), showSeparator = false)
         }
         Figures(R.string.fam_accounts, report.accounts)
         Figures(R.string.fam_investments, report.investments)
@@ -177,7 +177,7 @@ private fun ReportSheet(
                     CentsListRow(
                         row.category.ifBlank { stringResource(R.string.transactions_uncategorized) },
                         subtitle = "${LocalDate.parse(row.date).medium()} · ${row.account}",
-                        value = euros(row.cents, signed = true),
+                        value = displayEuros(row.cents, signed = true),
                         valueColor = if (row.cents > 0) CentsTheme.colors.positiveText else null,
                         leading = {
                             CategoryBadge(
@@ -205,10 +205,10 @@ private fun InAndOut(
     CentsListSection {
         CentsListRow(
             stringResource(R.string.summary_income),
-            value = euros(income),
+            value = displayEuros(income),
             valueColor = CentsTheme.colors.positiveText,
         )
-        CentsListRow(stringResource(R.string.summary_expenses), value = euros(expenses), showSeparator = false)
+        CentsListRow(stringResource(R.string.summary_expenses), value = displayEuros(expenses), showSeparator = false)
     }
 }
 
@@ -222,7 +222,7 @@ private fun Figures(
         figures.forEachIndexed { index, figure ->
             CentsListRow(
                 figure.label.ifBlank { stringResource(R.string.transactions_uncategorized) },
-                value = euros(figure.cents),
+                value = displayEuros(figure.cents),
                 leading = {
                     CategoryBadge(
                         figure.label.ifBlank { null },
@@ -263,10 +263,10 @@ private fun FamilySheet(
         Note(stringResource(R.string.fam_together_note))
         Choices { reports.forEach { CentsChip(it.name, {}, colorArgb = colorOf(it.name)) } }
         CentsListSection {
-            CentsListRow(stringResource(R.string.fam_total), value = euros(totals.worth))
+            CentsListRow(stringResource(R.string.fam_total), value = displayEuros(totals.worth))
             CentsListRow(
                 stringResource(R.string.fam_joint),
-                value = euros(space.household.balanceCents),
+                value = displayEuros(space.household.balanceCents),
                 showSeparator = false,
             )
         }

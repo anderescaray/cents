@@ -26,6 +26,7 @@ import io.github.anderescaray.cents.ui.components.CentsListSection
 import io.github.anderescaray.cents.ui.components.CentsSegmentedControl
 import io.github.anderescaray.cents.ui.components.CentsSheet
 import io.github.anderescaray.cents.ui.components.CentsTextField
+import io.github.anderescaray.cents.ui.components.displayMoney
 import io.github.anderescaray.cents.ui.feature.recurring.NotificationsOffRow
 import io.github.anderescaray.cents.ui.theme.CentsDimens
 import io.github.anderescaray.cents.ui.theme.CentsTheme
@@ -82,7 +83,7 @@ private fun PotList(
     CentsListSection {
         CentsListRow(
             title = stringResource(R.string.pots_title),
-            subtitle = summary.deficit?.let { stringResource(R.string.pots_short, MoneyFormatter.format(it)) },
+            subtitle = summary.deficit?.let { stringResource(R.string.pots_short, displayMoney(it)) },
             value = if (expanded) stringResource(R.string.pots_hide) else null,
             valueColor = CentsTheme.colors.accentText,
             showChevron = !expanded,
@@ -92,14 +93,14 @@ private fun PotList(
         if (expanded) {
             CentsListRow(
                 title = stringResource(R.string.pots_free),
-                value = MoneyFormatter.format(summary.free),
+                value = displayMoney(summary.free),
                 valueColor = if (summary.free.isNegative) CentsTheme.colors.destructiveText else null,
             )
             summary.pots.forEach { pot ->
                 CentsListRow(
                     title = pot.name,
-                    subtitle = pot.target?.let { stringResource(R.string.pots_goal, MoneyFormatter.format(it)) },
-                    value = MoneyFormatter.format(pot.reserved(currency)),
+                    subtitle = pot.target?.let { stringResource(R.string.pots_goal, displayMoney(it)) },
+                    value = displayMoney(pot.reserved(currency)),
                     showChevron = true,
                     onClick = { onEdit(pot.id) },
                 )
@@ -210,7 +211,7 @@ private fun PotHistory(
         val date = DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)
         CentsListSection(header = stringResource(R.string.pots_history)) {
             pot.changes.asReversed().forEach { entry ->
-                CentsListRow(title = entry.day.format(date), value = MoneyFormatter.format(entry.delta))
+                CentsListRow(title = entry.day.format(date), value = displayMoney(entry.delta))
             }
         }
     }

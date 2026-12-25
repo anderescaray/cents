@@ -37,13 +37,13 @@ import io.github.anderescaray.cents.ui.components.CentsListSection
 import io.github.anderescaray.cents.ui.components.CentsRing
 import io.github.anderescaray.cents.ui.components.CentsSegmentedControl
 import io.github.anderescaray.cents.ui.components.RingSlice
+import io.github.anderescaray.cents.ui.components.displayMoney
 import io.github.anderescaray.cents.ui.feature.reports.EmptyChart
 import io.github.anderescaray.cents.ui.feature.reports.ReportActions
 import io.github.anderescaray.cents.ui.feature.reports.ReportSectionSource
 import io.github.anderescaray.cents.ui.feature.reports.ReportSectionState
 import io.github.anderescaray.cents.ui.theme.CentsDimens
 import io.github.anderescaray.cents.ui.theme.CentsTheme
-import io.github.anderescaray.cents.ui.util.MoneyFormatter
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import javax.inject.Inject
@@ -125,7 +125,7 @@ data class SpendingSection(
                     }
                     CentsListRow(
                         title = stringResource(kind.totalRes),
-                        value = MoneyFormatter.format(breakdown.total),
+                        value = displayMoney(breakdown.total),
                     )
                     breakdown.slices.forEachIndexed { index, slice ->
                         CategoryRow(
@@ -219,7 +219,7 @@ private fun CategoryRow(
     CentsListRow(
         title = slice.name ?: stringResource(R.string.reports_uncategorized),
         subtitle = stringResource(R.string.reports_share, (slice.share * PERCENT).toInt()),
-        value = MoneyFormatter.format(slice.total),
+        value = displayMoney(slice.total),
         leading = { CategoryBadge(name = slice.name, colorArgb = slice.colorArgb, emoji = slice.emoji) },
         showChevron = true,
         showSeparator = !last,

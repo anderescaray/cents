@@ -22,9 +22,10 @@ import io.github.anderescaray.cents.ui.components.CentsBackButton
 import io.github.anderescaray.cents.ui.components.CentsLargeTitleScaffold
 import io.github.anderescaray.cents.ui.components.CentsListRow
 import io.github.anderescaray.cents.ui.components.CentsListSection
+import io.github.anderescaray.cents.ui.components.displayMoney
+import io.github.anderescaray.cents.ui.components.displaySignedMoney
 import io.github.anderescaray.cents.ui.theme.CentsDimens
 import io.github.anderescaray.cents.ui.theme.CentsTheme
-import io.github.anderescaray.cents.ui.util.MoneyFormatter
 import io.github.anderescaray.cents.ui.util.medium
 
 /**
@@ -244,9 +245,9 @@ private fun TradeRow(
             if (result == null) {
                 date
             } else {
-                stringResource(R.string.asset_history_result, date, MoneyFormatter.formatSigned(result))
+                stringResource(R.string.asset_history_result, date, displaySignedMoney(result))
             },
-        value = MoneyFormatter.format(trade.amount),
+        value = displayMoney(trade.amount),
         showChevron = true,
         showSeparator = showSeparator,
         onClick = onClick,
@@ -264,7 +265,7 @@ private fun ValueRow(
     CentsListRow(
         title = stringResource(R.string.asset_history_value),
         subtitle = value.date.medium(),
-        value = MoneyFormatter.format(value.value),
+        value = displayMoney(value.value),
         valueColor = CentsTheme.colors.secondaryLabel,
         showSeparator = showSeparator,
         onClick = onClick,

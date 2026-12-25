@@ -27,13 +27,14 @@ import io.github.anderescaray.cents.ui.components.CentsLargeTitleScaffold
 import io.github.anderescaray.cents.ui.components.CentsListRow
 import io.github.anderescaray.cents.ui.components.CentsListSection
 import io.github.anderescaray.cents.ui.components.IconBadge
+import io.github.anderescaray.cents.ui.components.LocalToggleHideAmounts
 import io.github.anderescaray.cents.ui.components.MoneyFiguresBlock
 import io.github.anderescaray.cents.ui.components.RoundIconButton
 import io.github.anderescaray.cents.ui.components.SettingsButton
 import io.github.anderescaray.cents.ui.components.arrive
+import io.github.anderescaray.cents.ui.components.displayMoney
 import io.github.anderescaray.cents.ui.theme.CentsDimens
 import io.github.anderescaray.cents.ui.theme.CentsTheme
-import io.github.anderescaray.cents.ui.util.MoneyFormatter
 
 /**
  * What you have: every money figure, cash and bank apart from what is invested, then the
@@ -51,6 +52,7 @@ fun AccountsScreen(
     viewModel: AccountsViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val onToggleHideAmounts = LocalToggleHideAmounts.current
     val open: (Long) -> Unit = { id -> if (id in state.brokerIds) onOpenInvestmentAccount(id) else onOpenAccount(id) }
 
     CentsLargeTitleScaffold(
@@ -73,7 +75,7 @@ fun AccountsScreen(
         if (state.showEmptyState) {
             emptyState()
         } else {
-            state.netWorth?.let { netWorth -> figuresSection(netWorth, onOpenInvestments) }
+            state.netWorth?.let { netWorth -> figuresSection(netWorth, onOpenInvestments, onToggleHideAmounts) }
             accountSection(
                 key = "active",
                 headerRes = R.string.accounts_section_header,
@@ -120,6 +122,7 @@ fun AccountsScreen(
 private fun LazyListScope.figuresSection(
     netWorth: NetWorth,
     onOpenInvestments: () -> Unit,
+    onToggleHideAmounts: (() -> Unit)?,
 ) {
     item(key = "figures") {
         MoneyFiguresBlock(
@@ -127,6 +130,7 @@ private fun LazyListScope.figuresSection(
             figures = MoneyFigures.ALL,
             totalStyle = CentsTheme.typography.display,
             onOpenInvestments = onOpenInvestments,
+            onToggleHideAmounts = onToggleHideAmounts,
             modifier = Modifier.padding(horizontal = CentsDimens.screenMargin).arrive(0),
         )
     }
@@ -148,7 +152,7 @@ private fun totalFooter(state: AccountsUiState): String? {
         // (`DECISIONS.md` D34). It is not one of those figures: holdings are not in it.
         total != null && state.netWorth != null -> null
 
-        total != null -> stringResource(R.string.accounts_total, MoneyFormatter.format(total))
+        total != null -> stringResource(R.string.accounts_total, displayMoney(total))
 
         else -> stringResource(R.string.accounts_total_mixed_currencies)
     }
@@ -173,7 +177,7 @@ private fun LazyListScope.accountSection(
                     CentsListRow(
                         title = account.name,
                         subtitle = stringResource(account.type.labelRes()),
-                        value = MoneyFormatter.format(item.balance),
+                        value = displayMoney(item.balance),
                         valueColor =
                             if (item.balance.isNegative) {
                                 CentsTheme.colors.destructiveText

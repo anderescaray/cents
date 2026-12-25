@@ -7,15 +7,12 @@ import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
@@ -33,23 +30,19 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.shadow.Shadow
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import io.github.anderescaray.cents.R
-import io.github.anderescaray.cents.domain.model.Money
 import io.github.anderescaray.cents.domain.model.MoneyFigures
 import io.github.anderescaray.cents.domain.model.NetWorth
 import io.github.anderescaray.cents.ui.theme.CentsDimens
 import io.github.anderescaray.cents.ui.theme.CentsTheme
-import io.github.anderescaray.cents.ui.util.MoneyFormatter
 import kotlin.math.roundToInt
 
 /**
@@ -74,42 +67,23 @@ fun MoneyFiguresBlock(
      * a glance, not a place to go.
      */
     splitParts: Boolean = false,
+    onToggleHideAmounts: (() -> Unit)? = null,
 ) {
     if (!figures.any) return
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(CentsDimens.spacingM)) {
-        if (figures.total) TotalCard(netWorth, totalStyle)
+        if (figures.total) TotalCard(netWorth, totalStyle, onToggleHideAmounts)
         if (splitParts && (figures.normal || figures.invested)) {
-            SplitPartsCard(netWorth = netWorth, figures = figures)
+            SplitPartsCard(
+                netWorth = netWorth,
+                figures = figures,
+                onToggleHideAmounts = if (figures.total) null else onToggleHideAmounts,
+            )
         } else if (figures.normal || figures.invested) {
-            Row(horizontalArrangement = Arrangement.spacedBy(CentsDimens.spacingM)) {
-                // Each tile says what part of the whole it is, when both are shown and the
-                // whole is something to be a part of.
-                val both = figures.normal && figures.invested
-                if (figures.normal) {
-                    WorthTile(
-                        share = if (both) shareOf(netWorth.normal.minorUnits, netWorth.invested.minorUnits) else null,
-                        iconRes = R.drawable.ic_wallet,
-                        color = CentsTheme.colors.cashPart,
-                        label = stringResource(R.string.money_normal),
-                        value = MoneyFormatter.format(netWorth.normal),
-                        negative = netWorth.normal.isNegative,
-                        modifier = Modifier.weight(1f).testTag(NORMAL_FIGURE_TAG),
-                    )
-                }
-                if (figures.invested) {
-                    val invested = netWorth.invested
-                    WorthTile(
-                        share = if (both) shareOf(invested.minorUnits, netWorth.normal.minorUnits) else null,
-                        iconRes = R.drawable.ic_trend_up,
-                        color = CentsTheme.colors.investedPart,
-                        label = stringResource(R.string.net_worth_invested),
-                        value = MoneyFormatter.format(invested),
-                        negative = invested.isNegative,
-                        onClick = onOpenInvestments,
-                        modifier = Modifier.weight(1f).testTag(INVESTED_FIGURE_TAG),
-                    )
-                }
-            }
+            WorthTilesRow(
+                netWorth = netWorth,
+                figures = figures,
+                onOpenInvestments = onOpenInvestments,
+            )
         }
         figuresNotes(netWorth).forEach { note ->
             Text(
@@ -117,6 +91,43 @@ fun MoneyFiguresBlock(
                 style = CentsTheme.typography.footnote,
                 color = CentsTheme.colors.secondaryLabel,
                 modifier = Modifier.padding(horizontal = CentsDimens.spacingL),
+            )
+        }
+    }
+}
+
+@Composable
+private fun WorthTilesRow(
+    netWorth: NetWorth,
+    figures: MoneyFigures,
+    onOpenInvestments: (() -> Unit)?,
+) {
+    Row(horizontalArrangement = Arrangement.spacedBy(CentsDimens.spacingM)) {
+        // Each tile says what part of the whole it is, when both are shown and the
+        // whole is something to be a part of.
+        val both = figures.normal && figures.invested
+        if (figures.normal) {
+            WorthTile(
+                share = if (both) shareOf(netWorth.normal.minorUnits, netWorth.invested.minorUnits) else null,
+                iconRes = R.drawable.ic_wallet,
+                color = CentsTheme.colors.cashPart,
+                label = stringResource(R.string.money_normal),
+                value = displayMoney(netWorth.normal),
+                negative = netWorth.normal.isNegative,
+                modifier = Modifier.weight(1f).testTag(NORMAL_FIGURE_TAG),
+            )
+        }
+        if (figures.invested) {
+            val invested = netWorth.invested
+            WorthTile(
+                share = if (both) shareOf(invested.minorUnits, netWorth.normal.minorUnits) else null,
+                iconRes = R.drawable.ic_trend_up,
+                color = CentsTheme.colors.investedPart,
+                label = stringResource(R.string.net_worth_invested),
+                value = displayMoney(invested),
+                negative = invested.isNegative,
+                onClick = onOpenInvestments,
+                modifier = Modifier.weight(1f).testTag(INVESTED_FIGURE_TAG),
             )
         }
     }
@@ -130,54 +141,74 @@ fun MoneyFiguresBlock(
 private fun TotalCard(
     netWorth: NetWorth,
     style: TextStyle,
+    onToggleHideAmounts: (() -> Unit)? = null,
 ) {
     val total = netWorth.total
     val colors = CentsTheme.colors
-    val shape = RoundedCornerShape(CentsDimens.cardCornerRadius)
-    Column(
+    val hidden = LocalHideAmounts.current
+    val horizontalPad = CentsDimens.spacingL + CentsDimens.spacingXs
+    Row(
         modifier =
             Modifier
                 .testTag(TOTAL_FIGURE_TAG)
                 .fillMaxWidth()
-                .then(
-                    if (colors.isDark) {
-                        Modifier
-                    } else {
-                        Modifier.dropShadow(
-                            shape,
-                            Shadow(
-                                radius = 24.dp,
-                                color = colors.heroBottom.copy(alpha = HERO_SHADOW),
-                                offset = DpOffset(0.dp, 10.dp),
-                            ),
-                        )
-                    },
-                ).clip(shape)
-                .drawBehind {
-                    drawRect(Brush.verticalGradient(listOf(colors.heroTop, colors.heroBottom)))
-                    drawRect(
-                        Brush.radialGradient(
-                            colors = listOf(colors.heroGlow, Color.Transparent),
-                            center = Offset(size.width, 0f),
-                            radius = size.width * HERO_GLOW_REACH,
-                        ),
-                    )
-                }.padding(
-                    horizontal = CentsDimens.spacingL + CentsDimens.spacingXs,
-                    vertical =
-                        CentsDimens.spacingL + CentsDimens.spacingXs,
+                .heroCardBackground()
+                .padding(
+                    start = horizontalPad,
+                    top = horizontalPad,
+                    end = if (onToggleHideAmounts != null) CentsDimens.spacingS else horizontalPad,
+                    bottom = horizontalPad,
                 ),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(
-            text = stringResource(R.string.net_worth_total),
-            style = CentsTheme.typography.subhead,
-            color = Color.White.copy(alpha = HERO_LABEL_ALPHA),
-        )
-        Spacer(Modifier.height(CentsDimens.spacingXs))
-        AnimatedMoney(
-            money = total,
-            style = style,
-            color = if (total.isNegative) colors.heroNegative else Color.White,
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = stringResource(R.string.net_worth_total),
+                style = CentsTheme.typography.subhead,
+                color = Color.White.copy(alpha = HERO_LABEL_ALPHA),
+            )
+            Spacer(Modifier.height(CentsDimens.spacingXs))
+            AnimatedMoney(
+                money = total,
+                style = style,
+                color = if (total.isNegative) colors.heroNegative else Color.White,
+            )
+        }
+        if (onToggleHideAmounts != null) {
+            AmountPrivacyButton(
+                hidden = hidden,
+                onToggle = onToggleHideAmounts,
+                tint = Color.White.copy(alpha = HERO_EYE_ALPHA),
+            )
+        }
+    }
+}
+
+@Composable
+private fun Modifier.heroCardBackground(): Modifier {
+    val colors = CentsTheme.colors
+    val shape = RoundedCornerShape(CentsDimens.cardCornerRadius)
+    val shadowed =
+        if (colors.isDark) {
+            this
+        } else {
+            dropShadow(
+                shape,
+                Shadow(
+                    radius = 24.dp,
+                    color = colors.heroBottom.copy(alpha = HERO_SHADOW),
+                    offset = DpOffset(0.dp, 10.dp),
+                ),
+            )
+        }
+    return shadowed.clip(shape).drawBehind {
+        drawRect(Brush.verticalGradient(listOf(colors.heroTop, colors.heroBottom)))
+        drawRect(
+            Brush.radialGradient(
+                colors = listOf(colors.heroGlow, Color.Transparent),
+                center = Offset(size.width, 0f),
+                radius = size.width * HERO_GLOW_REACH,
+            ),
         )
     }
 }
@@ -185,6 +216,7 @@ private fun TotalCard(
 private const val HERO_SHADOW = 0.28f
 private const val HERO_GLOW_REACH = 0.9f
 private const val HERO_LABEL_ALPHA = 0.66f
+private const val HERO_EYE_ALPHA = 0.85f
 
 /**
  * One part of what the owner has, as a small card: a faint wash of its colour from the top corner,
@@ -282,142 +314,6 @@ private fun TileHeader(
     }
 }
 
-/**
- * Home's two parts in one card: cash and bank on the left, invested on the right, each with its
- * colour as a dot and its share of the whole, and under them one bar split between the two colours
- * in the same proportion - the balance between them, read at a glance.
- */
-@Composable
-private fun SplitPartsCard(
-    netWorth: NetWorth,
-    figures: MoneyFigures,
-) {
-    val both = figures.normal && figures.invested
-    val normalShare = if (both) shareOf(netWorth.normal.minorUnits, netWorth.invested.minorUnits) else null
-    val cash = CentsTheme.colors.cashPart
-    val invested = CentsTheme.colors.investedPart
-    CentsCard {
-        Row(modifier = Modifier.height(IntrinsicSize.Min)) {
-            if (figures.normal) {
-                SplitPart(
-                    color = cash,
-                    label = stringResource(R.string.money_normal),
-                    money = netWorth.normal,
-                    share = normalShare,
-                    modifier = Modifier.weight(1f).testTag(NORMAL_FIGURE_TAG),
-                )
-            }
-            if (both) {
-                Box(
-                    Modifier
-                        .padding(horizontal = CentsDimens.spacingL)
-                        .fillMaxHeight()
-                        .width(CentsDimens.separatorThickness * 2)
-                        .background(CentsTheme.colors.separator),
-                )
-            }
-            if (figures.invested) {
-                SplitPart(
-                    color = invested,
-                    label = stringResource(R.string.net_worth_invested),
-                    money = netWorth.invested,
-                    share = normalShare?.let { 1f - it },
-                    modifier = Modifier.weight(1f).testTag(INVESTED_FIGURE_TAG),
-                )
-            }
-        }
-        if (normalShare != null) {
-            Spacer(Modifier.height(CentsDimens.spacingM))
-            SplitBar(share = normalShare, left = cash, right = invested)
-        }
-    }
-}
-
-/** One side of the split card: a dot of its colour, its name and share, then the figure. */
-@Composable
-private fun SplitPart(
-    color: Color,
-    label: String,
-    money: Money,
-    share: Float?,
-    modifier: Modifier = Modifier,
-) {
-    val valueColor = if (money.isNegative) CentsTheme.colors.destructiveText else CentsTheme.colors.label
-    Column(modifier = modifier) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(SPLIT_DOT.dp).clip(CircleShape).background(color))
-            Spacer(Modifier.width(CentsDimens.spacingS))
-            Text(
-                text = label,
-                style = CentsTheme.typography.footnote,
-                color = CentsTheme.colors.secondaryLabel,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f, fill = false),
-            )
-            if (share != null) {
-                Spacer(Modifier.width(CentsDimens.spacingXs))
-                Text(
-                    text = stringResource(R.string.reports_share, (share * PERCENT).roundToInt()),
-                    style = CentsTheme.typography.footnote,
-                    color = CentsTheme.colors.tertiaryLabel,
-                    maxLines = 1,
-                )
-            }
-        }
-        Spacer(Modifier.height(CentsDimens.spacingXs))
-        val text = MoneyFormatter.format(money)
-        Text(
-            text = headlineMoney(text, CentsTheme.typography.title3.fontSize, valueColor),
-            style = CentsTheme.typography.title3,
-            color = valueColor,
-            maxLines = 1,
-        )
-    }
-}
-
-/**
- * One bar in two colours, [left] for [share] of its width and [right] for the rest, with a small
- * gap between them. It grows from the left the first time it is seen.
- */
-@Composable
-private fun SplitBar(
-    share: Float,
-    left: Color,
-    right: Color,
-) {
-    val drawn by rememberDrawOn()
-    Box(
-        modifier =
-            Modifier
-                .fillMaxWidth()
-                .height(SHARE_BAR_HEIGHT.dp)
-                .drawBehind {
-                    val gap = SPLIT_GAP.dp.toPx()
-                    val radius = CornerRadius(size.height / 2)
-                    val shown = size.width * drawn
-                    val leftWidth = ((size.width - gap) * share).coerceAtLeast(0f)
-                    val leftShown = leftWidth.coerceAtMost(shown)
-                    if (leftShown > 0f) {
-                        drawRoundRect(color = left, size = size.copy(width = leftShown), cornerRadius = radius)
-                    }
-                    val rightStart = leftWidth + if (share > 0f) gap else 0f
-                    val rightShown = (shown - rightStart).coerceAtMost(size.width - rightStart)
-                    if (rightShown > 0f && share < 1f) {
-                        drawRoundRect(
-                            color = right,
-                            topLeft = Offset(rightStart, 0f),
-                            size = size.copy(width = rightShown),
-                            cornerRadius = radius,
-                        )
-                    }
-                },
-    )
-}
-
-private const val SPLIT_DOT = 8
-private const val SPLIT_GAP = 3
-
 /** A thin bar, filled as far as [share] of the whole, the first time it is seen. */
 @Composable
 private fun ShareBar(
@@ -466,7 +362,6 @@ private const val PERCENT = 100
 private const val TILE_WASH = 0.06f
 private const val SHARE_BAR_HEIGHT = 6
 private const val SHARE_START = 0.35f
-private const val SHARE_END = 0.75f
 
 /**
  * What the figures shown leave out, said when it is left out: money in archived accounts exists
@@ -477,7 +372,7 @@ private const val SHARE_END = 0.75f
 private fun figuresNotes(netWorth: NetWorth): List<String> =
     buildList {
         if (netWorth.hasArchivedMoney) {
-            add(stringResource(R.string.net_worth_archived, MoneyFormatter.format(netWorth.inArchivedAccounts)))
+            add(stringResource(R.string.net_worth_archived, displayMoney(netWorth.inArchivedAccounts)))
         }
     }
 

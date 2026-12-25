@@ -25,6 +25,7 @@ import io.github.anderescaray.cents.ui.components.CentsDatePicker
 import io.github.anderescaray.cents.ui.components.CentsSegmentedControl
 import io.github.anderescaray.cents.ui.components.CentsSheet
 import io.github.anderescaray.cents.ui.components.CentsTextField
+import io.github.anderescaray.cents.ui.components.displayMoney
 import io.github.anderescaray.cents.ui.feature.categories.CategoryPalette
 import io.github.anderescaray.cents.ui.theme.CentsDimens
 import io.github.anderescaray.cents.ui.theme.CentsTheme
@@ -37,6 +38,13 @@ internal fun euros(
     cents: Long,
     signed: Boolean = false,
 ) = MoneyFormatter.format(Money(cents, "EUR"), withSign = signed)
+
+/** Formats an euro amount for read-only display, masked while amount privacy is active. */
+@Composable
+internal fun displayEuros(
+    cents: Long,
+    signed: Boolean = false,
+): String = displayMoney(Money(cents, "EUR"), withSign = signed)
 
 /** The same colour for the same person or space on every phone, without anybody choosing one. */
 internal fun colorOf(id: String): Int = CategoryPalette[Math.floorMod(id.hashCode(), CategoryPalette.size)]

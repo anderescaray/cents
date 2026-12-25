@@ -11,7 +11,7 @@ import io.github.anderescaray.cents.domain.model.ChartScale
 import io.github.anderescaray.cents.domain.model.Money
 import io.github.anderescaray.cents.ui.components.CentsListRow
 import io.github.anderescaray.cents.ui.components.CentsListSection
-import io.github.anderescaray.cents.ui.util.MoneyFormatter
+import io.github.anderescaray.cents.ui.components.displayMoney
 
 /** One line of a summary: what it is, and how much. */
 data class SummaryLine(
@@ -33,7 +33,12 @@ fun SummarySection(
         lines.forEachIndexed { index, line ->
             CentsListRow(
                 title = line.label,
-                value = if (line.isProfit) profitText(line.amount, line.ratio) else MoneyFormatter.format(line.amount),
+                value =
+                    if (line.isProfit) {
+                        displayProfitText(line.amount, line.ratio)
+                    } else {
+                        displayMoney(line.amount)
+                    },
                 valueColor = if (line.isProfit) profitColor(line.amount) else null,
                 showSeparator = index < lines.lastIndex,
                 modifier = line.tag?.let { Modifier.testTag(it) } ?: Modifier,

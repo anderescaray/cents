@@ -3,6 +3,7 @@ package io.github.anderescaray.cents.shared
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -22,6 +23,7 @@ import io.github.anderescaray.cents.ui.components.CentsListSection
 import io.github.anderescaray.cents.ui.components.CentsTextField
 import io.github.anderescaray.cents.ui.components.UndoBanner
 import io.github.anderescaray.cents.ui.theme.CentsDimens
+import io.github.anderescaray.cents.ui.theme.CentsTheme
 import io.github.anderescaray.cents.ui.util.medium
 
 /** Everybody the owner shares anything with, and what stands between them, combined and space by space. */
@@ -44,7 +46,25 @@ internal fun Contacts(
                     val total = book.balancesWith(contact.id).values.sum()
                     CentsListRow(
                         title = contact.name,
-                        subtitle = balanceLabel(total),
+                        subtitle =
+                            when {
+                                total > 0L -> stringResource(R.string.people_owes_me)
+                                total < 0L -> stringResource(R.string.people_i_owe)
+                                else -> stringResource(R.string.sh_square)
+                            },
+                        trailing =
+                            if (total != 0L) {
+                                {
+                                    Text(
+                                        text = displayEuros(if (total > 0L) total else -total),
+                                        style = CentsTheme.typography.title3,
+                                        color = balanceColor(total),
+                                        maxLines = 1,
+                                    )
+                                }
+                            } else {
+                                null
+                            },
                         leading = { CategoryBadge(contact.name, colorOf(contact.id)) },
                         showChevron = true,
                         showSeparator = index != contacts.lastIndex,

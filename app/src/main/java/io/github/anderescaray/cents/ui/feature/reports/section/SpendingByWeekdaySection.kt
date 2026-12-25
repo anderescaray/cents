@@ -251,16 +251,19 @@ internal fun WeekdayColumns(
     val hidden = LocalHideAmounts.current
     val producer = remember { CartesianChartModelProducer() }
 
-    LaunchedEffect(ordered) {
+    // Labels travel in the model's ExtraStore with the series so the axis only ever names the
+    // columns Vico is drawing.
+    LaunchedEffect(ordered, locale) {
+        if (ordered.isEmpty()) return@LaunchedEffect
+        val labels = ordered.map { it.weekday.getDisplayName(JavaTextStyle.SHORT, locale) }
         producer.runTransaction {
             columnModel { series(ordered.map { it.total.minorUnits }) }
+            extras { it[WEEKDAY_LABELS_KEY] = labels }
         }
     }
 
-    val labels =
-        remember(ordered, locale) {
-            ordered.map { it.weekday.getDisplayName(JavaTextStyle.SHORT, locale) }
-        }
+    if (ordered.isEmpty()) return
+
     val labelStyle = TextStyle(color = labelColor, fontSize = AXIS_LABEL_SIZE)
     val startAxisFormatter =
         remember(hidden, locale) {
@@ -284,10 +287,7 @@ internal fun WeekdayColumns(
                 bottomAxis =
                     HorizontalAxis.rememberBottom(
                         label = rememberAxisLabelComponent(style = labelStyle),
-                        valueFormatter =
-                            CartesianValueFormatter { _, value, _ ->
-                                labels.getOrElse(value.toInt()) { "" }
-                            },
+                        valueFormatter = WeekdayBottomAxisFormatter,
                     ),
             ),
         modelProducer = producer,
@@ -326,3 +326,11 @@ private const val WEEKEND_COUNT = 2L
 private const val FADED_ALPHA = 0.35f
 private const val CHEVRON = 16
 private const val OPEN_TURN = 90f
+
+/** The bottom-axis labels, carried in the chart's model beside the columns they name. */
+private val WEEKDAY_LABELS_KEY = ExtraStore.Key<List<String>>()
+
+private val WeekdayBottomAxisFormatter =
+    CartesianValueFormatter { context, value, _ ->
+        safeAxisLabel(context.model.extraStore.getOrNull(WEEKDAY_LABELS_KEY), value)
+    }

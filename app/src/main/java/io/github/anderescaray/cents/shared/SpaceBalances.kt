@@ -1,36 +1,40 @@
 package io.github.anderescaray.cents.shared
 
+import android.content.ClipData
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalClipboard
+import androidx.compose.ui.platform.toClipEntry
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import io.github.anderescaray.cents.R
-import io.github.anderescaray.cents.ui.components.BudgetBar
-import io.github.anderescaray.cents.ui.components.CategoryBadge
-import io.github.anderescaray.cents.ui.components.CentsActionRow
-import io.github.anderescaray.cents.ui.components.CentsButton
-import io.github.anderescaray.cents.ui.components.CentsListRow
+import io.github.anderescaray.cents.ui.components.CentsAlert
+import io.github.anderescaray.cents.ui.components.CentsCard
+import io.github.anderescaray.cents.ui.components.CentsChip
 import io.github.anderescaray.cents.ui.components.CentsListSection
-import io.github.anderescaray.cents.ui.components.CentsRing
-import io.github.anderescaray.cents.ui.components.RingSlice
+import io.github.anderescaray.cents.ui.components.LocalHideAmounts
+import io.github.anderescaray.cents.ui.components.screenMargin
 import io.github.anderescaray.cents.ui.theme.CentsDimens
 import io.github.anderescaray.cents.ui.theme.CentsTheme
 import io.github.anderescaray.cents.ui.util.AmountEntry
-import java.time.LocalDate
+import kotlinx.coroutines.launch
 
-/** Where everybody stands, and the fewest payments that would leave it even. */
+/** What the owner has to pay or be paid, what the others have among them, and where everybody stands. */
 @Composable
 internal fun Balances(
     space: Space,
@@ -38,216 +42,220 @@ internal fun Balances(
     vm: SharedViewModel,
 ) {
     val self = book.selfId
-    var selected by remember { mutableStateOf<Payment?>(null) }
-    val payments = remember(space) { space.payments() }
-    val balances = remember(space) { space.balances() }
+    val mine = remember(book, space.id) { book.totals.dues.filter { it.spaceId == space.id } }
+    val others = remember(space, self) { space.payments().filter { it.from != self && it.to != self } }
+    var paying by rememberSaveable(space.id) { mutableStateOf<String?>(null) }
+    var reminding by rememberSaveable(space.id) { mutableStateOf<String?>(null) }
+    // Held as it was: the sheet itself finds out what became of it.
+    var between by remember(space.id) { mutableStateOf<Payment?>(null) }
     Column(verticalArrangement = Arrangement.spacedBy(CentsDimens.sectionSpacing)) {
-        CentsListSection(
-            header = stringResource(if (payments.isEmpty()) R.string.sh_square else R.string.sh_settle),
-            footer = stringResource(R.string.sh_settle_note).takeIf { payments.isNotEmpty() },
-        ) {
-            payments.forEachIndexed { index, payment ->
-                CentsListRow(
-                    title = space.direction(payment),
-                    value = displayEuros(payment.cents),
-                    onClick = { selected = payment },
-                    showChevron = true,
-                    showSeparator = index != payments.lastIndex,
-                )
-            }
+        if (mine.isEmpty()) {
+            NothingToPay(space, settled = others.isEmpty(), vm)
+        } else {
+            MyPayments(space, mine, { paying = it.key }) { reminding = it.key }
         }
-        CentsListSection(header = stringResource(R.string.sh_balances)) {
-            balances.entries.forEachIndexed { index, (id, amount) ->
-                CentsListRow(
-                    space.members[id].orEmpty(),
-                    value = displayEuros(amount, signed = amount != 0L),
-                    valueColor = balanceColor(amount),
-                    leading = { CategoryBadge(space.members[id], colorOf(id)) },
-                    showSeparator = index != balances.size - 1,
-                )
-            }
-        }
+        if (others.isNotEmpty()) OtherPayments(space, others) { between = it }
+        EverybodysBalance(space, self)
     }
-    selected?.let { payment ->
-        SettleForm(space, payment, self, vm, { selected = null }) { settlement, booking ->
-            vm.record { settle(space.id, settlement, booking) }
-        }
+    paying?.let { key ->
+        // A copy, so that a due that goes while the sheet is open is said to be gone.
+        val due = remember(key) { mine.find { it.key == key } }
+        PaymentSheet(book, listOfNotNull(due), vm, { paying = null }, start = due)
     }
+    mine.find { it.key == reminding }?.let { ReminderSheet(space, it) { reminding = null } }
+    between?.let { GroupPaymentSheet(space, it, vm) { between = null } }
 }
 
+/** The arrow form, for the places with no room for a sentence. */
 @Composable
 internal fun Space.direction(payment: Payment) =
     stringResource(R.string.sh_direction, members[payment.from].orEmpty(), members[payment.to].orEmpty())
 
 @Composable
-internal fun SettleForm(
+private fun MyPayments(
     space: Space,
-    payment: Payment,
-    self: String,
-    vm: SharedViewModel,
-    close: () -> Unit,
-    settle: (SharedExpense, Booking) -> Unit,
+    dues: List<Due>,
+    pay: (Due) -> Unit,
+    remind: (Due) -> Unit,
 ) {
-    var amount by remember(payment) { mutableStateOf(AmountEntry.fromMinorUnits(payment.cents)) }
-    var date by remember { mutableStateOf(LocalDate.now()) }
-    var booking by remember { mutableStateOf<Booking>(Booking.None) }
-    val value = AmountEntry.toMinorUnits(amount)
-    val title = space.direction(payment)
-    Form(stringResource(R.string.sh_settle), close) {
-        Heading(title)
-        AmountField(amount, { amount = it }, stringResource(R.string.sh_amount))
-        DateChip(date) { date = it }
-        if (self == payment.from || self == payment.to) {
-            BookingPicker(vm, value, self == payment.from, date, booking, withCategory = self == payment.from) {
-                booking = it
-            }
-        }
-        CentsButton(
-            stringResource(R.string.sh_paid),
-            {
-                val note = "$title · ${space.name}"
-                val chosen = (booking as? Booking.Record)?.copy(note = note) ?: booking
-                settle(payment.settle(value, self, date), chosen)
-                close()
-            },
-            enabled = value in 1..payment.cents,
-        )
-    }
-}
-
-/** What the group spent and on what, against its own limit and the owner's private ones. */
-@Composable
-@Suppress("UnusedParameter")
-internal fun SpaceReport(
-    space: Space,
-    self: String,
-    vm: SharedViewModel,
-    openExpenses: ((ExpenseFilter) -> Unit)? = null,
-) {
-    var editing by remember { mutableStateOf(false) }
-    val total = remember(space) { space.spent() }
-    val mine = remember(space) { space.spent(self) }
-    val categories = remember(space) { space.byCategory() }
-    val mineLimit = space.local.budgets[""] ?: 0L
-    Column(verticalArrangement = Arrangement.spacedBy(CentsDimens.sectionSpacing)) {
-        CentsListSection {
-            if (total > 0) SpendingRing(space, categories, total)
-            LimitRow(stringResource(R.string.sh_total_title), total, space.budget)
-            LimitRow(stringResource(R.string.sh_mine_title), mine, mineLimit)
-            CentsActionRow(stringResource(R.string.sh_budgets), { editing = true })
-        }
-        if (categories.isNotEmpty()) {
-            CentsListSection(header = stringResource(R.string.sh_by_category)) {
-                categories.forEach { (category, cents) ->
-                    val part = space.spent(self, category)
-                    val limit = space.local.budgets[category].takeIf { category.isNotBlank() } ?: 0L
-                    CentsListRow(
-                        space.categoryName(category).ifBlank { stringResource(R.string.sh_other) },
-                        subtitle =
-                            if (limit > 0) {
-                                stringResource(R.string.sh_share_of, displayEuros(part), displayEuros(limit))
-                            } else {
-                                stringResource(R.string.sh_share, displayEuros(part))
-                            },
-                        value = displayEuros(cents),
-                        leading = { space.CategoryMark(category) },
-                        showSeparator = category != categories.keys.last(),
-                    )
-                }
+    CentsListSection(header = stringResource(R.string.sh_payments_yours)) {
+        dues.forEachIndexed { index, due ->
+            key(due.key) {
+                SharedRow(
+                    title = duePayment(space, due),
+                    amount = displayEuros(due.cents),
+                    amountColor = pendingColor(due.signed),
+                    leading = { PersonBadge(space.members[due.other], due.other) },
+                    showSeparator = false,
+                )
+                DueActions(due, { pay(due) }) { remind(due) }
+                if (index != dues.lastIndex) RowLine()
             }
         }
     }
-    if (editing) LimitsForm(space, categories.keys.filter { it.isNotBlank() }, vm) { editing = false }
 }
 
-internal fun Space.byCategory(): Map<String, Long> =
-    expenses.values
-        .filterNot { it.settlement }
-        .map { it.category }
-        .distinct()
-        .associateWith { spent(category = it) }
-        .filterValues { it != 0L }
-        .entries
-        .sortedByDescending { it.value }
-        .associate { it.toPair() }
-
+/** Under the payment it is about, wrapped and never hidden past an edge. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun SpendingRing(
-    space: Space,
-    categories: Map<String, Long>,
-    total: Long,
+private fun DueActions(
+    due: Due,
+    pay: () -> Unit,
+    remind: () -> Unit,
 ) {
-    val grey = CentsTheme.colors.inactiveIcon
-    Box(Modifier.fillMaxWidth().padding(CentsDimens.spacingL), contentAlignment = Alignment.Center) {
-        CentsRing(
-            slices =
-                categories.filterValues { it > 0 }.map { (id, cents) ->
-                    RingSlice(id, cents.toFloat() / total, space.categories[id]?.let { Color(it.shade) } ?: grey)
-                },
-            modifier = Modifier.size(180.dp),
-        ) { Heading(displayEuros(total)) }
+    FlowRow(
+        Modifier.padding(
+            start = CentsDimens.rowHorizontalPadding,
+            end = CentsDimens.rowHorizontalPadding,
+            bottom = CentsDimens.spacingS,
+        ),
+        horizontalArrangement = Arrangement.spacedBy(CentsDimens.spacingS),
+    ) {
+        if (due.incoming) {
+            CentsChip(
+                stringResource(R.string.sh_payments_register_in),
+                pay,
+                iconRes = R.drawable.ic_shared_collect,
+            )
+            CentsChip(stringResource(R.string.sh_payments_remind), remind)
+        } else {
+            CentsChip(
+                stringResource(R.string.sh_payments_register_out),
+                pay,
+                iconRes = R.drawable.ic_shared_pay,
+            )
+            CopyAmount(due.cents)
+        }
     }
 }
 
+/** The bare figure, as a bank's own form takes it. Not while amounts are hidden. */
 @Composable
-internal fun LimitRow(
-    title: String,
-    spent: Long,
-    limit: Long,
-) {
-    val colors = CentsTheme.colors
-    CentsListRow(
-        title,
-        subtitle =
-            when {
-                limit <= 0 -> null
-                spent > limit -> stringResource(R.string.hh_over, displayEuros(spent - limit))
-                else -> stringResource(R.string.sh_left, displayEuros(limit - spent))
-            },
-        value =
-            if (limit > 0) {
-                stringResource(R.string.hh_progress, displayEuros(spent), displayEuros(limit))
-            } else {
-                displayEuros(spent)
-            },
+private fun CopyAmount(cents: Long) {
+    if (LocalHideAmounts.current) return
+    val clipboard = LocalClipboard.current
+    val scope = rememberCoroutineScope()
+    val label = stringResource(R.string.sh_payments_copy)
+    var copied by remember(cents) { mutableStateOf(false) }
+    CentsChip(if (copied) stringResource(R.string.sh_payments_copied) else label, {
+        val figure = AmountEntry.toTypedText(AmountEntry.fromMinorUnits(cents))
+        scope.launch {
+            clipboard.setClipEntry(ClipData.newPlainText(label, figure).toClipEntry())
+            copied = true
+        }
+    })
+}
+
+@Composable
+private fun RowLine() {
+    Box(
+        Modifier
+            .padding(horizontal = CentsDimens.rowHorizontalPadding)
+            .fillMaxWidth()
+            .height(CentsDimens.separatorThickness)
+            .background(CentsTheme.colors.separator),
     )
-    if (limit > 0) {
-        BudgetBar(
-            fraction = (spent.toFloat() / limit).coerceIn(0f, 1f),
-            color = if (spent > limit) colors.destructive else colors.accent,
-            trackColor = colors.fill,
-            markColor = colors.separator,
-            modifier = Modifier.padding(horizontal = CentsDimens.rowHorizontalPadding),
+}
+
+/** The owner is even. Whether everybody is, is another thing, and is said apart. */
+@Composable
+private fun NothingToPay(
+    space: Space,
+    settled: Boolean,
+    vm: SharedViewModel,
+) {
+    // Kept from when the page was opened: the tick lands for what was paid here, once.
+    var wasSettled by rememberSaveable(space.id) { mutableStateOf(settled) }
+    var archiving by remember { mutableStateOf(false) }
+    CentsCard(Modifier.screenMargin(), contentPadding = NoPadding) {
+        Column(Modifier.padding(CentsDimens.spacingL)) {
+            key(settled) {
+                Settled(
+                    stringResource(if (settled) R.string.sh_visual_all_settled else R.string.sh_payments_you_settled),
+                    stringResource(
+                        if (settled) R.string.sh_payments_settled_note else R.string.sh_payments_others_left,
+                    ),
+                    animate = settled && !wasSettled,
+                )
+            }
+        }
+        if (settled && space.mayBeOver) {
+            RowLine()
+            SharedRow(
+                title = stringResource(R.string.sh_payments_archive),
+                subtitle = stringResource(R.string.sh_payments_archive_note),
+                showSeparator = false,
+                onClick = { archiving = true },
+            )
+        }
+    }
+    if (archiving) {
+        CentsAlert(
+            title = stringResource(R.string.sh_payments_archive),
+            message = stringResource(R.string.sh_confirm_archive),
+            confirmLabel = stringResource(R.string.sh_archive),
+            onConfirm = {
+                archiving = false
+                vm.change(space) { it.local { copy(archived = true) } }
+            },
+            onDismiss = { archiving = false },
+            dismissLabel = stringResource(R.string.action_cancel),
         )
     }
 }
 
-/** The group's limit is everybody's. The owner's own ones stay on this phone. */
 @Composable
-private fun LimitsForm(
+private fun OtherPayments(
     space: Space,
-    categories: List<String>,
-    vm: SharedViewModel,
-    close: () -> Unit,
+    payments: List<Payment>,
+    choose: (Payment) -> Unit,
 ) {
-    var group by remember { mutableStateOf(space.budget.typed()) }
-    var mine by remember { mutableStateOf(space.local.budgets.mapValues { it.value.typed() }) }
-    Form(stringResource(R.string.sh_budgets), close) {
-        Note(stringResource(R.string.sh_group_budget))
-        AmountField(group, { group = it }, stringResource(R.string.sh_amount))
-        Note(stringResource(R.string.sh_my_budget))
-        AmountField(mine[""].orEmpty(), { mine = mine + ("" to it) }, stringResource(R.string.sh_amount))
-        categories.forEach { id ->
-            AmountField(mine[id].orEmpty(), { mine = mine + (id to it) }, space.categoryName(id))
+    CentsListSection(header = stringResource(R.string.sh_payments_others)) {
+        payments.forEachIndexed { index, payment ->
+            SharedRow(
+                title = space.paymentWords(payment),
+                amount = displayEuros(payment.cents),
+                leading = { PersonBadge(space.members[payment.from], payment.from) },
+                showChevron = true,
+                showSeparator = index != payments.lastIndex,
+                onClick = { choose(payment) },
+            )
         }
-        CentsButton(stringResource(R.string.sh_save), {
-            val limits = mine.mapValues { AmountEntry.toMinorUnits(it.value) }.filterValues { it > 0 }
-            vm.change(space) {
-                it.copy(budget = AmountEntry.toMinorUnits(group)).local { copy(budgets = limits) }
-            }
-            close()
-        })
     }
 }
 
-private fun Long.typed() = if (this == 0L) "" else AmountEntry.fromMinorUnits(this)
+/** In words and without a sign: whose way a minus goes is not something to work out. */
+@Composable
+private fun EverybodysBalance(
+    space: Space,
+    self: String,
+) {
+    val balances = remember(space) { space.balances().entries.toList() }
+    val simplified = space.members.size > 2 && space.payments().isNotEmpty()
+    CentsListSection(
+        header = stringResource(R.string.sh_payments_everybody),
+        footer = stringResource(R.string.sh_payments_simplified).takeIf { simplified },
+    ) {
+        balances.forEachIndexed { index, (id, cents) ->
+            val own = id == self
+            SharedRow(
+                title = if (own) stringResource(R.string.sh_payments_you) else space.members[id].orEmpty(),
+                amount = if (cents == 0L) null else displayEuros(if (cents < 0L) -cents else cents),
+                amountLabel =
+                    stringResource(
+                        when {
+                            cents == 0L -> R.string.sh_visual_settled
+                            cents > 0L -> if (own) R.string.sh_visual_owed else R.string.sh_payments_is_owed
+                            else -> if (own) R.string.sh_visual_owe else R.string.sh_payments_owes
+                        },
+                    ),
+                amountColor = pendingColor(cents),
+                leading = { PersonBadge(space.members[id], id) },
+                showSeparator = index != balances.lastIndex,
+            )
+        }
+    }
+}
+
+/** A home goes on after a month is settled. A trip that is even is usually over. */
+private val Space.mayBeOver: Boolean get() = !isHouse && !archived && expenses.isNotEmpty()

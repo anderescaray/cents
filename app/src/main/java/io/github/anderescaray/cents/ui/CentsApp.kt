@@ -18,6 +18,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavDestination
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavGraphBuilder
@@ -31,9 +32,12 @@ import io.github.anderescaray.cents.domain.model.TransactionKind
 import io.github.anderescaray.cents.shared.ShareMovement
 import io.github.anderescaray.cents.shared.SharedRequest
 import io.github.anderescaray.cents.ui.capture.OpenCapturedFromNotification
+import io.github.anderescaray.cents.ui.components.AmountPrivacyViewModel
 import io.github.anderescaray.cents.ui.components.CentsTabBar
 import io.github.anderescaray.cents.ui.components.EaseOutExpo
 import io.github.anderescaray.cents.ui.components.EntryKind
+import io.github.anderescaray.cents.ui.components.LocalHideAmounts
+import io.github.anderescaray.cents.ui.components.LocalToggleHideAmounts
 import io.github.anderescaray.cents.ui.feature.accounts.AccountBalanceScreen
 import io.github.anderescaray.cents.ui.feature.accounts.AccountDetailScreen
 import io.github.anderescaray.cents.ui.feature.accounts.AccountEditScreen
@@ -78,12 +82,11 @@ internal fun CentsApp(
     val backStack by navController.currentBackStack.collectAsState()
     val currentTab = backStack.selectedTab()
     val top = backStack.lastOrNull()?.destination
-    val onForm = top?.isFullScreenForm() == true
     // The capsule comes back only once no form is on screen at all — not the moment one is
     // popped. Shown at the pop, it took its height from a sheet that was still falling, and the
     // sheet jumped up before it went down.
     val visible by navController.visibleEntries.collectAsState()
-    val formOnScreen = onForm || visible.any { it.destination.isFullScreenForm() }
+    val formOnScreen = top?.isFullScreenForm() == true || visible.any { it.destination.isFullScreenForm() }
     // Swiping changes tab only on a tab's own screen: on anything pushed above it, a sideways
     // swipe would leave a half-finished form or a detail without going back through it.
     val onTabRoot = currentTab != null && top?.hasRoute(currentTab.destination::class) == true
@@ -108,7 +111,8 @@ internal fun CentsApp(
 
     val sharing = rememberSharingNavigation { navController.navigate(Destination.Shared) { launchSingleTop = true } }
     OpenShared(sharedRequest, sharing, onSharedOpened)
-    val tabs = sharing.tabs()
+    val privacy: AmountPrivacyViewModel = hiltViewModel()
+    val hideAmounts by privacy.hidden.collectAsStateWithLifecycle()
 
     // Test tags are exposed as resource ids so that the benchmarks, which drive the app from
     // outside its process, can find a tab without depending on the phone's language.
@@ -116,7 +120,11 @@ internal fun CentsApp(
     // opaque edge to edge: a tab change's cross-fade, a sheet's rounded corners. Without it the
     // window showed instead, and a tab change flashed white. The window is the canvas too
     // (themes.xml), for the frames before this one exists.
-    androidx.compose.runtime.CompositionLocalProvider(LocalSharingNavigation provides sharing) {
+    androidx.compose.runtime.CompositionLocalProvider(
+        LocalSharingNavigation provides sharing,
+        LocalHideAmounts provides hideAmounts,
+        LocalToggleHideAmounts provides privacy::toggle,
+    ) {
         Column(
             modifier =
                 Modifier
@@ -140,7 +148,7 @@ internal fun CentsApp(
                 exit = ExitTransition.None,
             ) {
                 CentsTabBar(
-                    items = tabs,
+                    items = sharing.tabs(),
                     selectedKey = currentTab?.name.orEmpty(),
                     onSelect = { key -> navController.selectTab(TopLevelTab.valueOf(key), currentTab) },
                     onAdd = if (sharing.visible) null else ({ navController.openNewMovement(TransactionKind.EXPENSE) }),

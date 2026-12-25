@@ -30,6 +30,7 @@ import androidx.compose.ui.draw.dropShadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.shadow.Shadow
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
@@ -45,8 +46,12 @@ import io.github.anderescaray.cents.domain.model.TransactionKind
 import io.github.anderescaray.cents.shared.JointWaitingCard
 import io.github.anderescaray.cents.shared.SharedGlance
 import io.github.anderescaray.cents.shared.SpaceCard
+import io.github.anderescaray.cents.ui.components.AMOUNT_PRIVACY_BUTTON_TAG
 import io.github.anderescaray.cents.ui.components.CentsCard
+import io.github.anderescaray.cents.ui.components.LocalHideAmounts
+import io.github.anderescaray.cents.ui.components.LocalToggleHideAmounts
 import io.github.anderescaray.cents.ui.components.MoneyFiguresBlock
+import io.github.anderescaray.cents.ui.components.RoundIconButton
 import io.github.anderescaray.cents.ui.components.ScreenHeader
 import io.github.anderescaray.cents.ui.components.SettingsButton
 import io.github.anderescaray.cents.ui.components.arrive
@@ -83,6 +88,7 @@ fun HomeScreen(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val waiting by inbox.uiState.collectAsStateWithLifecycle()
+    val onToggleHideAmounts = LocalToggleHideAmounts.current
     HomeContent(
         state = state,
         inbox = waiting,
@@ -101,6 +107,7 @@ fun HomeScreen(
                     onOpenMovements()
                 },
                 onCreateAccount = onCreateAccount,
+                onToggleHideAmounts = onToggleHideAmounts,
             ),
     )
 }
@@ -116,6 +123,7 @@ internal data class HomeActions(
     val onOpenPending: () -> Unit = {},
     val onOpenCategory: (CategorySpending) -> Unit = {},
     val onCreateAccount: () -> Unit = {},
+    val onToggleHideAmounts: (() -> Unit)? = null,
 )
 
 @Composable
@@ -148,6 +156,8 @@ private fun HomeList(
     topInset: androidx.compose.ui.unit.Dp,
     shared: SharedGlance,
 ) {
+    val onToggleHideAmounts = actions.onToggleHideAmounts ?: LocalToggleHideAmounts.current
+    val showsFigures = state.netWorth != null && state.figures.any
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(top = topInset + CentsDimens.spacingS, bottom = CentsDimens.spacingXl),
@@ -157,11 +167,23 @@ private fun HomeList(
         // what they date, rather than heading a screen that is mostly about recording.
         item(key = "header") {
             ScreenHeader(title = stringResource(R.string.tab_home)) {
+                if (!showsFigures && onToggleHideAmounts != null) {
+                    val hidden = LocalHideAmounts.current
+                    RoundIconButton(
+                        iconRes = if (hidden) R.drawable.ic_eye_off else R.drawable.ic_eye,
+                        contentDescription =
+                            stringResource(
+                                if (hidden) R.string.privacy_show_amounts else R.string.privacy_hide_amounts,
+                            ),
+                        onClick = onToggleHideAmounts,
+                        modifier = Modifier.testTag(AMOUNT_PRIVACY_BUTTON_TAG),
+                    )
+                }
                 SettingsButton(onClick = actions.onOpenSettings)
             }
         }
 
-        moneyFigures(state)
+        moneyFigures(state, onToggleHideAmounts)
 
         item(key = "add") {
             QuickAdd(
@@ -198,7 +220,10 @@ private fun HomeList(
  * The same figures as Wallet, from the same formula, and smaller than the month's: that one is
  * Home's. Only figures here; the way to the portfolio stays on Wallet.
  */
-private fun LazyListScope.moneyFigures(state: HomeUiState) {
+private fun LazyListScope.moneyFigures(
+    state: HomeUiState,
+    onToggleHideAmounts: (() -> Unit)?,
+) {
     val netWorth = state.netWorth ?: return
     if (!state.figures.any) return
     item(key = "figures") {
@@ -207,6 +232,7 @@ private fun LazyListScope.moneyFigures(state: HomeUiState) {
             figures = state.figures,
             totalStyle = CentsTheme.typography.title2,
             splitParts = true,
+            onToggleHideAmounts = onToggleHideAmounts,
             modifier = Modifier.padding(horizontal = CentsDimens.screenMargin).arrive(0),
         )
     }

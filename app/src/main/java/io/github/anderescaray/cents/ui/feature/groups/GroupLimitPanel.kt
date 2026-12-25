@@ -27,10 +27,10 @@ import io.github.anderescaray.cents.ui.components.CentsPickerSheet
 import io.github.anderescaray.cents.ui.components.CentsSheet
 import io.github.anderescaray.cents.ui.components.CentsTextField
 import io.github.anderescaray.cents.ui.components.PickerChoice
+import io.github.anderescaray.cents.ui.components.displayMoney
 import io.github.anderescaray.cents.ui.theme.CentsDimens
 import io.github.anderescaray.cents.ui.theme.CentsTheme
 import io.github.anderescaray.cents.ui.util.AmountEntry
-import io.github.anderescaray.cents.ui.util.MoneyFormatter
 
 private const val ALL = 0L
 
@@ -102,10 +102,10 @@ private fun LimitRow(
         subtitle =
             stringResource(
                 R.string.budget_row_spent,
-                MoneyFormatter.format(spent),
-                MoneyFormatter.format(amount),
+                displayMoney(spent),
+                displayMoney(amount),
             ),
-        value = stringResource(label, MoneyFormatter.format(if (left.isNegative) -left else left)),
+        value = stringResource(label, displayMoney(if (left.isNegative) -left else left)),
         valueColor = if (left.isNegative) CentsTheme.colors.destructiveText else null,
         onClick = onEdit,
     )

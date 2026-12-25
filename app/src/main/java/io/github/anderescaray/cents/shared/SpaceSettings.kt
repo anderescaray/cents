@@ -131,7 +131,7 @@ private fun EndingAlert(
                 Ending.DELETE -> R.string.sh_confirm_delete
             },
         )
-    val owed = space.payments().map { "${space.direction(it)}: ${euros(it.cents)}" }
+    val owed = space.payments().map { "${space.direction(it)}: ${displayEuros(it.cents)}" }
     val pending = if (owed.isEmpty()) emptyList() else listOf(stringResource(R.string.sh_outstanding)) + owed
     CentsAlert(
         title = label,

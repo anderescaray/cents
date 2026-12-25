@@ -206,7 +206,7 @@ internal fun SpaceCard(
         }
         if (joint) {
             Text(
-                euros(space.household.balanceCents),
+                displayEuros(space.household.balanceCents),
                 Modifier.padding(top = CentsDimens.spacingM),
                 style = CentsTheme.typography.title2,
                 color = CentsTheme.colors.label,

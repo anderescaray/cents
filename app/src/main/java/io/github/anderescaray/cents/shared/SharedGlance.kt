@@ -152,7 +152,7 @@ internal fun JointMovementRow(
                 row.words,
             ).filter { it.isNotBlank() }.joinToString("\n"),
         subtitleMaxLines = 3,
-        value = if (change != 0L) euros(change, signed = true) else euros(entry.cents),
+        value = if (change != 0L) displayEuros(change, signed = true) else displayEuros(entry.cents),
         valueColor = if (change > 0) CentsTheme.colors.positiveText else null,
         leading = { if (entry.category.isBlank()) row.space.Mark() else row.space.CategoryMark(entry.category) },
         showSeparator = showSeparator,
@@ -176,7 +176,7 @@ internal fun JointWaitingCard(
             CentsListRow(
                 title = row.words.ifBlank { stringResource(row.entry.kind.label) },
                 subtitle = row.account,
-                value = euros(-row.entry.cents, signed = true),
+                value = displayEuros(-row.entry.cents, signed = true),
                 showChevron = true,
                 showSeparator = categories.isNotEmpty(),
                 onClick = { glance.open(row) },

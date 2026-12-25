@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Privacy mode toggle for hiding displayed money amounts across the app. -->
+    <string name="privacy_hide_amounts">Ocultar cifras</string>
+    <string name="privacy_show_amounts">Mostrar cifras</string>
+    <string name="privacy_amount_hidden">Cifra oculta</string>
+    <string name="privacy_balance_line_description">Línea del saldo. Las cifras están ocultas.</string>
+</resources>

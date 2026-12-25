@@ -151,7 +151,7 @@ private fun LazyListScope.expenses(
         .forEach { (month, rows) ->
             item("month-$month") {
                 val spent = rows.filterNot { it.settlement }.sumOf { if (it.refund) -it.cents else it.cents }
-                CentsListSection(header = "${monthLabel(month)} · ${euros(spent)}") {
+                CentsListSection(header = "${monthLabel(month)} · ${displayEuros(spent)}") {
                     rows.forEachIndexed { index, expense ->
                         ExpenseRow(expense, space, self, vm, last = index == rows.lastIndex)
                     }
@@ -178,11 +178,19 @@ private fun ExpenseRow(
         } else {
             expense.title
         }
-    val part = if (expense.settlement) null else stringResource(R.string.sh_share, euros(expense.shares[self] ?: 0L))
+    val part =
+        if (expense.settlement) {
+            null
+        } else {
+            stringResource(
+                R.string.sh_share,
+                displayEuros(expense.shares[self] ?: 0L),
+            )
+        }
     CentsListRow(
         title = title,
         subtitle = listOfNotNull(expense.day.medium(), payer.takeIf { !expense.settlement }, part).joinToString(" · "),
-        value = euros(if (expense.refund) -expense.cents else expense.cents, signed = expense.refund),
+        value = displayEuros(if (expense.refund) -expense.cents else expense.cents, signed = expense.refund),
         leading = { space.CategoryMark(if (expense.settlement) "→" else expense.category) },
         showSeparator = !last,
         onClick = { choosing = true },
@@ -200,7 +208,7 @@ private fun ExpenseRow(
             }, destructive = true)
         CentsActionSheet(
             title = title,
-            message = euros(expense.cents),
+            message = displayEuros(expense.cents),
             actions = listOfNotNull(edit.takeIf { !expense.settlement }, delete),
             cancelLabel = stringResource(R.string.sh_close),
             onDismiss = { choosing = false },

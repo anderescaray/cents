@@ -31,10 +31,10 @@ import io.github.anderescaray.cents.ui.components.CentsListRow
 import io.github.anderescaray.cents.ui.components.CentsListSection
 import io.github.anderescaray.cents.ui.components.CentsSwipeableRow
 import io.github.anderescaray.cents.ui.components.RoundIconButton
+import io.github.anderescaray.cents.ui.components.displayMoney
 import io.github.anderescaray.cents.ui.components.tappable
 import io.github.anderescaray.cents.ui.theme.CentsDimens
 import io.github.anderescaray.cents.ui.theme.CentsTheme
-import io.github.anderescaray.cents.ui.util.MoneyFormatter
 import io.github.anderescaray.cents.ui.util.relativeLabel
 import java.time.LocalDate
 
@@ -139,7 +139,7 @@ private fun LazyListScope.totalHeader(state: SubscriptionsUiState) {
                 color = CentsTheme.colors.secondaryLabel,
             )
             Text(
-                text = monthly?.let { MoneyFormatter.format(it) } ?: NO_TOTAL,
+                text = monthly?.let { displayMoney(it) } ?: NO_TOTAL,
                 style = CentsTheme.typography.display,
                 color = CentsTheme.colors.label,
                 modifier = Modifier.testTag(MONTHLY_TOTAL_TAG),
@@ -155,7 +155,7 @@ private fun LazyListScope.totalHeader(state: SubscriptionsUiState) {
                             } else {
                                 R.string.subscriptions_total_caption
                             },
-                            MoneyFormatter.format(requireNotNull(state.yearlyOutgoing)),
+                            displayMoney(requireNotNull(state.yearlyOutgoing)),
                         )
                     },
                 style = CentsTheme.typography.footnote,
@@ -301,7 +301,7 @@ private fun RuleRow(
                     )
                 }
             },
-        value = MoneyFormatter.format(rule.amount),
+        value = displayMoney(rule.amount),
         valueColor =
             if (rule.kind == TransactionKind.INCOME) CentsTheme.colors.positiveText else CentsTheme.colors.label,
         showChevron = true,

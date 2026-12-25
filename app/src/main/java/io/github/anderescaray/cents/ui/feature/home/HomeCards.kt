@@ -40,13 +40,14 @@ import io.github.anderescaray.cents.ui.components.CentsChip
 import io.github.anderescaray.cents.ui.components.CentsRing
 import io.github.anderescaray.cents.ui.components.IconBadge
 import io.github.anderescaray.cents.ui.components.RingSlice
+import io.github.anderescaray.cents.ui.components.displayMoney
+import io.github.anderescaray.cents.ui.components.displaySignedMoney
 import io.github.anderescaray.cents.ui.components.movementValueColor
 import io.github.anderescaray.cents.ui.components.tappable
 import io.github.anderescaray.cents.ui.feature.inbox.InboxItem
 import io.github.anderescaray.cents.ui.feature.inbox.inboxChipsTag
 import io.github.anderescaray.cents.ui.theme.CentsDimens
 import io.github.anderescaray.cents.ui.theme.CentsTheme
-import io.github.anderescaray.cents.ui.util.MoneyFormatter
 import io.github.anderescaray.cents.ui.util.relativeLabel
 import io.github.anderescaray.cents.ui.util.weekdayDayMonth
 import java.time.LocalDate
@@ -107,7 +108,7 @@ internal fun InboxCardHeader(
             )
         }
         Text(
-            text = MoneyFormatter.formatSigned(transaction.signedAmount),
+            text = displaySignedMoney(transaction.signedAmount),
             style = CentsTheme.typography.headline,
             color = waiting.details.movementValueColor(),
         )
@@ -286,7 +287,7 @@ internal fun CategoryRow(
             )
         }
         Text(
-            text = MoneyFormatter.format(slice.total),
+            text = displayMoney(slice.total),
             style = CentsTheme.typography.headline,
             color = CentsTheme.colors.label,
         )
@@ -333,13 +334,13 @@ internal fun MonthTotals(state: HomeUiState) {
         Row(horizontalArrangement = Arrangement.spacedBy(CentsDimens.spacingS)) {
             TotalCell(
                 label = stringResource(R.string.home_in),
-                value = MoneyFormatter.format(summary.income),
+                value = displayMoney(summary.income),
                 color = CentsTheme.colors.positiveText,
                 modifier = Modifier.weight(1f),
             )
             TotalCell(
                 label = stringResource(R.string.home_out),
-                value = MoneyFormatter.format(summary.expenses),
+                value = displayMoney(summary.expenses),
                 color = CentsTheme.colors.label,
                 modifier = Modifier.weight(1f),
             )

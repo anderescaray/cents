@@ -6,8 +6,8 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import io.github.anderescaray.cents.R
 import io.github.anderescaray.cents.domain.model.GroupSummary
+import io.github.anderescaray.cents.ui.components.displayMoney
 import io.github.anderescaray.cents.ui.theme.CentsTheme
-import io.github.anderescaray.cents.ui.util.MoneyFormatter
 import io.github.anderescaray.cents.ui.util.medium
 import java.time.LocalDate
 
@@ -20,10 +20,10 @@ import java.time.LocalDate
 @Composable
 internal fun GroupSummary.netSentence(): String =
     when {
-        net.isNegative -> stringResource(R.string.group_cost, MoneyFormatter.format(-net))
+        net.isNegative -> stringResource(R.string.group_cost, displayMoney(-net))
         net.isZero && isEmpty -> stringResource(R.string.group_row_empty)
         net.isZero -> stringResource(R.string.group_even)
-        else -> stringResource(R.string.group_earned, MoneyFormatter.format(net))
+        else -> stringResource(R.string.group_earned, displayMoney(net))
     }
 
 /** Red for what cost, green for what earned, and plain for nothing either way. */

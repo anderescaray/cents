@@ -22,8 +22,9 @@ import io.github.anderescaray.cents.ui.components.CentsLargeTitleScaffold
 import io.github.anderescaray.cents.ui.components.CentsListRow
 import io.github.anderescaray.cents.ui.components.CentsListSection
 import io.github.anderescaray.cents.ui.components.RoundIconButton
+import io.github.anderescaray.cents.ui.components.displayMoney
+import io.github.anderescaray.cents.ui.components.displaySignedMoney
 import io.github.anderescaray.cents.ui.theme.CentsDimens
-import io.github.anderescaray.cents.ui.util.MoneyFormatter
 import io.github.anderescaray.cents.ui.util.medium
 
 /**
@@ -166,8 +167,8 @@ private fun AssetRow(
         title = position.holding.name,
         subtitle = "${assetClassLabel(
             position.holding.assetClass,
-        )} · ${profitText(position.profit, position.profitRatio)}",
-        value = MoneyFormatter.format(position.value),
+        )} · ${displayProfitText(position.profit, position.profitRatio)}",
+        value = displayMoney(position.value),
         showChevron = true,
         showSeparator = showSeparator,
         onClick = onClick,
@@ -188,7 +189,7 @@ private fun LazyListScope.closedOperations(
                 if (sales.isEmpty()) {
                     stringResource(R.string.account_closed_empty)
                 } else {
-                    stringResource(R.string.account_closed_total, MoneyFormatter.formatSigned(account.realised))
+                    stringResource(R.string.account_closed_total, displaySignedMoney(account.realised))
                 },
         ) {
             sales.forEachIndexed { index, sale ->
@@ -212,9 +213,9 @@ private fun SaleRow(
             stringResource(
                 R.string.account_sale_row,
                 sale.trade.date.medium(),
-                MoneyFormatter.format(sale.trade.amount),
+                displayMoney(sale.trade.amount),
             ),
-        value = profitText(sale.result, sale.ratio),
+        value = displayProfitText(sale.result, sale.ratio),
         valueColor = profitColor(sale.result),
         showSeparator = showSeparator,
         onClick = onClick,

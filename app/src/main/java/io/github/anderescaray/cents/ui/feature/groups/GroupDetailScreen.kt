@@ -27,11 +27,11 @@ import io.github.anderescaray.cents.ui.components.CentsBackButton
 import io.github.anderescaray.cents.ui.components.CentsLargeTitleScaffold
 import io.github.anderescaray.cents.ui.components.CentsListRow
 import io.github.anderescaray.cents.ui.components.CentsListSection
+import io.github.anderescaray.cents.ui.components.displayMoney
 import io.github.anderescaray.cents.ui.components.tappable
 import io.github.anderescaray.cents.ui.feature.reports.section.SpendingDonut
 import io.github.anderescaray.cents.ui.theme.CentsDimens
 import io.github.anderescaray.cents.ui.theme.CentsTheme
-import io.github.anderescaray.cents.ui.util.MoneyFormatter
 
 @Composable
 fun GroupDetailScreen(
@@ -157,10 +157,10 @@ private fun LazyListScope.totals(
 ) {
     item(key = "totals") {
         CentsListSection {
-            CentsListRow(title = stringResource(R.string.group_came_in), value = MoneyFormatter.format(summary.income))
+            CentsListRow(title = stringResource(R.string.group_came_in), value = displayMoney(summary.income))
             CentsListRow(
                 title = stringResource(R.string.group_went_out),
-                value = MoneyFormatter.format(summary.expenses),
+                value = displayMoney(summary.expenses),
             )
             val first = summary.firstDate
             val last = summary.lastDate
@@ -201,7 +201,7 @@ private fun LazyListScope.breakdown(
                 CentsListRow(
                     title = slice.name ?: stringResource(R.string.reports_uncategorized),
                     subtitle = stringResource(R.string.reports_share, (slice.share * PERCENT).toInt()),
-                    value = MoneyFormatter.format(slice.total),
+                    value = displayMoney(slice.total),
                     leading = { CategoryBadge(name = slice.name, colorArgb = slice.colorArgb, emoji = slice.emoji) },
                     showChevron = true,
                     showSeparator = index != slices.lastIndex,

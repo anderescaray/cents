@@ -26,9 +26,9 @@ import com.patrykandpatrick.vico.compose.cartesian.Zoom
 import com.patrykandpatrick.vico.compose.cartesian.rememberVicoScrollState
 import com.patrykandpatrick.vico.compose.cartesian.rememberVicoZoomState
 import io.github.anderescaray.cents.domain.model.Money
+import io.github.anderescaray.cents.ui.components.displayMoney
 import io.github.anderescaray.cents.ui.theme.CentsDimens
 import io.github.anderescaray.cents.ui.theme.CentsTheme
-import io.github.anderescaray.cents.ui.util.MoneyFormatter
 import java.text.DecimalFormat
 import java.text.DecimalFormatSymbols
 import java.util.Locale
@@ -105,7 +105,7 @@ internal fun RowScope.StatCell(
             )
         }
         Text(
-            text = MoneyFormatter.format(amount),
+            text = displayMoney(amount),
             style = CentsTheme.typography.headline,
             color = color,
             maxLines = 1,

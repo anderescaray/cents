@@ -25,7 +25,7 @@ import io.github.anderescaray.cents.shared.SharedViewModel
 import io.github.anderescaray.cents.shared.Space
 import io.github.anderescaray.cents.shared.SpaceRules
 import io.github.anderescaray.cents.shared.colorOf
-import io.github.anderescaray.cents.shared.euros
+import io.github.anderescaray.cents.shared.displayEuros
 import io.github.anderescaray.cents.shared.unfiled
 import io.github.anderescaray.cents.ui.components.CategoryBadge
 import io.github.anderescaray.cents.ui.components.CentsActionRow
@@ -54,13 +54,13 @@ internal fun HouseholdPanel(
     val current = house.accounts.firstOrNull { it.id == selected } ?: house.accounts.firstOrNull()
     Column(verticalArrangement = Arrangement.spacedBy(CentsDimens.sectionSpacing)) {
         CentsListSection(
-            header = stringResource(R.string.hh_total) + " · " + euros(house.balanceCents),
+            header = stringResource(R.string.hh_total) + " · " + displayEuros(house.balanceCents),
             footer = stringResource(R.string.hh_start).takeIf { house.accounts.isEmpty() },
         ) {
             house.accounts.forEach { account ->
                 CentsListRow(
                     title = account.name,
-                    value = euros(remember(house, account) { house.balance(account.id) }),
+                    value = displayEuros(remember(house, account) { house.balance(account.id) }),
                     leading = {
                         CategoryBadge(
                             account.name,
@@ -161,7 +161,7 @@ private fun Review(
                             LocalDate.parse(entry.date).medium(),
                             space.members[entry.by].orEmpty(),
                         ).joinToString(" · "),
-                    value = euros(entry.cents),
+                    value = displayEuros(entry.cents),
                 )
             }
             CentsActionRow(stringResource(R.string.hh_same), { vm.combine(space, one, other) }, showSeparator = true)
@@ -178,7 +178,7 @@ private fun Review(
             CentsListRow(
                 title = entry.name.ifBlank { stringResource(entry.kind.label) },
                 subtitle = LocalDate.parse(entry.date).medium(),
-                value = euros(entry.cents),
+                value = displayEuros(entry.cents),
                 showChevron = true,
                 onClick = { filing = entry },
             )
@@ -206,19 +206,19 @@ private fun PotRows(summary: AccountSummary) {
     if (summary.pots.isEmpty()) return
     CentsListRow(
         stringResource(R.string.hh_pots),
-        value = euros(summary.balance - summary.free),
+        value = displayEuros(summary.balance - summary.free),
         showChevron = !expanded,
         onClick = { expanded = !expanded },
     )
     if (summary.free < 0) {
         CentsListRow(
             stringResource(R.string.hh_shortfall),
-            value = euros(-summary.free),
+            value = displayEuros(-summary.free),
             valueColor = CentsTheme.colors.destructiveText,
         )
     }
     if (expanded) {
-        CentsListRow(stringResource(R.string.hh_free), value = euros(summary.free))
+        CentsListRow(stringResource(R.string.hh_free), value = displayEuros(summary.free))
         summary.pots.values.forEach { pot ->
             CentsListRow(
                 pot.name,
@@ -226,9 +226,9 @@ private fun PotRows(summary: AccountSummary) {
                     if (pot.target >
                         0
                     ) {
-                        stringResource(R.string.hh_progress, euros(pot.saved), euros(pot.target))
+                        stringResource(R.string.hh_progress, displayEuros(pot.saved), displayEuros(pot.target))
                     } else {
-                        euros(pot.saved)
+                        displayEuros(pot.saved)
                     },
             )
         }
@@ -248,14 +248,14 @@ private fun MemberRows(scope: HouseContext) {
                     if (position.monthly >
                         0
                     ) {
-                        stringResource(R.string.hh_rate, euros(position.monthly))
+                        stringResource(R.string.hh_rate, displayEuros(position.monthly))
                     } else {
                         null
                     },
                 value =
                     when {
-                        position.credit > 0 -> stringResource(R.string.hh_credit, euros(position.credit))
-                        position.due > 0 -> stringResource(R.string.hh_due, euros(position.due))
+                        position.credit > 0 -> stringResource(R.string.hh_credit, displayEuros(position.credit))
+                        position.due > 0 -> stringResource(R.string.hh_due, displayEuros(position.due))
                         else -> stringResource(R.string.hh_even)
                     },
                 leading = { CategoryBadge(name, colorOf(id)) },
@@ -263,12 +263,12 @@ private fun MemberRows(scope: HouseContext) {
             missed.forEach { (late, cents) ->
                 CentsListRow(
                     stringResource(R.string.hh_missed, monthLabel(late)),
-                    value = euros(cents),
+                    value = displayEuros(cents),
                     valueColor = CentsTheme.colors.destructiveText,
                 )
             }
             if (position.personalDebt != 0L) {
-                CentsListRow(stringResource(R.string.hh_owed), value = euros(position.personalDebt))
+                CentsListRow(stringResource(R.string.hh_owed), value = displayEuros(position.personalDebt))
             }
         }
     }
@@ -300,7 +300,7 @@ private fun ReportRows(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             RoundIconButton(R.drawable.ic_chevron_left, stringResource(R.string.hh_previous), { offset-- })
-            Note(monthLabel(month) + " · " + euros(report.spent))
+            Note(monthLabel(month) + " · " + displayEuros(report.spent))
             RoundIconButton(
                 R.drawable.ic_chevron_right,
                 stringResource(R.string.hh_next),
@@ -326,7 +326,7 @@ private fun ReportRows(
         }
         if (report.groups.isNotEmpty()) {
             CentsListRow(stringResource(R.string.hh_groups), subtitle = stringResource(R.string.hh_groups_note))
-            report.groups.forEach { (name, cents) -> CentsListRow(name, value = euros(cents)) }
+            report.groups.forEach { (name, cents) -> CentsListRow(name, value = displayEuros(cents)) }
         }
     }
 }
@@ -362,7 +362,7 @@ private fun RecentRows(
                         .drop(
                             if (row.name.isBlank()) 1 else 0,
                         ).joinToString(" · "),
-                value = if (change != 0L) euros(change, signed = true) else euros(row.cents),
+                value = if (change != 0L) displayEuros(change, signed = true) else displayEuros(row.cents),
                 valueColor = if (change > 0) CentsTheme.colors.positiveText else null,
                 leading = { space.CategoryMark(row.category) },
                 onClick = { opened = row },

@@ -20,9 +20,9 @@ import androidx.compose.ui.unit.dp
 import io.github.anderescaray.cents.R
 import io.github.anderescaray.cents.domain.model.Money
 import io.github.anderescaray.cents.ui.components.CentsListRow
+import io.github.anderescaray.cents.ui.components.displayMoney
 import io.github.anderescaray.cents.ui.theme.CentsDimens
 import io.github.anderescaray.cents.ui.theme.CentsTheme
-import io.github.anderescaray.cents.ui.util.MoneyFormatter
 import java.time.LocalDate
 
 /**
@@ -58,7 +58,7 @@ internal fun LegendRow(
 ) {
     CentsListRow(
         title = label,
-        value = amount?.let { MoneyFormatter.format(it) },
+        value = amount?.let { displayMoney(it) },
         leading = { Swatch(color) },
         showSeparator = !last,
     )
@@ -74,7 +74,7 @@ internal fun AmountRow(
 ) {
     CentsListRow(
         title = label,
-        value = MoneyFormatter.format(amount),
+        value = displayMoney(amount),
         valueColor = valueColor,
         showSeparator = !last,
     )

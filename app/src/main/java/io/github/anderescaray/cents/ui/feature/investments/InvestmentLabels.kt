@@ -7,6 +7,8 @@ import androidx.compose.ui.res.stringResource
 import io.github.anderescaray.cents.R
 import io.github.anderescaray.cents.domain.model.AssetClass
 import io.github.anderescaray.cents.domain.model.Money
+import io.github.anderescaray.cents.ui.components.HIDDEN_AMOUNT
+import io.github.anderescaray.cents.ui.components.LocalHideAmounts
 import io.github.anderescaray.cents.ui.theme.CentsTheme
 import io.github.anderescaray.cents.ui.util.MoneyFormatter
 import io.github.anderescaray.cents.ui.util.formatLocale
@@ -74,8 +76,16 @@ private const val MINUS = "−"
 fun profitText(
     profit: Money,
     ratio: Double?,
+    hidden: Boolean = false,
 ): String =
     buildString {
-        append(MoneyFormatter.formatSigned(profit))
+        append(if (hidden) HIDDEN_AMOUNT else MoneyFormatter.formatSigned(profit))
         ratio?.let { append(" · ").append(formatReturn(it)) }
     }
+
+/** [profitText] that masks the money amount while keeping the percentage return visible. */
+@Composable
+fun displayProfitText(
+    profit: Money,
+    ratio: Double?,
+): String = profitText(profit = profit, ratio = ratio, hidden = LocalHideAmounts.current)

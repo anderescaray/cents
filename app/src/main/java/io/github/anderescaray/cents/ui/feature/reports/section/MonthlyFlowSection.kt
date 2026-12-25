@@ -54,6 +54,8 @@ import io.github.anderescaray.cents.ui.components.CentsActionRow
 import io.github.anderescaray.cents.ui.components.CentsListRow
 import io.github.anderescaray.cents.ui.components.CentsListSection
 import io.github.anderescaray.cents.ui.components.CentsSegmentedControl
+import io.github.anderescaray.cents.ui.components.HIDDEN_AXIS_LABEL
+import io.github.anderescaray.cents.ui.components.LocalHideAmounts
 import io.github.anderescaray.cents.ui.feature.reports.AmountRow
 import io.github.anderescaray.cents.ui.feature.reports.EmptyChart
 import io.github.anderescaray.cents.ui.feature.reports.LegendRow
@@ -330,6 +332,7 @@ internal fun FlowChart(
     val positive = CentsTheme.colors.positive
     val destructive = CentsTheme.colors.destructive
     val labelColor = CentsTheme.colors.secondaryLabel
+    val hidden = LocalHideAmounts.current
     val locale = formatLocale()
     val buckets = flow.buckets
     val producer = rememberFlowModel(buckets, mode)
@@ -350,6 +353,10 @@ internal fun FlowChart(
     val marker = remember { object : CartesianMarker {} }
     val currentOnSelect by rememberUpdatedState(onSelect)
     val controller = remember { SelectOnTap { currentOnSelect(it) } }
+    val startAxisFormatter =
+        remember(hidden, locale) {
+            CartesianValueFormatter { _, value, _ -> if (hidden) HIDDEN_AXIS_LABEL else axisAmount(value, locale) }
+        }
 
     CartesianChartHost(
         chart =
@@ -358,7 +365,7 @@ internal fun FlowChart(
                 startAxis =
                     VerticalAxis.rememberStart(
                         label = rememberAxisLabelComponent(style = labelStyle),
-                        valueFormatter = CartesianValueFormatter { _, value, _ -> axisAmount(value, locale) },
+                        valueFormatter = startAxisFormatter,
                     ),
                 bottomAxis =
                     HorizontalAxis.rememberBottom(

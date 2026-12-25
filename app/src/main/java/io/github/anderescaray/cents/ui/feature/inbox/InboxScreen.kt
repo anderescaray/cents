@@ -34,11 +34,11 @@ import io.github.anderescaray.cents.ui.components.CentsBackButton
 import io.github.anderescaray.cents.ui.components.CentsLargeTitleScaffold
 import io.github.anderescaray.cents.ui.components.CentsListRow
 import io.github.anderescaray.cents.ui.components.CentsListSection
+import io.github.anderescaray.cents.ui.components.displaySignedMoney
 import io.github.anderescaray.cents.ui.components.movementValueColor
 import io.github.anderescaray.cents.ui.components.tappable
 import io.github.anderescaray.cents.ui.theme.CentsDimens
 import io.github.anderescaray.cents.ui.theme.CentsTheme
-import io.github.anderescaray.cents.ui.util.MoneyFormatter
 import io.github.anderescaray.cents.ui.util.relativeLabel
 
 @Composable
@@ -119,7 +119,7 @@ private fun LazyListScope.inboxItems(
                 CentsListRow(
                     title = transaction.note?.takeIf { it.isNotBlank() } ?: item.details.accountName,
                     subtitle = if (transaction.note.isNullOrBlank()) null else item.details.accountName,
-                    value = MoneyFormatter.formatSigned(transaction.signedAmount),
+                    value = displaySignedMoney(transaction.signedAmount),
                     valueColor = item.details.movementValueColor(),
                     showChevron = true,
                     showSeparator = item.choices.isNotEmpty(),

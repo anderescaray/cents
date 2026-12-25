@@ -13,7 +13,7 @@ import io.github.anderescaray.cents.domain.usecase.IncomeShareUnavailableReason
 import io.github.anderescaray.cents.domain.usecase.SubscriptionTotals
 import io.github.anderescaray.cents.ui.components.CentsListRow
 import io.github.anderescaray.cents.ui.components.CentsListSection
-import io.github.anderescaray.cents.ui.util.MoneyFormatter
+import io.github.anderescaray.cents.ui.components.displayMoney
 import io.github.anderescaray.cents.ui.util.formatLocale
 import java.math.RoundingMode
 import java.text.NumberFormat
@@ -24,7 +24,7 @@ internal fun LazyListScope.subscriptionSummary(totals: SubscriptionTotals) {
         SubscriptionFigure(
             title = stringResource(R.string.subscriptions_committed_title),
             value =
-                totals.committedThisMonth?.let { MoneyFormatter.format(it) }
+                totals.committedThisMonth?.let { displayMoney(it) }
                     ?: stringResource(R.string.subscriptions_figure_unavailable),
             footer =
                 stringResource(

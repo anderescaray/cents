@@ -33,6 +33,8 @@ import io.github.anderescaray.cents.domain.model.ChartPoint
 import io.github.anderescaray.cents.domain.model.ChartScale
 import io.github.anderescaray.cents.ui.components.CentsListSection
 import io.github.anderescaray.cents.ui.components.CentsSegmentedControl
+import io.github.anderescaray.cents.ui.components.HIDDEN_AXIS_LABEL
+import io.github.anderescaray.cents.ui.components.LocalHideAmounts
 import io.github.anderescaray.cents.ui.theme.CentsDimens
 import io.github.anderescaray.cents.ui.theme.CentsTheme
 import io.github.anderescaray.cents.ui.util.formatLocale
@@ -100,6 +102,7 @@ private fun ValueLine(
 ) {
     val accent = CentsTheme.colors.accent
     val labelColor = CentsTheme.colors.secondaryLabel
+    val hidden = LocalHideAmounts.current
     val producer = remember { CartesianChartModelProducer() }
     // The labels go into the model with the series, in one transaction, so the axis only ever
     // names the points the chart is drawing. Kept apart, a new scale's labels reached the axis a
@@ -120,6 +123,10 @@ private fun ValueLine(
             AxisFormat(NumberFormat.getIntegerInstance(formatLocale()), 10.0.pow(digits.coerceAtLeast(0)))
         }
     val labelStyle = TextStyle(color = labelColor, fontSize = AXIS_LABEL_SIZE)
+    val startAxisFormatter =
+        remember(hidden, axis) {
+            CartesianValueFormatter { _, value, _ -> if (hidden) HIDDEN_AXIS_LABEL else axis.format(value) }
+        }
     CartesianChartHost(
         chart =
             rememberCartesianChart(
@@ -136,7 +143,7 @@ private fun ValueLine(
                 startAxis =
                     VerticalAxis.rememberStart(
                         label = rememberAxisLabelComponent(style = labelStyle),
-                        valueFormatter = CartesianValueFormatter { _, value, _ -> axis.format(value) },
+                        valueFormatter = startAxisFormatter,
                     ),
                 bottomAxis =
                     HorizontalAxis.rememberBottom(

@@ -36,10 +36,10 @@ import io.github.anderescaray.cents.ui.components.CentsListRow
 import io.github.anderescaray.cents.ui.components.CentsListSection
 import io.github.anderescaray.cents.ui.components.IconBadge
 import io.github.anderescaray.cents.ui.components.RoundIconButton
+import io.github.anderescaray.cents.ui.components.displayMoney
 import io.github.anderescaray.cents.ui.components.tappable
 import io.github.anderescaray.cents.ui.theme.CentsDimens
 import io.github.anderescaray.cents.ui.theme.CentsTheme
-import io.github.anderescaray.cents.ui.util.MoneyFormatter
 import io.github.anderescaray.cents.ui.util.formatLocale
 import java.time.YearMonth
 import java.time.format.DateTimeFormatter
@@ -127,9 +127,9 @@ internal fun BudgetRow(
             subtitle = row.detail(),
             value =
                 if (row.status == BudgetStatus.OVER) {
-                    stringResource(R.string.budget_row_over, MoneyFormatter.format(-row.remaining))
+                    stringResource(R.string.budget_row_over, displayMoney(-row.remaining))
                 } else {
-                    stringResource(R.string.budget_row_left, MoneyFormatter.format(row.remaining))
+                    stringResource(R.string.budget_row_left, displayMoney(row.remaining))
                 },
             valueColor = if (row.status == BudgetStatus.UNDER) CentsTheme.colors.label else tint,
             leading = {
@@ -162,8 +162,8 @@ internal fun BudgetRow(
 
 @Composable
 private fun BudgetProgress.detail(): String {
-    val spentText = MoneyFormatter.format(spent)
-    val limitText = MoneyFormatter.format(budget.limit)
+    val spentText = displayMoney(spent)
+    val limitText = displayMoney(budget.limit)
     return when {
         committed.isZero -> {
             stringResource(R.string.budget_row_spent, spentText, limitText)
@@ -173,13 +173,13 @@ private fun BudgetProgress.detail(): String {
             stringResource(
                 R.string.budget_row_spent_and_estimated,
                 spentText,
-                MoneyFormatter.format(committed),
+                displayMoney(committed),
                 limitText,
             )
         }
 
         else -> {
-            stringResource(R.string.budget_row_spent_and_coming, spentText, MoneyFormatter.format(committed), limitText)
+            stringResource(R.string.budget_row_spent_and_coming, spentText, displayMoney(committed), limitText)
         }
     }
 }

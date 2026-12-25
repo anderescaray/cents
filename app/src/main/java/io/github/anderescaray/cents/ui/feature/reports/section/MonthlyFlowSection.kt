@@ -71,6 +71,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import java.time.format.DateTimeFormatter
+import java.util.Locale
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.math.roundToInt
@@ -335,16 +336,10 @@ internal fun FlowChart(
     val hidden = LocalHideAmounts.current
     val locale = formatLocale()
     val buckets = flow.buckets
-    val producer = rememberFlowModel(buckets, mode)
+    val producer = rememberFlowModel(buckets, mode, flow.shape.size, locale)
 
     if (buckets.isEmpty()) return
 
-    val size = flow.shape.size
-    val labels =
-        remember(buckets, size) {
-            val formatter = DateTimeFormatter.ofPattern(size.axisPattern(), formatLocale())
-            buckets.map { it.whole.from.format(formatter) }
-        }
     val labelStyle = TextStyle(color = labelColor, fontSize = AXIS_LABEL_SIZE)
     val columns =
         remember(selected, positive, destructive) { FlowColumns(selected, positive, destructive) }
@@ -370,10 +365,7 @@ internal fun FlowChart(
                 bottomAxis =
                     HorizontalAxis.rememberBottom(
                         label = rememberAxisLabelComponent(style = labelStyle),
-                        valueFormatter =
-                            CartesianValueFormatter { _, value, _ ->
-                                labels.getOrElse(value.toInt()) { "" }
-                            },
+                        valueFormatter = FlowBottomAxisFormatter,
                     ),
                 marker = marker,
                 markerController = controller,
@@ -391,10 +383,17 @@ internal fun FlowChart(
 private fun rememberFlowModel(
     buckets: List<FlowBucket>,
     mode: FlowMode,
+    size: FlowBucketSize,
+    locale: Locale,
 ): CartesianChartModelProducer {
     val producer = remember { CartesianChartModelProducer() }
-    LaunchedEffect(buckets, mode) {
+    // Both mode and bottom-axis labels travel in the model's ExtraStore in the same transaction as
+    // the series, so switching bucket size (e.g. Months to Quarters or Years) never leaves Vico
+    // formatting old indices against a shorter Compose-remembered label list.
+    LaunchedEffect(buckets, mode, size, locale) {
         if (buckets.isEmpty()) return@LaunchedEffect
+        val formatter = DateTimeFormatter.ofPattern(size.axisPattern(), locale)
+        val labels = buckets.map { it.whole.from.format(formatter) }
         producer.runTransaction {
             columnModel {
                 when (mode) {
@@ -408,9 +407,10 @@ private fun rememberFlowModel(
                     }
                 }
             }
-            // Carried with the numbers rather than beside them, so the colours can never be
-            // one mode's while the columns are still the other's.
-            extras { it[FLOW_MODE_KEY] = mode }
+            extras {
+                it[FLOW_MODE_KEY] = mode
+                it[FLOW_LABELS_KEY] = labels
+            }
         }
     }
     return producer
@@ -439,7 +439,7 @@ private class FlowColumns(
                 FlowMode.IN_AND_OUT -> entry.seriesIndex == 0
                 FlowMode.SAVED -> entry.y >= 0
             }
-        val isSelected = entry.x.roundToInt() == selected
+        val isSelected = entry.x.isFinite() && entry.x.roundToInt() == selected
         return when {
             isGreen && isSelected -> green
             isGreen -> fadedGreen
@@ -470,7 +470,7 @@ private class SelectOnTap(
         interaction: Interaction,
         targets: List<CartesianMarker.Target>,
     ): Boolean {
-        targets.firstOrNull()?.let { onSelect(it.x.roundToInt()) }
+        targets.firstOrNull()?.takeIf { it.x.isFinite() }?.let { onSelect(it.x.roundToInt()) }
         return false
     }
 }
@@ -501,3 +501,11 @@ private const val CUT_DAY_PATTERN = "d MMM"
 
 /** Which mode the numbers in a chart model were drawn for. */
 private val FLOW_MODE_KEY = ExtraStore.Key<FlowMode>()
+
+/** The bottom-axis labels, carried in the chart's model beside the columns they name. */
+private val FLOW_LABELS_KEY = ExtraStore.Key<List<String>>()
+
+private val FlowBottomAxisFormatter =
+    CartesianValueFormatter { context, value, _ ->
+        safeAxisLabel(context.model.extraStore.getOrNull(FLOW_LABELS_KEY), value)
+    }

@@ -29,6 +29,7 @@ import com.patrykandpatrick.vico.compose.cartesian.layer.rememberLine
 import com.patrykandpatrick.vico.compose.cartesian.layer.rememberLineCartesianLayer
 import com.patrykandpatrick.vico.compose.cartesian.rememberCartesianChart
 import com.patrykandpatrick.vico.compose.common.Fill
+import com.patrykandpatrick.vico.compose.common.data.ExtraStore
 import io.github.anderescaray.cents.R
 import io.github.anderescaray.cents.domain.model.CategoryTrend
 import io.github.anderescaray.cents.domain.model.ReportPeriod
@@ -233,29 +234,30 @@ internal fun TrendLine(
 ) {
     val labelColor = CentsTheme.colors.secondaryLabel
     val hidden = LocalHideAmounts.current
+    val locale = formatLocale()
     val producer = remember { CartesianChartModelProducer() }
 
-    LaunchedEffect(trend) {
+    // Labels travel in the model's ExtraStore with the series so a period or bucket-count change
+    // never asks Vico to format old positions against a shorter label list.
+    LaunchedEffect(trend, locale) {
         if (trend.buckets.isEmpty()) return@LaunchedEffect
+        val formatter =
+            DateTimeFormatter.ofPattern(
+                trend.buckets
+                    .first()
+                    .whole
+                    .labelPattern(),
+                locale,
+            )
+        val labels = trend.buckets.map { it.whole.from.format(formatter) }
         producer.runTransaction {
             lineModel { series(trend.buckets.map { it.total.minorUnits }) }
+            extras { it[TREND_LABELS_KEY] = labels }
         }
     }
 
     if (trend.buckets.isEmpty()) return
 
-    val labels =
-        remember(trend) {
-            val formatter =
-                DateTimeFormatter.ofPattern(
-                    trend.buckets
-                        .first()
-                        .whole
-                        .labelPattern(),
-                    formatLocale(),
-                )
-            trend.buckets.map { it.whole.from.format(formatter) }
-        }
     val labelStyle = TextStyle(color = labelColor, fontSize = AXIS_LABEL_SIZE)
     val startAxisFormatter =
         remember(hidden) {
@@ -282,10 +284,7 @@ internal fun TrendLine(
                 bottomAxis =
                     HorizontalAxis.rememberBottom(
                         label = rememberAxisLabelComponent(style = labelStyle),
-                        valueFormatter =
-                            CartesianValueFormatter { _, value, _ ->
-                                labels.getOrElse(value.toInt()) { "" }
-                            },
+                        valueFormatter = TrendBottomAxisFormatter,
                     ),
             ),
         modelProducer = producer,
@@ -317,3 +316,11 @@ private val AXIS_LABEL_SIZE = 11.sp
 
 /** Cents stores money in minor units; an axis is labelled in whole ones. */
 private const val MINOR_UNITS_PER_UNIT = 100.0
+
+/** The bottom-axis labels, carried in the chart's model beside the points they name. */
+private val TREND_LABELS_KEY = ExtraStore.Key<List<String>>()
+
+private val TrendBottomAxisFormatter =
+    CartesianValueFormatter { context, value, _ ->
+        safeAxisLabel(context.model.extraStore.getOrNull(TREND_LABELS_KEY), value)
+    }

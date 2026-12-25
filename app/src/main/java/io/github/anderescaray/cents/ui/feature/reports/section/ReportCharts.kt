@@ -33,6 +33,7 @@ import java.text.DecimalFormat
 import java.text.DecimalFormatSymbols
 import java.util.Locale
 import kotlin.math.abs
+import kotlin.math.roundToLong
 
 /*
  * What the Reports charts share: they fit the card's width instead of scrolling sideways, label
@@ -46,6 +47,20 @@ internal fun rememberFixedScroll(): VicoScrollState = rememberVicoScrollState(sc
 /** Zoomed to fit its content into the width it is given, and not zoomable by a pinch. */
 @Composable
 internal fun rememberFitZoom(): VicoZoomState = rememberVicoZoomState(zoomEnabled = false, initialZoom = Zoom.Content)
+
+/**
+ * The label for x position [value]. Never blank, because Vico throws on a blank label: a position
+ * outside [labels], which can happen for a frame while the chart animates to a shorter series,
+ * clamps to the nearest label, and missing or blank labels fall back to an en dash.
+ */
+internal fun safeAxisLabel(
+    labels: List<String>?,
+    value: Double,
+): String {
+    if (labels.isNullOrEmpty() || !value.isFinite()) return NO_LABEL
+    val index = value.roundToLong().coerceIn(0L, labels.lastIndex.toLong()).toInt()
+    return labels[index].ifBlank { NO_LABEL }
+}
 
 /**
  * An axis value, in minor units, as a short whole amount: 850, 1.2k, 12k, 1.5M. Minor units on an
@@ -136,3 +151,6 @@ private const val THOUSAND = 1_000.0
 private const val MILLION = 1_000_000.0
 private const val STAT_RADIUS = 14
 private const val DOT = 8
+
+/** What an axis position with no label shows: a space is blank to Vico, so an en dash. */
+private const val NO_LABEL = "–"

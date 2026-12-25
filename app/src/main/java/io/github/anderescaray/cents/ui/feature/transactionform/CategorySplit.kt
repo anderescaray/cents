@@ -81,7 +81,11 @@ private fun AllocationFields(
     val inputs = state.splitInputs
     val parts = state.allocations()
     if (parts.size < 2) {
-        Text(stringResource(R.string.split_choose), style = CentsTheme.typography.footnote)
+        Text(
+            text = stringResource(R.string.split_choose),
+            style = CentsTheme.typography.footnote,
+            color = CentsTheme.colors.secondaryLabel,
+        )
         return
     }
     parts.dropLast(1).forEach { part ->
@@ -91,7 +95,11 @@ private fun AllocationFields(
                 .firstOrNull { it.id == id }
                 ?.name
                 .orEmpty()
-        Text(name, style = CentsTheme.typography.footnote)
+        Text(
+            text = name,
+            style = CentsTheme.typography.footnote,
+            color = CentsTheme.colors.secondaryLabel,
+        )
         CentsTextField(
             value = AmountEntry.toTypedText(inputs.getValue(id)),
             onValueChange = { onChange(inputs + (id to AmountEntry.sanitize(it))) },
@@ -107,7 +115,11 @@ private fun AllocationFields(
             ?.name
             .orEmpty()
     val remainder = MoneyFormatter.format(Money(last.amountMinor, state.currency))
-    Text(stringResource(R.string.split_remainder, name, remainder), style = CentsTheme.typography.body)
+    Text(
+        text = stringResource(R.string.split_remainder, name, remainder),
+        style = CentsTheme.typography.body,
+        color = CentsTheme.colors.label,
+    )
     if (!state.splitValid()) {
         Text(
             text = stringResource(R.string.split_invalid),

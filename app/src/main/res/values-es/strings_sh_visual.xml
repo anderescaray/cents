@@ -1,0 +1,30 @@
+<resources>
+    <string name="sh_visual_owed">Te deben</string>
+    <string name="sh_visual_owe">Debes</string>
+    <string name="sh_visual_settled">Al día</string>
+    <string name="sh_visual_due_in">Te debe %1$s</string>
+    <string name="sh_visual_due_out">Le debes %1$s</string>
+    <string name="sh_visual_net_in">Neto a tu favor %1$s</string>
+    <string name="sh_visual_net_out">Neto en contra %1$s</string>
+    <string name="sh_visual_net_zero">Neto %1$s</string>
+    <string name="sh_visual_all_settled">Todo al día</string>
+    <string name="sh_visual_spoken_in">Te deben %1$s.</string>
+    <string name="sh_visual_spoken_out">Debes %1$s.</string>
+    <string name="sh_visual_spoken_both">Te deben %1$s. Debes %2$s. %3$s.</string>
+    <string name="sh_visual_before">Antes</string>
+    <string name="sh_visual_after">Después</string>
+    <string name="sh_visual_spoken_step">Antes: %1$s. Después: %2$s.</string>
+    <string name="sh_visual_sync_done">Sincronizado</string>
+    <string name="sh_visual_sync_pending">Pendiente de enviar</string>
+    <string name="sh_visual_sync_failed">Sin sincronizar</string>
+    <string name="sh_visual_sync_local">Solo en este dispositivo</string>
+    <string name="sh_visual_sync_lost">Sin acceso al espacio</string>
+    <string name="sh_visual_sync_done_note">Lo que hay aquí está guardado en este móvil y se ha enviado al espacio.</string>
+    <string name="sh_visual_sync_pending_note">Tus cambios están guardados en este móvil, pero aún no se han enviado y los demás no los ven. Se enviarán solos cuando haya conexión.</string>
+    <string name="sh_visual_sync_failed_note">No se ha podido conectar con el espacio. Lo que añadas se guarda en este móvil y se enviará cuando vuelva la conexión. Hasta entonces, aquí pueden faltar cambios de los demás.</string>
+    <string name="sh_visual_sync_local_note">Este espacio está guardado en este móvil y no se comparte con nadie.</string>
+    <string name="sh_visual_sync_lost_note">Este móvil ya no tiene acceso. Se conserva lo que tenía, pero lo que cambies aquí no se enviará a nadie.</string>
+    <string name="sh_visual_sync_explain">Ver explicación</string>
+    <string name="sh_visual_sync_retry">Reintentar</string>
+    <string name="sh_visual_sync_close">Cerrar</string>
+</resources>

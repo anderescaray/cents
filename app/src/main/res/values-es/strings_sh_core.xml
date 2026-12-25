@@ -1,0 +1,5 @@
+<resources>
+    <string name="sh_core_changed">Algo ha cambiado mientras confirmabas y no se ha guardado nada. Revisa las cifras actualizadas y vuelve a confirmar.</string>
+    <string name="sh_core_still_settled">Hay pagos ya registrados que dependen de esto. Borra o cambia primero esos pagos y después este registro.</string>
+    <string name="sh_core_add">Añadir en Compartido</string>
+</resources>

@@ -309,8 +309,8 @@ private fun SplitForm(
             date = movement.date.toString(),
             by = self,
         )
-    ExpenseForm(space, self, null, close, draft, paid = true) { result ->
-        vm.record { share(movement.id, space.id, result.expense) }
+    ExpenseForm(space, self, vm, close, draft, paid = true) { result ->
+        vm.save(space, result.copy(booking = Booking.Existing(movement.id)), close)
     }
 }
 

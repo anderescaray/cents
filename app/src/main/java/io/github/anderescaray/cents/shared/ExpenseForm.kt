@@ -8,6 +8,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.anderescaray.cents.R
 import io.github.anderescaray.cents.domain.model.Frequency
 import io.github.anderescaray.cents.ui.components.CentsButton
@@ -38,7 +39,8 @@ private data class Typing(
     fun expense(
         previous: SharedExpense?,
         self: String,
-    ) = (previous ?: SharedExpense(newId(), title, total, payer, shares, by = self)).copy(
+        id: String,
+    ) = (previous ?: SharedExpense(id, title, total, payer, shares, by = self)).copy(
         title = title.trim(),
         cents = total,
         payer = payer,
@@ -71,12 +73,15 @@ private fun Space.typing(expense: SharedExpense) =
 /**
  * A purchase and how it is shared out. [previous] is one to change, or a draft made from a movement;
  * with [paid] the owner's own bank says what was paid and by whom, and neither can be typed over.
+ *
+ * [save] is asked to write it and to call [close] once it is written: the form never closes itself
+ * on saving, so that nothing typed is lost when it fails.
  */
 @Composable
 internal fun ExpenseForm(
     space: Space,
     self: String,
-    vm: SharedViewModel?,
+    vm: SharedViewModel,
     close: () -> Unit,
     previous: SharedExpense? = null,
     paid: Boolean = false,
@@ -84,7 +89,9 @@ internal fun ExpenseForm(
 ) {
     var now by remember { mutableStateOf(previous?.let(space::typing) ?: space.typing(self)) }
     // A new expense the owner paid is the only one with a movement of theirs still to be found.
-    val books = vm?.takeIf { previous == null && now.payer == self && !now.refund && now.repeats == null }
+    val saving by vm.saving.collectAsStateWithLifecycle()
+    val id = remember { newId() }
+    val books = vm.takeIf { previous == null && now.payer == self && !now.refund && now.repeats == null }
     Form(stringResource(if (previous == null || paid) R.string.sh_expense else R.string.sh_edit_expense), close) {
         if (paid) {
             Heading(euros(now.total))
@@ -108,12 +115,11 @@ internal fun ExpenseForm(
         }
         CentsButton(
             text = stringResource(R.string.sh_save),
-            enabled = now.complete,
+            enabled = now.complete && !saving,
             onClick = {
-                val expense = now.expense(previous, self)
+                val expense = now.expense(previous, self, id)
                 val booking = if (books == null) Booking.None else now.booking.named(expense.title)
                 save(ExpenseDraft(expense, booking, now.repeats.takeIf { !now.refund }))
-                close()
             },
         )
     }

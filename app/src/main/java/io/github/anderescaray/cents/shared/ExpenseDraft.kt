@@ -9,6 +9,8 @@ internal data class ExpenseDraft(
     val booking: Booking = Booking.None,
     /** Set when it is to come round again, which makes it a rule rather than one charge. */
     val repeats: Frequency? = null,
+    /** Whether to offer the same people next time in this space. Null leaves that as it was. */
+    val remember: Boolean? = null,
 )
 
 /** Who takes part and for how much, as it is being typed. */

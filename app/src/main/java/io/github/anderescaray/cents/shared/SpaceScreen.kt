@@ -100,37 +100,8 @@ internal fun SpaceScreen(
     }
     if (settings) SpaceSettings(space, book, vm, { settings = false }, back)
     if (adding) {
-        ExpenseForm(space, book.selfId, vm, { adding = false }) { draft -> vm.saveDraft(space, draft) }
-    }
-}
-
-/** One charge, or the rule for one that comes round. */
-private fun SharedViewModel.saveDraft(
-    space: Space,
-    draft: ExpenseDraft,
-) {
-    val expense = draft.expense
-    if (draft.repeats == null) {
-        record { pay(space.id, expense, draft.booking) }
-    } else {
-        perform {
-            update(space.id) { current ->
-                val (filed, category) = current.withCategory(expense.category)
-                val rule =
-                    SharedRule(
-                        id = expense.id,
-                        title = expense.title,
-                        cents = expense.cents,
-                        payer = expense.payer,
-                        shares = expense.shares,
-                        frequency = draft.repeats,
-                        start = expense.date,
-                        category = category,
-                    )
-                filed.copy(rules = filed.rules + (rule.id to rule))
-            }
-            generate()
-            space.id
+        ExpenseForm(space, book.selfId, vm, { adding = false }) { draft ->
+            vm.save(space, draft) { adding = false }
         }
     }
 }
@@ -216,8 +187,8 @@ private fun ExpenseRow(
     }
     if (editing) {
         val links by vm.links.collectAsStateWithLifecycle()
-        ExpenseForm(space, self, null, { editing = false }, expense, paid = expense.id in links) { draft ->
-            vm.change(space) { it.saveNamed(draft.expense) }
+        ExpenseForm(space, self, vm, { editing = false }, expense, paid = expense.id in links) { draft ->
+            vm.submit({ editing = false }) { edit(space.id, expense, draft.expense) }
         }
     }
     if (deleting) DeleteExpense(space, expense, title, vm) { deleting = false }

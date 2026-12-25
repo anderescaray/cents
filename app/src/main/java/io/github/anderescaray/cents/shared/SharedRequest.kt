@@ -4,4 +4,6 @@ package io.github.anderescaray.cents.shared
 internal data class SharedRequest(
     val space: String? = null,
     val code: String? = null,
+    /** The capsule's add button was tapped while Shared was on screen. */
+    val add: Boolean = false,
 )

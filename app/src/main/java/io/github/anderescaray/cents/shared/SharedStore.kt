@@ -17,6 +17,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -59,6 +60,8 @@ class SharedStore
             combine(dao.observeSpaces(), dao.observeSettings()) { _, _ -> }
                 .map { load() }
                 .map { book -> book.copy(spaces = book.spaces.mapValues { it.value.resolved }) }
+                // Worked out here, off the main thread, and kept with the book.
+                .onEach { it.totals }
                 .flowOn(Dispatchers.IO)
 
         /** The book as it is stored, which is what an edit has to start from. */
@@ -263,7 +266,13 @@ class SharedStore
                     val here = book.spaces.mapValues { it.value.asPerson(book.selfId, recovered.person) }
                     val shared =
                         recovered.spaces.associateWith { id ->
-                            (here[id] ?: Space(id, "", emptyMap())).local { LocalState(linked = true, pinned = pinned) }
+                            (
+                                here[id] ?: Space(
+                                    id,
+                                    "",
+                                    emptyMap(),
+                                )
+                            ).local { LocalState(linked = true, pinned = pinned, favorite = favorite) }
                         }
                     book.copy(selfId = recovered.person, spaces = here + shared)
                 }

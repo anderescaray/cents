@@ -178,7 +178,8 @@ class SharedSplitEditorTest(
         press(R.string.sh_editor_add_person)
         rule.onNodeWithTag(NEW_PERSON_TAG).performTextInput("Marta")
         press(R.string.sh_editor_add)
-        await { trip().members.containsValue("Marta") }
+        // Written first and ticked right after, so what is waited for is what the form says.
+        await { shown(euros(2_000L)) }
         val expense = saved()
         val marta =
             trip()

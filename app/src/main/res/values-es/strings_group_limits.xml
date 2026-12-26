@@ -1,5 +1,4 @@
 <resources>
     <string name="group_limit_title">Mi presupuesto</string>
     <string name="group_limit_amount">Límite de gasto</string>
-    <string name="group_limit_info">Este límite privado cubre toda la duración del grupo, sin reiniciarse cada mes. Solo se guarda en este dispositivo.</string>
 </resources>

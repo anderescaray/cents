@@ -1,6 +1,5 @@
 package io.github.anderescaray.cents.shared
 
-import io.github.anderescaray.cents.domain.model.JointTarget
 import io.github.anderescaray.cents.domain.model.TransactionKind
 import io.github.anderescaray.cents.domain.repository.JointAccounts
 import io.github.anderescaray.cents.domain.repository.JointOption
@@ -29,13 +28,8 @@ class SharedJointAccounts
     ) : JointAccounts {
         override fun observe(): Flow<List<JointOption>> =
             store.data
-                .map { book ->
-                    book.ordered.filter { !it.archived && !it.local.lost }.flatMap { space ->
-                        space.household.accounts.map { account ->
-                            JointOption(JointTarget(space.id, account.id), "${account.name} · ${space.name}")
-                        }
-                    }
-                }.distinctUntilChanged()
+                .map { it.jointOptions() }
+                .distinctUntilChanged()
 
         override suspend fun capture(payment: JointPayment): String {
             val target = payment.target

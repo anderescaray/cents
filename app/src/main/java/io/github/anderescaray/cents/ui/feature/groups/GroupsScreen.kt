@@ -7,6 +7,9 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -47,6 +50,10 @@ internal fun GroupsContent(
     onNewGroup: () -> Unit,
     onOpenGroup: (Long) -> Unit,
 ) {
+    var archivedChosen by rememberSaveable { mutableStateOf(false) }
+    var view by rememberSaveable(stateSaver = ArchiveViewSaver) { mutableStateOf(ArchiveView()) }
+    // The last archived group can be reactivated from its own screen, and the tab goes with it.
+    val showArchived = archivedChosen && state.archived.isNotEmpty()
     CentsLargeTitleScaffold(
         title = stringResource(R.string.groups_title),
         bottomPadding = CentsDimens.sectionSpacing,
@@ -58,52 +65,41 @@ internal fun GroupsContent(
         if (state.isEmpty) {
             emptyState()
         } else {
-            groupRows(state = state, onOpenGroup = onOpenGroup)
+            if (state.archived.isNotEmpty()) {
+                item(key = "shelf") { ShelfControl(showArchived) { archivedChosen = it } }
+            }
+            if (showArchived) {
+                archivedRows(state.archived, view, { view = it }, onOpenGroup)
+            } else {
+                activeRows(state.groups, onOpenGroup)
+            }
         }
     }
 }
 
 private fun LazyListScope.emptyState() {
     item(key = "empty") {
-        CentsListSection(footer = stringResource(R.string.groups_empty_message)) {
+        CentsListSection {
             CentsListRow(title = stringResource(R.string.groups_empty_title), showSeparator = false)
         }
     }
 }
 
-/**
- * One row per group: its name, when it happened and how many movements, and what it came to as a
- * sentence rather than a signed number — the question this screen answers is *what did it cost*.
- */
-private fun LazyListScope.groupRows(
-    state: GroupsUiState,
+private fun LazyListScope.activeRows(
+    groups: List<GroupSummary>,
     onOpenGroup: (Long) -> Unit,
-) {
-    if (state.groups.isNotEmpty()) {
-        item(key = "groups") {
-            CentsListSection(footer = stringResource(R.string.groups_footer)) {
-                GroupRows(state.groups, onOpenGroup, Modifier.testTag(GROUP_ROW_TAG))
-            }
+) = item(key = "groups") {
+    CentsListSection {
+        if (groups.isEmpty()) {
+            CentsListRow(title = stringResource(R.string.groups_empty_title), showSeparator = false)
         }
-    }
-    // Apart and below, as archived accounts and categories are: kept, with their totals, and
-    // reactivated from their editor. With none on offer, the list's own footer moves here.
-    if (state.archived.isNotEmpty()) {
-        item(key = "archived") {
-            val archivedFooter = stringResource(R.string.groups_archived_footer)
-            val listFooter = stringResource(R.string.groups_footer)
-            CentsListSection(
-                header = stringResource(R.string.groups_archived_header),
-                footer = if (state.groups.isEmpty()) "$archivedFooter $listFooter" else archivedFooter,
-            ) {
-                GroupRows(state.archived, onOpenGroup, Modifier.testTag(ARCHIVED_GROUP_ROW_TAG))
-            }
-        }
+        GroupRows(groups, onOpenGroup, Modifier.testTag(GROUP_ROW_TAG))
     }
 }
 
+/** Its name, when it was and what it came to. The rest is on its own screen. */
 @Composable
-private fun GroupRows(
+internal fun GroupRows(
     groups: List<GroupSummary>,
     onOpenGroup: (Long) -> Unit,
     modifier: Modifier,
@@ -112,7 +108,7 @@ private fun GroupRows(
         CentsListRow(
             title = summary.group.name,
             subtitle = summary.subtitle(),
-            value = if (summary.isEmpty) null else summary.netSentence(),
+            value = if (summary.isEmpty) null else summary.netAmount(),
             valueColor = summary.netColor(),
             showChevron = true,
             showSeparator = index != groups.lastIndex,

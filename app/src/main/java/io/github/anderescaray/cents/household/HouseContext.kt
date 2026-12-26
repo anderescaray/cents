@@ -140,11 +140,10 @@ private fun HouseContext.missing(kind: HouseKind): Int? =
 private fun HouseEntry.complete(
     raw: String,
     limit: Long,
-    repeats: Frequency?,
 ): Boolean =
     validAmount(kind, raw, this, cents) && cents <= limit &&
-        (kind !in categorized || category.isNotBlank()) &&
-        (repeats == null || name.isNotBlank())
+        // A limit is for one category. Anything spent can wait for its own.
+        (kind != HouseKind.BUDGET || category.isNotBlank())
 
 @Composable
 private fun OperationForm(
@@ -174,12 +173,21 @@ private fun OperationForm(
     val own = kind in booked && entry.memberId == scope.selfId
     if (own) {
         val day = LocalDate.parse(entry.date)
-        BookingPicker(vm, entry.cents, paying = kind != HouseKind.REFUND, day, booking) { booking = it }
+        BookingPicker(
+            vm,
+            entry.cents,
+            paying = kind != HouseKind.REFUND,
+            day,
+            booking,
+        ) { picked, _ -> booking = picked }
     }
-    val note = "${stringResource(kind.label)} · ${scope.space.name}"
-    SaveEntry(kind, entry.complete(raw, limit, repeats)) {
+    val label = stringResource(kind.label)
+    val note = "$label · ${scope.space.name}"
+    SaveEntry(kind, entry.complete(raw, limit)) {
         val named = (booking as? Booking.Record)?.copy(note = note) ?: booking
-        submit(HouseDraft(entry, if (own) named else Booking.None, repeats))
+        // What comes round is listed by its name.
+        val called = if (repeats == null) entry.name else entry.name.ifBlank { entry.category.ifBlank { label } }
+        submit(HouseDraft(entry.copy(name = called), if (own) named else Booking.None, repeats))
     }
 }
 

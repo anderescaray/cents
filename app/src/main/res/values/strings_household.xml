@@ -36,6 +36,8 @@
   <string name="hh_history">Account history</string>
   <string name="hh_delete">Delete entry</string>
   <string name="hh_delete_warning">This affects everyone in the space.</string>
+  <string name="hh_delete_account">Delete account</string>
+  <string name="hh_delete_account_warning">It goes for everyone in the space, with its movements, contributions and pots. Your own movements stay.</string>
   <string name="hh_more">Show more</string>
   <string name="hh_account_name">Account name</string>
   <string name="hh_opening">Opening balance (€)</string>
@@ -70,7 +72,7 @@
   <string name="hh_same">It is the same purchase</string>
   <string name="hh_same_note">If it is, one of them is removed.</string>
   <string name="hh_same_title">Is this one purchase?</string>
-  <string name="hh_start">Add the account you share and what is in it today.</string>
+  <string name="hh_no_account">There is no joint account</string>
   <string name="hh_unfiled">To categorize</string>
   <string name="hh_reminder">Today is the day to put in %1$s.</string>
 </resources>

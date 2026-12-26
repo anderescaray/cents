@@ -35,11 +35,13 @@ import androidx.navigation.compose.composable
 import dagger.hilt.android.lifecycle.HiltViewModel
 import io.github.anderescaray.cents.R
 import io.github.anderescaray.cents.domain.model.Money
+import io.github.anderescaray.cents.domain.model.TransactionKind
 import io.github.anderescaray.cents.shared.SharedRequest
 import io.github.anderescaray.cents.shared.SharedScreen
 import io.github.anderescaray.cents.shared.SharedStore
 import io.github.anderescaray.cents.shared.Space
 import io.github.anderescaray.cents.shared.WithShared
+import io.github.anderescaray.cents.shared.joint
 import io.github.anderescaray.cents.ui.components.CentsAlert
 import io.github.anderescaray.cents.ui.components.CentsListRow
 import io.github.anderescaray.cents.ui.components.CentsListSection
@@ -68,11 +70,18 @@ internal data class SharingNavigation(
     /** Where Shared should open next, set from anywhere and cleared once it has. */
     val request: SharedRequest? = null,
     val ask: (SharedRequest?) -> Unit = {},
+    /** The owner's own new movement, which the capsule's add button always leads to in the end. */
+    val newMovement: () -> Unit = {},
 ) {
     fun openSpace(id: String) {
         ask(SharedRequest(space = id))
         open()
     }
+
+    /** What the capsule's add button does: on Shared it adds there, everywhere else a movement. */
+    fun add(onShared: Boolean) = if (onShared) ask(SharedRequest(add = true)) else newMovement()
+
+    fun addLabel(onShared: Boolean) = if (onShared) R.string.sh_core_add else R.string.action_add_movement
 }
 
 internal val LocalSharingNavigation = compositionLocalOf { SharingNavigation() }
@@ -116,6 +125,7 @@ internal fun rememberSharingNavigation(navController: NavHostController): Sharin
         },
         request = request,
         ask = { request = it },
+        newMovement = { navController.openNewMovement(TransactionKind.EXPENSE) },
     )
 }
 
@@ -147,14 +157,10 @@ internal class SharedWalletModel
     constructor(
         store: SharedStore,
     ) : ViewModel() {
-        /** What the owner owes across every space. What they are owed never hides it. */
-        val owed =
-            store.data.map { book ->
-                val open = book.spaces.values.filter { !it.archived }
-                open.sumOf { (-(it.balances()[book.selfId] ?: 0L)).coerceAtLeast(0L) }
-            }
+        /** What the owner owes everywhere, as Shared says it. What they are owed never hides it. */
+        val owed = store.data.map { it.totals.pending.outgoing }
 
-        val households = store.data.map { book -> book.spaces.values.filter { !it.archived && it.isHouse } }
+        val households = store.data.map { book -> book.spaces.values.filter { !it.archived && it.joint } }
     }
 
 internal data class SharedWalletState(

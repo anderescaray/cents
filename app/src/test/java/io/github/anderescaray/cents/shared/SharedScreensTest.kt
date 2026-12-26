@@ -8,6 +8,7 @@ import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onLast
@@ -171,19 +172,15 @@ class SharedScreensTest(
         composeRule.onNodeWithText(text(R.string.sh_expense)).performClick()
         composeRule.onAllNodes(hasSetTextAction()).onFirst().performTextInput("40")
         composeRule.onNodeWithTag(EXPENSE_TITLE_TAG).performTextInput("Dinner")
-        composeRule
-            .onAllNodesWithText(text(R.string.sh_save))
-            .onFirst()
-            .performScrollTo()
-            .performClick()
+        composeRule.onNodeWithText(text(R.string.sh_editor_save)).performClick()
         composeRule.waitUntil(TIMEOUT) { space().expenses.isNotEmpty() }
 
         assertEquals(mapOf(self to 2_000L, "bea" to -2_000L), space().balances())
         composeRule.waitUntil(TIMEOUT) {
-            composeRule.onAllNodesWithText("Dinner", substring = true).fetchSemanticsNodes().isNotEmpty()
+            composeRule.onAllNodesWithContentDescription("Dinner", substring = true).fetchSemanticsNodes().isNotEmpty()
         }
-        composeRule.onNodeWithText(text(R.string.sh_balances)).performClick()
-        val debt = text(R.string.sh_direction, "Bea", "Ana")
+        composeRule.onNodeWithText(text(R.string.sh_detail_page_balances)).performClick()
+        val debt = text(R.string.sh_payments_pays_you, "Bea")
         composeRule.onAllNodesWithText(debt, substring = true).onFirst().assertExists()
     }
 

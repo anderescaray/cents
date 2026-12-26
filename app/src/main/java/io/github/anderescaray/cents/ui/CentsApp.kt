@@ -32,6 +32,7 @@ import io.github.anderescaray.cents.R
 import io.github.anderescaray.cents.domain.model.TransactionKind
 import io.github.anderescaray.cents.shared.ShareMovement
 import io.github.anderescaray.cents.shared.SharedRequest
+import io.github.anderescaray.cents.shared.rememberFormSharing
 import io.github.anderescaray.cents.ui.capture.OpenCapturedFromNotification
 import io.github.anderescaray.cents.ui.components.AmountPrivacyViewModel
 import io.github.anderescaray.cents.ui.components.CentsTabBar
@@ -92,6 +93,7 @@ internal fun CentsApp(
     val formOnScreen = top?.isFullScreenForm() == true || visible.any { it.destination.isFullScreenForm() }
     // Swiping changes tab only on a tab's own screen: on anything pushed above it, a sideways
     // swipe would leave a half-finished form or a detail without going back through it.
+    val onShared = top?.hasRoute(Destination.Shared::class) == true
     val onTabRoot = currentTab != null && top?.hasRoute(currentTab.destination::class) == true
 
     // Before anything is drawn from the database: whatever repeats has to be in it first, or
@@ -139,8 +141,9 @@ internal fun CentsApp(
                     items = sharing.tabs(),
                     selectedKey = currentTab?.name.orEmpty(),
                     onSelect = { key -> navController.selectTab(TopLevelTab.valueOf(key), currentTab) },
-                    onAdd = { navController.openNewMovement(TransactionKind.EXPENSE) },
-                    addLabel = stringResource(R.string.action_add_movement),
+                    // On Shared it adds there, and still offers a movement of the owner's own.
+                    onAdd = { sharing.add(onShared) },
+                    addLabel = stringResource(sharing.addLabel(onShared)),
                 )
             }
         }
@@ -237,6 +240,12 @@ private fun NavGraphBuilder.transactionRoutes(navController: NavHostController) 
     transactionListRoute(navController)
     composable<Destination.TransactionForm> { entry ->
         TransactionFormScreen(
+            sharing =
+                rememberFormSharing { saved ->
+                    navController.navigate(Destination.TransactionForm(transactionId = saved, share = true)) {
+                        popUpTo<Destination.TransactionForm> { inclusive = true }
+                    }
+                },
             shareExpense = { saved -> ShareMovement(saved, open = entry.toRoute<Destination.TransactionForm>().share) },
             onDone = { navController.popBackStack() },
             // Straight to the editor: with nothing to pick from, the list would be one

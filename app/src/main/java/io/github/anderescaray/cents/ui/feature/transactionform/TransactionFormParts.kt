@@ -36,6 +36,7 @@ import androidx.compose.ui.unit.dp
 import io.github.anderescaray.cents.R
 import io.github.anderescaray.cents.domain.model.CategoryKind
 import io.github.anderescaray.cents.domain.model.TransactionKind
+import io.github.anderescaray.cents.domain.repository.JointOption
 import io.github.anderescaray.cents.ui.components.CategoryBadge
 import io.github.anderescaray.cents.ui.components.CentsActionSheet
 import io.github.anderescaray.cents.ui.components.CentsChip
@@ -177,6 +178,7 @@ internal fun DetailChips(
     state: TransactionFormUiState,
     onDate: () -> Unit,
     onGroup: () -> Unit,
+    onShare: (() -> Unit)?,
 ) {
     FlowRow(
         modifier = Modifier.padding(horizontal = CentsDimens.screenMargin),
@@ -202,6 +204,14 @@ internal fun DetailChips(
             selected = state.selectedGroupId != null,
             onClick = onGroup,
         )
+        if (onShare != null) {
+            CentsChip(
+                label = stringResource(R.string.form_share),
+                iconRes = R.drawable.ic_shared_people,
+                selected = state.sharing,
+                onClick = onShare,
+            )
+        }
     }
 }
 
@@ -318,9 +328,11 @@ internal fun AccountSheet(
     viewModel: TransactionFormViewModel,
     onCreateAccount: () -> Unit,
     onCloseSheet: () -> Unit,
+    jointAccounts: List<JointOption>,
+    onJoint: (JointOption) -> Unit,
 ) {
     val choices =
-        remember(state.accounts) {
+        remember(state.accounts, jointAccounts) {
             state.accounts.map {
                 PickerChoice(
                     it.id,
@@ -328,7 +340,11 @@ internal fun AccountSheet(
                     colorArgb = it.colorArgb,
                     iconRes = R.drawable.ic_wallet,
                 )
-            }
+            } +
+                // Joint accounts are not among the owner's, so they go by their place, below zero.
+                jointAccounts.mapIndexed { index, joint ->
+                    PickerChoice(-1L - index, joint.name, iconRes = R.drawable.ic_shared_people)
+                }
         }
     val newLabel = stringResource(R.string.form_account_new)
     CentsPickerSheet(
@@ -336,7 +352,7 @@ internal fun AccountSheet(
         choices = choices,
         selectedId = state.selectedAccountId,
         onChoose = { id ->
-            viewModel.selectAccount(id)
+            if (id < 0) onJoint(jointAccounts[(-1L - id).toInt()]) else viewModel.selectAccount(id)
             onCloseSheet()
         },
         onDismiss = onCloseSheet,

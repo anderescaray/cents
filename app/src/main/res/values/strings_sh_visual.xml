@@ -1,0 +1,30 @@
+<resources>
+    <string name="sh_visual_owed">You are owed</string>
+    <string name="sh_visual_owe">You owe</string>
+    <string name="sh_visual_settled">Settled</string>
+    <string name="sh_visual_due_in">Owes you %1$s</string>
+    <string name="sh_visual_due_out">You owe %1$s</string>
+    <string name="sh_visual_net_in">Net %1$s in your favour</string>
+    <string name="sh_visual_net_out">Net %1$s against you</string>
+    <string name="sh_visual_net_zero">Net %1$s</string>
+    <string name="sh_visual_all_settled">All settled</string>
+    <string name="sh_visual_spoken_in">You are owed %1$s.</string>
+    <string name="sh_visual_spoken_out">You owe %1$s.</string>
+    <string name="sh_visual_spoken_both">You are owed %1$s. You owe %2$s. %3$s.</string>
+    <string name="sh_visual_before">Before</string>
+    <string name="sh_visual_after">After</string>
+    <string name="sh_visual_spoken_step">Before: %1$s. After: %2$s.</string>
+    <string name="sh_visual_sync_done">Synced</string>
+    <string name="sh_visual_sync_pending">Waiting to be sent</string>
+    <string name="sh_visual_sync_failed">Not synced</string>
+    <string name="sh_visual_sync_local">Only on this device</string>
+    <string name="sh_visual_sync_lost">No access to the space</string>
+    <string name="sh_visual_sync_done_note">What is here is saved on this phone and has been sent to the space.</string>
+    <string name="sh_visual_sync_pending_note">Your changes are saved on this phone but have not been sent yet, so the others cannot see them. They are sent on their own when there is a connection.</string>
+    <string name="sh_visual_sync_failed_note">The space could not be reached. Everything you add is saved on this phone and is sent when the connection returns. Until then, what the others change may be missing here.</string>
+    <string name="sh_visual_sync_local_note">This space is saved on this phone and is not shared with anyone.</string>
+    <string name="sh_visual_sync_lost_note">This phone no longer has access. What it had is kept, but what you change here is not sent to anyone.</string>
+    <string name="sh_visual_sync_explain">Explain</string>
+    <string name="sh_visual_sync_retry">Try again</string>
+    <string name="sh_visual_sync_close">Close</string>
+</resources>

@@ -99,14 +99,15 @@ internal class SpacePlace(
                         place.jointReport,
                     )
                 },
-                restore = { (page, filter, account, jointReport) ->
+                restore = { saved ->
+                    val (page, filter, account) = saved
                     SpacePlace(
                         list,
                         (page as String?)?.let(SpacePage::valueOf),
                         filter?.let(ExpenseFilterSaver::restore) ?: ExpenseFilter(),
                     ).also {
                         it.account = account as String
-                        it.jointReport = jointReport as Boolean
+                        it.jointReport = saved.last() as Boolean
                     }
                 },
             )

@@ -54,7 +54,10 @@ internal fun ExpenseForm(
     elsewhere: (() -> Unit)? = null,
     /** What somebody else wrote meanwhile is what the form starts from now. */
     onLatest: () -> Unit = {},
-    fund: String? = space.household.accounts.firstOrNull()?.id,
+    fund: String? =
+        space.household.accounts
+            .firstOrNull()
+            ?.id,
     save: (ExpenseDraft) -> Unit,
 ) {
     val book by vm.book.collectAsStateWithLifecycle()

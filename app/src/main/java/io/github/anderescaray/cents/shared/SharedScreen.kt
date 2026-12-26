@@ -204,7 +204,14 @@ private fun Adding(
         AddSheet(space, at.people, spaces, vm.configured, actions) { at.adding = false }
     }
     book.spaces[at.expenseIn]?.let {
-        val fund = if (space == null) it.household.accounts.firstOrNull()?.id else place.fund(it)
+        val fund =
+            if (space == null) {
+                it.household.accounts
+                    .firstOrNull()
+                    ?.id
+            } else {
+                place.fund(it)
+            }
         NewExpense(it, book, vm, onJoint, fund) { at.expenseIn = null }
     }
     val joint = at.joint?.let(HouseKind::valueOf)

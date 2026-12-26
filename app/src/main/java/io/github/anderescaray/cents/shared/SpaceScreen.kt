@@ -89,7 +89,7 @@ internal fun SpaceScreen(
     }
     if (settings) SpaceSettings(space, book, vm, { settings = false }, back)
     if (filtering) FilterSheet(space, place.filter, { place.filter = it }) { filtering = false }
-    if (adding) NewExpense(space, book, vm) { adding = false }
+    if (adding) NewExpense(space, book, vm, { place.turn(space, SpacePage.ACCOUNT) }) { adding = false }
     opened?.let { id ->
         val record = space.expenses[id]
         if (record == null) opened = null else RecordDetailSheet(space, record, book, vm) { opened = null }
@@ -102,8 +102,15 @@ internal fun NewExpense(
     space: Space,
     book: SharedBook,
     vm: SharedViewModel,
+    /** It came out of a joint account, whose page is where it is listed. */
+    onJoint: () -> Unit,
     close: () -> Unit,
-) = ExpenseForm(space, book.selfId, vm, close) { draft -> vm.save(space, draft, close) }
+) = ExpenseForm(space, book.selfId, vm, close) { draft ->
+    vm.save(space, draft) {
+        if (draft.joint != null) onJoint()
+        close()
+    }
+}
 
 /** What the page of expenses can open. */
 private class ExpenseTools(

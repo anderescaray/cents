@@ -203,14 +203,16 @@ internal fun EditorDetails(
         RowLine(Modifier)
         if (!fixed) DateRow(now.day) { edit { copy(date = it.toString()) } }
         if (!fixed) {
-            if (fresh && !now.refund) RepeatRow(now.repeats) { edit { repeating(it) } }
-            TickRow(
-                stringResource(R.string.sh_editor_refund),
-                now.refund,
-                separator = fresh && !space.direct,
-            ) { edit { copy(refund = it, repeats = null) } }
+            if (fresh && (!now.refund || now.joint != null)) RepeatRow(now.repeats) { edit { repeating(it) } }
+            if (now.joint == null) {
+                TickRow(
+                    stringResource(R.string.sh_editor_refund),
+                    now.refund,
+                    separator = fresh && !space.direct,
+                ) { edit { copy(refund = it, repeats = null) } }
+            }
         }
-        if (fresh && !space.direct) {
+        if (fresh && !space.direct && now.joint == null) {
             TickRow(stringResource(R.string.sh_editor_remember), now.remember, separator = false) {
                 edit { copy(remember = it) }
             }

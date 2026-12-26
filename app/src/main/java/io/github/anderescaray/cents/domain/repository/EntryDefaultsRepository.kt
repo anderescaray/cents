@@ -1,6 +1,7 @@
 package io.github.anderescaray.cents.domain.repository
 
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flowOf
 
 /**
  * What the movement form remembers from one movement to the next: the account the last one went
@@ -19,4 +20,11 @@ interface EntryDefaultsRepository {
      * so the form closes without waiting on a file; never throws, since losing it costs one tap.
      */
     fun rememberLastAccount(accountId: Long)
+
+    /** Nothing is remembered. */
+    object None : EntryDefaultsRepository {
+        override fun observeLastAccountId(): Flow<Long?> = flowOf(null)
+
+        override fun rememberLastAccount(accountId: Long) = Unit
+    }
 }

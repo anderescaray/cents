@@ -11,7 +11,10 @@ import io.github.anderescaray.cents.domain.model.Frequency
 import io.github.anderescaray.cents.domain.model.takesIncomeAndExpenses
 import io.github.anderescaray.cents.domain.repository.AccountRepository
 import io.github.anderescaray.cents.domain.repository.CategoryRepository
+import io.github.anderescaray.cents.domain.repository.EntryDefaultsRepository
 import io.github.anderescaray.cents.family.FamilySharing
+import io.github.anderescaray.cents.household.HouseEntry
+import io.github.anderescaray.cents.household.HouseKind
 import io.github.anderescaray.cents.sharedsync.InvalidCode
 import io.github.anderescaray.cents.sharedsync.SyncRefused
 import io.github.anderescaray.cents.ui.filter.TransactionFilterStore
@@ -22,6 +25,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -46,6 +50,7 @@ class SharedViewModel
         accountRepository: AccountRepository,
         categoryRepository: CategoryRepository,
         private val filters: TransactionFilterStore = TransactionFilterStore(),
+        entryDefaults: EntryDefaultsRepository = EntryDefaultsRepository.None,
     ) : ViewModel() {
         val configured get() = store.configured
         val error = MutableStateFlow<Int?>(null)
@@ -60,6 +65,12 @@ class SharedViewModel
                 .observeAccounts()
                 .map { all -> all.filter { it.takesIncomeAndExpenses && it.currency == "EUR" } }
                 .held()
+
+        /** The account of the owner's that what they pay starts on: the last one used, or the first. */
+        internal val usualAccount: StateFlow<Long?> =
+            combine(accounts, entryDefaults.observeLastAccountId()) { all, last ->
+                (all.find { it.id == last } ?: all.firstOrNull())?.id
+            }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(UNDO_WINDOW), null)
         val categories: StateFlow<List<Category>> =
             categoryRepository
                 .observeAllCategories()
@@ -175,16 +186,22 @@ class SharedViewModel
             }
             val known = store.load().spaces.getValue(space.id)
             when {
-                expense.id in known.expenses || expense.id in known.rules -> Unit
-                draft.repeats == null -> ledger.pay(space.id, expense, draft.booking)
-                else -> repeat(space.id, expense, draft.repeats)
+                expense.id in known.recordNames || expense.id in known.rules -> Unit
+                draft.repeats != null -> repeat(space.id, expense, draft.repeats, draft.joint)
+                draft.joint != null -> ledger.spendJointly(space.id, expense.from(draft.joint))
+                else -> ledger.pay(space.id, expense, draft.booking)
             }
         }
+
+        /** The same purchase, as something the joint account [account] paid. */
+        private fun SharedExpense.from(account: String) =
+            HouseEntry(HouseKind.EXPENSE, account, cents, date, title, category = category, id = id, by = by)
 
         private suspend fun repeat(
             spaceId: String,
             expense: SharedExpense,
             frequency: Frequency,
+            joint: String?,
         ) {
             store.update(spaceId) { current ->
                 val (filed, category) = current.withCategory(expense.category)
@@ -193,11 +210,12 @@ class SharedViewModel
                         id = expense.id,
                         title = expense.title,
                         cents = expense.cents,
-                        payer = expense.payer,
-                        shares = expense.shares,
+                        payer = if (joint == null) expense.payer else "",
+                        shares = if (joint == null) expense.shares else emptyMap(),
                         frequency = frequency,
                         start = expense.date,
                         category = category,
+                        accountId = joint.orEmpty(),
                     )
                 filed.copy(rules = filed.rules + (rule.id to rule))
             }

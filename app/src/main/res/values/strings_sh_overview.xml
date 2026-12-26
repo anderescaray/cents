@@ -29,8 +29,7 @@
     <string name="sh_overview_with">Individual with %1$s</string>
     <string name="sh_overview_add">Add</string>
     <string name="sh_overview_add_expense">Add expense to %1$s</string>
-    <string name="sh_overview_add_split">Split expense in %1$s</string>
-    <string name="sh_overview_add_split_note">Between you, without touching the joint account</string>
+    <string name="sh_overview_add_account">Add a joint account</string>
     <string name="sh_overview_add_debt">Write down a debt</string>
     <string name="sh_overview_add_own">Movement of my own</string>
     <string name="sh_overview_move_up">Move up</string>

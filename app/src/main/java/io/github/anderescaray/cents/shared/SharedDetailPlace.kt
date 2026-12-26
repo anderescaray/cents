@@ -29,7 +29,7 @@ internal enum class SpacePage(
 
 /** A house opens on its joint account, anything else on what was spent. */
 internal val Space.pages: List<SpacePage>
-    get() = if (isHouse) SpacePage.entries else SpacePage.entries - SpacePage.ACCOUNT
+    get() = if (isHouse || household.accounts.isNotEmpty()) SpacePage.entries else SpacePage.entries - SpacePage.ACCOUNT
 
 /**
  * Where the owner is inside a space: the page, how far down it, and what its expenses are narrowed

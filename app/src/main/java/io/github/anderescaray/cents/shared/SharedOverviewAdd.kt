@@ -16,7 +16,6 @@ import io.github.anderescaray.cents.ui.theme.CentsTheme
 internal fun AddSheet(
     /** The space on screen, if there is one. */
     space: Space?,
-    page: SpacePage?,
     people: Boolean,
     spaces: List<Space>,
     invites: Boolean,
@@ -26,18 +25,17 @@ internal fun AddSheet(
     Column {
         when {
             space != null -> {
-                val account = page == SpacePage.ACCOUNT
-                if (account && space.household.accounts.isNotEmpty()) {
-                    AddRow(
-                        R.string.sh_core_joint_expense,
-                        null,
-                        R.drawable.ic_shared_home,
-                    ) { actions.joint(HouseKind.EXPENSE) }
+                ExpenseTo(space) { actions.expense(space) }
+                if (space.household.accounts.isNotEmpty()) {
                     AddRow(R.string.sh_as_deposit, null, R.drawable.ic_shared_pay) {
                         actions.joint(HouseKind.DEPOSIT)
                     }
                 }
-                ExpenseTo(space, account) { actions.expense(space) }
+                if (space.canOpenAccount) {
+                    AddRow(R.string.sh_overview_add_account, null, R.drawable.ic_shared_home) {
+                        actions.joint(HouseKind.OPEN)
+                    }
+                }
             }
 
             people -> {
@@ -55,7 +53,7 @@ internal fun AddSheet(
             }
 
             else -> {
-                spaces.forEach { each -> ExpenseTo(each, account = false) { actions.expense(each) } }
+                spaces.forEach { each -> ExpenseTo(each) { actions.expense(each) } }
                 AddRow(R.string.sh_createflow_create, null, R.drawable.ic_shared_trip, open = actions::createSpace)
             }
         }
@@ -73,7 +71,7 @@ internal fun AddSheet(
 internal interface AddActions {
     fun expense(space: Space)
 
-    /** Something on the joint account of the space on screen. */
+    /** Something on the joint account of the space on screen, or the account itself. */
     fun joint(kind: HouseKind)
 
     fun join()
@@ -85,17 +83,13 @@ internal interface AddActions {
     fun movement()
 }
 
-/** Beside a joint account an expense could be either, so there it says it leaves the account alone. */
 @Composable
 private fun ExpenseTo(
     space: Space,
-    account: Boolean,
     open: () -> Unit,
 ) {
-    val title = if (account) R.string.sh_overview_add_split else R.string.sh_overview_add_expense
     OpenRow(
-        stringResource(title, space.name),
-        subtitle = if (account) stringResource(R.string.sh_overview_add_split_note) else null,
+        stringResource(R.string.sh_overview_add_expense, space.name),
         leading = { SpaceBadge(space) },
         onClick = open,
     )

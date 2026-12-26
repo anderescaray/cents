@@ -20,6 +20,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.anderescaray.cents.R
 import io.github.anderescaray.cents.domain.model.Transaction
+import io.github.anderescaray.cents.household.JointAccount
 import io.github.anderescaray.cents.ui.components.CentsAlert
 import io.github.anderescaray.cents.ui.components.CentsButton
 import io.github.anderescaray.cents.ui.components.CentsChip
@@ -65,9 +66,22 @@ internal fun ExpenseForm(
     // What the bank paid is the record's to say, and not the form's, even once somebody changes it.
     val cost = if (paid && previous != null) AmountEntry.fromMinorUnits(previous.cents) else typed.amount
     val now = typed.copy(amount = cost, split = typed.split.among(space.members.keys))
+    // Until it is touched, what the owner pays comes out of the account they use.
+    val usual by vm.usualAccount.collectAsStateWithLifecycle()
+    var settled by rememberSaveable { mutableStateOf(previous != null || movement != null) }
+    LaunchedEffect(usual) {
+        if (!settled && usual != null) {
+            first = first.copy(accountId = usual)
+            typed = typed.copy(accountId = usual)
+            settled = true
+        }
+    }
     val problem = remember(now, space.direct) { now.problem(self, space.direct) }
     val editor =
-        Editor(space, self, vm, previous, paid || movement != null, movement, now, remembered) { typed = typed.it() }
+        Editor(space, self, vm, previous, paid || movement != null, movement, now, remembered, usual) {
+            typed =
+                typed.it()
+        }
     val someone = stringResource(R.string.people_shared_expense_default)
     EditorSheet(
         title = stringResource(if (previous == null) R.string.sh_editor_title else R.string.sh_edit_expense),
@@ -75,7 +89,14 @@ internal fun ExpenseForm(
         close = close,
         tall = true,
         footer = {
-            EditorFooter(now.expense(previous, self), problem, space.members, self, now.repeats != null) {
+            EditorFooter(
+                now.expense(previous, self),
+                problem,
+                space.members,
+                self,
+                now.repeats != null,
+                editor.fund?.name,
+            ) {
                 CentsButton(
                     stringResource(if (movement == null) R.string.sh_editor_save else R.string.sh_editor_save_movement),
                     { save(editor.draft(someone)) },
@@ -105,7 +126,17 @@ private fun opening(
 ): EditorState {
     if (previous != null) return space.editing(previous)
     val fresh = space.newEditor(self, LocalDate.now(), remembered)
-    return if (movement == null) fresh else fresh.from(movement, private = space.direct)
+    // Where there is a joint account it is what pays, and somebody paying for the rest is the exception.
+    return if (movement == null) {
+        fresh.copy(
+            joint =
+                space.household.accounts
+                    .firstOrNull()
+                    ?.id,
+        )
+    } else {
+        fresh.from(movement, private = space.direct)
+    }
 }
 
 private fun EditorState.from(
@@ -186,13 +217,20 @@ private class Editor(
     val movement: Transaction?,
     val now: EditorState,
     val remembered: Set<String>?,
+    /** The account of the owner's that what they pay starts on. */
+    val usual: Long?,
     /** Given what to do to the latest state, because some of it comes back after a write. */
     val edit: (EditorState.() -> EditorState) -> Unit,
 ) {
     private val fresh = previous == null
 
     /** A new expense the owner paid is the only one with a movement of theirs still to be found. */
-    private val books = fresh && !fixed && now.payer == self && !now.refund && now.repeats == null
+    private val books = fresh && !fixed && now.joint == null && now.payer == self && !now.refund && now.repeats == null
+
+    /** The joint accounts that could pay it. What is already written keeps being whose it was. */
+    private val funds = if (fresh && !fixed) space.household.accounts else emptyList()
+
+    val fund: JointAccount? = funds.find { it.id == now.joint }
 
     /** The owner first, because whether they are in it is the first thing to settle. */
     private val people: Map<String, String> =
@@ -209,11 +247,19 @@ private class Editor(
     fun draft(someone: String) =
         ExpenseDraft(
             checkNotNull(now.expense(previous, self)).let {
-                if (unnamed) it.copy(title = now.category.ifBlank { someone }) else it
+                when {
+                    // The account's own list says what an unnamed purchase is. What comes round needs a name.
+                    now.joint != null && now.repeats == null -> it
+
+                    unnamed -> it.copy(title = now.category.ifBlank { someone })
+
+                    else -> it
+                }
             },
             if (books) now.booking else Booking.None,
-            now.repeats.takeIf { !now.refund },
-            now.remember.takeIf { fresh && !space.direct && (it || remembered != null) },
+            now.repeats.takeIf { !now.refund || now.joint != null },
+            now.remember.takeIf { fresh && now.joint == null && !space.direct && (it || remembered != null) },
+            now.joint,
         )
 
     @Composable
@@ -222,15 +268,34 @@ private class Editor(
             val day = now.day.relativeLabel(LocalDate.now())
             BankAmount(now.total, stringResource(R.string.sh_editor_from_bank, day))
         } else {
-            BigAmountField(now.amount, { edit { costing(it) } }, focus = fresh)
+            BigAmountField(now.amount, { edit { costing(it, usual) } }, focus = fresh)
         }
         Concept()
         if (!space.direct) CategoryRow(space, now.category) { edit { copy(category = it) } }
         if (!fixed) Payer()
-        ForWhom()
-        Affected()
+        if (books) OwnAccount()
+        if (now.joint == null) {
+            ForWhom()
+            Affected()
+        }
         // With the day said by the bank, what is left to choose is only for a new expense of a space.
         if (!fixed || (fresh && !space.direct)) More()
+    }
+
+    /** Which of the owner's accounts it leaves. It is for their own books, and no space is told. */
+    @Composable
+    private fun OwnAccount() {
+        Box(Inset) {
+            BookingPicker(
+                vm,
+                now.total,
+                paying = true,
+                now.day,
+                now.booking,
+                withCategory = true,
+                otherwise = usual?.let { Booking.Record(it) } ?: Booking.None,
+            ) { edit { booked(it) } }
+        }
     }
 
     /** Everybody, equally, unless it is told otherwise. Outside a space somebody has to be chosen. */
@@ -262,21 +327,12 @@ private class Editor(
         var open by rememberSaveable { mutableStateOf(false) }
         Folded(
             stringResource(R.string.sh_editor_more),
-            otherwise(now, books),
+            otherwise(now),
             open,
             EDITOR_MORE_TAG,
             { open = !open },
         ) {
-            Column(verticalArrangement = Arrangement.spacedBy(CentsDimens.spacingL)) {
-                EditorDetails(space, now, fixed, fresh, edit)
-                if (books) {
-                    Box(Inset) {
-                        BookingPicker(vm, now.total, paying = true, now.day, now.booking, withCategory = true) {
-                            edit { booked(it) }
-                        }
-                    }
-                }
-            }
+            EditorDetails(space, now, fixed, fresh, edit)
         }
     }
 
@@ -304,11 +360,23 @@ private class Editor(
     @Composable
     private fun Payer() {
         Column(verticalArrangement = Arrangement.spacedBy(CentsDimens.spacingXs)) {
-            PartTitle(stringResource(R.string.sh_editor_payer), Inset)
+            PartTitle(
+                stringResource(if (funds.isEmpty()) R.string.sh_editor_payer else R.string.sh_editor_paid_from),
+                Inset,
+            )
             WideChoices {
+                funds.forEach {
+                    CentsChip(
+                        it.name,
+                        { edit { copy(joint = it.id) } },
+                        selected = it == fund,
+                        iconRes = R.drawable.ic_shared_home.takeIf { _ -> it.emoji.isBlank() },
+                        emoji = it.emoji.ifBlank { null },
+                    )
+                }
                 space.members.entries.sortedByDescending { it.key == self }.forEach { (id, name) ->
                     val label = if (id == self) stringResource(R.string.sh_you) else name
-                    CentsChip(label, { paidBy(id) }, selected = id == now.payer)
+                    CentsChip(label, { paidBy(id) }, selected = fund == null && id == now.payer)
                 }
             }
         }
@@ -317,7 +385,7 @@ private class Editor(
     /** Outside a space there are only the owner and each person, so what one paid is between those two. */
     private fun paidBy(id: String) {
         val split = if (space.direct && id != self) now.split.among(setOf(id, self)) else now.split
-        edit { copy(payer = id, split = split) }
+        edit { copy(payer = id, split = split, joint = null) }
     }
 
     @Composable

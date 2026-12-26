@@ -20,10 +20,15 @@ internal fun Space.withoutAccount(id: String): Space {
     return copy(
         household = household.copy(entries = entries),
         rules = rules.filterValues { it.accountId != id },
-        // What the space is belongs to an administrator. With no account left, its page goes too.
-        isHouse = isHouse && (others.isNotEmpty() || !admin),
     )
 }
+
+/** Whether the first joint account can be added here. What the space is belongs to an administrator. */
+internal val Space.canOpenAccount: Boolean
+    get() = !direct && household.accounts.isEmpty() && (isHouse || admin)
+
+/** With its first joint account, or one more. The page of the accounts comes with it. */
+internal fun Space.withAccount(opened: HouseEntry): Space = copy(isHouse = isHouse || admin).save(opened)
 
 /** An administrator can delete any account. Anybody else, one that nothing has been written on yet. */
 internal fun Space.canDeleteAccount(id: String): Boolean =

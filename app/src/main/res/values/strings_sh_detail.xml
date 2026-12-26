@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="sh_detail_page_balances">Balances</string>
+    <string name="sh_detail_page_split">Split</string>
     <string name="sh_detail_add_people">Add people</string>
     <string name="sh_detail_have_paid">You have paid</string>
     <string name="sh_detail_your_share">Your share</string>

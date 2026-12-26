@@ -10,4 +10,6 @@ internal data class ExpenseDraft(
     val repeats: Frequency? = null,
     /** Whether to offer the same people next time in this space. Null leaves that as it was. */
     val remember: Boolean? = null,
+    /** The joint account it comes out of, instead of being shared out. */
+    val joint: String? = null,
 )

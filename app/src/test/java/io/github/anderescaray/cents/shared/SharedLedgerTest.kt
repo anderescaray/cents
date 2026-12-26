@@ -440,7 +440,6 @@ class SharedLedgerTest {
         val local = LocalState(linked = true, admin = false)
         val space = Space("s", "Home", mapOf("m" to "M"), isHouse = true, local = local).save(opened)
         assertTrue(space.canDeleteAccount("j"))
-        assertTrue("what the space is stays as it was", space.withoutAccount("j").isHouse)
         assertFalse(space.save(HouseEntry(HouseKind.EXPENSE, "j", 100, "2026-08-15")).canDeleteAccount("j"))
     }
 }

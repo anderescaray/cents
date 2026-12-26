@@ -27,12 +27,14 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import io.github.anderescaray.cents.R
 import io.github.anderescaray.cents.household.HouseKind
+import io.github.anderescaray.cents.household.OpeningForm
 import io.github.anderescaray.cents.ui.LocalSharingNavigation
 import io.github.anderescaray.cents.ui.components.CentsAlert
 import io.github.anderescaray.cents.ui.components.CentsLargeTitleScaffold
 import io.github.anderescaray.cents.ui.components.SettingsButton
 import io.github.anderescaray.cents.ui.components.UndoBanner
 import io.github.anderescaray.cents.ui.theme.CentsDimens
+import java.time.LocalDate
 
 @Composable
 internal fun SharedScreen(
@@ -94,7 +96,7 @@ internal fun SharedContent(
             if (book.spaces.isEmpty()) onActivated()
         }, joining = at.joining)
     }
-    Adding(book, space, space?.let(place::page), at, vm)
+    Adding(book, space, at, vm) { space?.let { place.turn(it, SpacePage.ACCOUNT) } }
 }
 
 /** Where the owner is in Shared and what is open over it. Outlives the list and each space. */
@@ -169,9 +171,10 @@ private fun rememberSharedPlace(): SharedPlace {
 private fun Adding(
     book: SharedBook,
     space: Space?,
-    page: SpacePage?,
     at: SharedPlace,
     vm: SharedViewModel,
+    /** Something was written on a joint account of the space on screen. */
+    onJoint: () -> Unit,
 ) {
     val nav = LocalSharingNavigation.current
     if (at.adding) {
@@ -197,11 +200,16 @@ private fun Adding(
                 }
             }
         val spaces = remember(book) { book.spaceList().active }
-        AddSheet(space, page, at.people, spaces, vm.configured, actions) { at.adding = false }
+        AddSheet(space, at.people, spaces, vm.configured, actions) { at.adding = false }
     }
-    book.spaces[at.expenseIn]?.let { NewExpense(it, book, vm) { at.expenseIn = null } }
+    book.spaces[at.expenseIn]?.let { NewExpense(it, book, vm, onJoint) { at.expenseIn = null } }
     val joint = at.joint?.let(HouseKind::valueOf)
-    if (joint != null && space != null && space.household.accounts.isNotEmpty()) {
+    if (joint == HouseKind.OPEN && space != null) {
+        OpeningForm(LocalDate.now(), { at.joint = null }) { opened ->
+            vm.change(space) { it.withAccount(opened) }
+            onJoint()
+        }
+    } else if (joint != null && space != null && space.household.accounts.isNotEmpty()) {
         JointEntry(space, book.selfId, joint, vm) { at.joint = null }
     }
     if (at.debt) DebtForSomeone(book, vm) { at.debt = false }

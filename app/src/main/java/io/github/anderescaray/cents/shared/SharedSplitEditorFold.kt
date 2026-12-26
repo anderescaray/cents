@@ -61,12 +61,4 @@ internal fun forWhom(
 
 /** What nobody has to touch, as it stands. */
 @Composable
-internal fun otherwise(
-    now: EditorState,
-    books: Boolean,
-): String =
-    listOfNotNull(
-        now.day.relativeLabel(LocalDate.now()),
-        stringResource(if (now.booking == Booking.None) R.string.sh_editor_not_booked else R.string.sh_editor_booked)
-            .takeIf { books },
-    ).joinToString(" · ")
+internal fun otherwise(now: EditorState): String = now.day.relativeLabel(LocalDate.now())

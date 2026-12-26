@@ -49,8 +49,6 @@ class Erased internal constructor(
     internal val links: Map<Long, SharedLink>,
     /** The charges that came round on a joint account deleted whole. */
     internal val rules: Map<String, SharedRule> = emptyMap(),
-    /** It had a joint account's page, which went with the last one. */
-    internal val house: Boolean = false,
 )
 
 /** What was confirmed is not what the books say any more: it has to be looked at again. */
@@ -368,7 +366,11 @@ class SharedLedger
             entry: HouseEntry,
         ) {
             require(entry.kind == HouseKind.EXPENSE)
-            store.update(spaceId) { it.saveNamed(entry) }
+            store.update(spaceId) { space ->
+                // Somebody may have deleted the account while the form was open.
+                if (space.household.accounts.none { it.id == entry.accountId }) throw Stale()
+                space.saveNamed(entry)
+            }
         }
 
         /** Money the owner put into a joint account. */
@@ -504,7 +506,7 @@ class SharedLedger
                 val gone = space.household.entries - left.household.entries.toSet()
                 val movements = release(spaceId, gone.map { it.id })
                 store.update(spaceId) { it.withoutAccount(accountId) }
-                Erased(spaceId, null, gone, movements, space.rules - left.rules.keys, space.isHouse && !left.isHouse)
+                Erased(spaceId, null, gone, movements, space.rules - left.rules.keys)
             }
 
         suspend fun restore(erased: Erased) =
@@ -512,7 +514,7 @@ class SharedLedger
                 store.update(erased.spaceId) { space ->
                     val withExpense = erased.expense?.let(space::save) ?: space
                     val whole = erased.entries.fold(withExpense) { all, entry -> all.save(entry) }
-                    whole.copy(rules = whole.rules + erased.rules, isHouse = whole.isHouse || erased.house)
+                    whole.copy(rules = whole.rules + erased.rules)
                 }
                 erased.links.forEach { (id, link) ->
                     val movement = transactions.findById(id) ?: return@forEach

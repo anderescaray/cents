@@ -99,16 +99,21 @@ internal fun PageSelector(
     page: SpacePage,
     turn: (SpacePage) -> Unit,
 ) {
+    // Beside a joint account, which has its own purchases, the others are the ones between people.
+    val house = SpacePage.ACCOUNT in pages
+    val labels = pages.map { if (house && it == SpacePage.EXPENSES) R.string.sh_detail_page_split else it.label }
     if (crowded(pages.size)) {
         Choices {
             // The margin scrolls with them, so that the last one can be seen to go on.
             Column(Modifier.padding(start = CentsDimens.spacingS)) {}
-            pages.forEach { CentsChip(stringResource(it.label), { turn(it) }, selected = it == page) }
+            pages.forEachIndexed { index, each ->
+                CentsChip(stringResource(labels[index]), { turn(each) }, selected = each == page)
+            }
             Column(Modifier.padding(end = CentsDimens.spacingS)) {}
         }
     } else {
         Column(Modifier.screenMargin()) {
-            Options(pages.map { it.label }, pages.indexOf(page)) { turn(pages[it]) }
+            Options(labels, pages.indexOf(page)) { turn(pages[it]) }
         }
     }
 }

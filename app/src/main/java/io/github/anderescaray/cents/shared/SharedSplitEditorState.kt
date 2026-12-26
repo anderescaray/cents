@@ -236,6 +236,8 @@ internal data class EditorState(
     val accountId: Long? = null,
     val categoryId: Long? = null,
     val remember: Boolean = false,
+    /** The joint account that pays it. It is then nobody's debt, and nobody's own money. */
+    val joint: String? = null,
 ) {
     val total: Long get() = AmountEntry.toMinorUnits(amount)
     val day: LocalDate get() = LocalDate.parse(date)
@@ -251,6 +253,12 @@ internal data class EditorState(
     /** At another amount it is another purchase, and a movement picked for this one is not it any more. */
     fun costing(raw: String) =
         copy(amount = raw, movementId = movementId.takeIf { AmountEntry.toMinorUnits(raw) == total })
+
+    /** [costing], going back to the account [usual] when the movement picked is not it any more. */
+    fun costing(
+        raw: String,
+        usual: Long?,
+    ) = costing(raw).let { if (movementId != null && it.movementId == null) it.copy(accountId = usual) else it }
 
     fun booked(booking: Booking) =
         copy(
@@ -268,16 +276,16 @@ internal data class EditorState(
         previous: SharedExpense?,
         self: String,
     ): SharedExpense? {
-        if (split.problem(total) != null) return null
-        val shares = split.shares(total)
+        if (total <= 0L || (joint == null && split.problem(total) != null)) return null
+        val shares = if (joint == null) split.shares(total) else mapOf(self to total)
         return (previous ?: SharedExpense(id, title, total, payer, shares, by = self)).copy(
             title = title.trim(),
             cents = total,
-            payer = payer,
+            payer = if (joint == null) payer else self,
             shares = shares,
             category = category.trim(),
             date = date,
-            refund = refund,
+            refund = refund && joint == null,
         )
     }
 
@@ -288,6 +296,7 @@ internal data class EditorState(
     ): SplitProblem? {
         val wrong = split.problem(total)
         return when {
+            joint != null -> SplitProblem.NoTotal.takeIf { total <= 0L }
             wrong == SplitProblem.NoTotal -> wrong
             wrong != null -> wrong
             direct && expense(null, self)?.effectOn(self)?.change == 0L -> SplitProblem.NoOthers

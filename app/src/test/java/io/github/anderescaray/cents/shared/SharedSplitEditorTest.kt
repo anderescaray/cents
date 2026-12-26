@@ -17,6 +17,7 @@ import androidx.compose.ui.test.performTextReplacement
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.anderescaray.cents.R
 import io.github.anderescaray.cents.ui.theme.CentsTheme
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -109,6 +110,37 @@ class SharedSplitEditorTest(
         assertEquals(text(R.string.people_shared_expense_default), expense.title)
         assertEquals(self, expense.payer)
         assertEquals(trip().members.keys, expense.shares.keys)
+    }
+
+    @Test
+    fun `what the owner pays leaves the account they use, unless they say otherwise`() {
+        show()
+        type("120")
+        await { shown(text(R.string.sh_book)) }
+        val expense = saved()
+        val movements = runBlocking { db.transactionDao().observeAll().first() }
+        assertEquals(12_000L, movements.single().amountMinor)
+        assertEquals(mapOf(expense.id to movements.single().id), runBlocking { ledger.links.first() })
+    }
+
+    @Test
+    fun `it can be left out of the owner's accounts`() {
+        show()
+        type("120")
+        await { shown(text(R.string.sh_book)) }
+        press(R.string.sh_book_none)
+        saved()
+        assertTrue(runBlocking { db.transactionDao().observeAll().first() }.isEmpty())
+    }
+
+    @Test
+    fun `what somebody else paid is not in the owner's accounts`() {
+        show()
+        type("120")
+        press("Ana")
+        assertFalse(shown(text(R.string.sh_book)))
+        saved()
+        assertTrue(runBlocking { db.transactionDao().observeAll().first() }.isEmpty())
     }
 
     @Test

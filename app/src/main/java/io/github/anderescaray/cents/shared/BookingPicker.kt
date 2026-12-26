@@ -31,6 +31,8 @@ internal fun BookingPicker(
     date: LocalDate,
     value: Booking,
     withCategory: Boolean = false,
+    /** What it goes back to when the movement picked is not the one any more. */
+    otherwise: Booking = Booking.None,
     onChange: (Booking) -> Unit,
 ) {
     val accounts by vm.accounts.collectAsStateWithLifecycle()
@@ -38,7 +40,7 @@ internal fun BookingPicker(
     LaunchedEffect(cents, paying, date) {
         alike = vm.alike(cents, paying, date)
         // The amount or the day changed under it: it is not that movement any more.
-        if (value is Booking.Existing && alike.none { it.id == value.transactionId }) onChange(Booking.None)
+        if (value is Booking.Existing && alike.none { it.id == value.transactionId }) onChange(otherwise)
     }
     if (accounts.isEmpty() && alike.isEmpty()) return
     Column(verticalArrangement = Arrangement.spacedBy(CentsDimens.spacingS)) {

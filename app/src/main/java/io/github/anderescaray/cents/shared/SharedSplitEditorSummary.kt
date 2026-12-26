@@ -44,6 +44,8 @@ internal fun EditorFooter(
     people: Map<String, String>,
     self: String,
     repeats: Boolean,
+    /** The joint account that pays, by name. */
+    fund: String? = null,
     save: @Composable () -> Unit,
 ) {
     if (problem != null || expense == null) {
@@ -52,6 +54,13 @@ internal fun EditorFooter(
             Modifier.testTag(EDITOR_SUMMARY_TAG).semantics { liveRegion = LiveRegionMode.Polite },
             style = CentsTheme.typography.subhead,
             color = CentsTheme.colors.secondaryLabel,
+        )
+    } else if (fund != null) {
+        Text(
+            stringResource(R.string.sh_editor_from_fund, fund),
+            Modifier.testTag(EDITOR_SUMMARY_TAG).semantics { liveRegion = LiveRegionMode.Polite },
+            style = CentsTheme.typography.subhead,
+            color = CentsTheme.colors.label,
         )
     } else {
         Summary(expense, self, repeats)

@@ -5,6 +5,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onLast
@@ -12,6 +15,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import io.github.anderescaray.cents.R
@@ -27,7 +31,6 @@ import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -303,30 +306,31 @@ class SharedOverviewTest(
     }
 
     @Test
-    fun `beside a joint account an expense says it leaves it alone`() {
+    fun `where there is a joint account it pays, and nobody owes anything`() {
         rig.data.add(house())
         rig.show(SharedRequest(space = "home", add = true))
-        rig.await(rig.text(R.string.sh_overview_add_split, "Home"))
-        assertTrue(rig.shown(rig.text(R.string.sh_overview_add_split_note)) > 0)
+        rig.tap(rig.text(R.string.sh_overview_add_expense, "Home"))
+        composeRule.onNodeWithTag(EXPENSE_AMOUNT_TAG).performTextInput("25")
+        rig.await(rig.text(R.string.sh_editor_from_fund, "Joint"))
+        assertEquals("nobody to share it between", 0, rig.shown(rig.text(R.string.sh_editor_for_all)))
+        composeRule.onNodeWithText(rig.text(R.string.sh_editor_save)).performClick()
+        composeRule.waitUntil(5_000L) { home().household.entries.any { it.kind == HouseKind.EXPENSE } }
+        assertEquals(81_500L, home().household.balanceCents)
+        assertEquals(1, home().expenses.size)
+        assertEquals("what is owed is another matter", -4_200L, home().balances()[self])
     }
 
     @Test
-    fun `what was spent from the joint account needs an amount, and neither a name nor a category`() {
+    fun `somebody paying for the rest is still possible beside a joint account`() {
         rig.data.add(house())
         rig.show(SharedRequest(space = "home", add = true))
-        rig.tap(rig.text(R.string.sh_core_joint_expense))
-        composeRule.onNodeWithTag(EXPENSE_AMOUNT_TAG).performTextInput("25")
-        composeRule.onNodeWithText(rig.text(R.string.sh_save)).performClick()
-        composeRule.waitUntil(5_000L) { home().household.entries.any { it.kind == HouseKind.EXPENSE } }
-        assertEquals(81_500L, home().household.balanceCents)
-        assertEquals(
-            "",
-            home()
-                .household.entries
-                .single { it.kind == HouseKind.EXPENSE }
-                .category,
-        )
-        assertEquals("what is owed is another matter", -4_200L, home().balances()[self])
+        rig.tap(rig.text(R.string.sh_overview_add_expense, "Home"))
+        composeRule.onNodeWithTag(EXPENSE_AMOUNT_TAG).performTextInput("20")
+        composeRule.onAllNodesWithText(rig.text(R.string.sh_you)).onLast().performClick()
+        composeRule.onNodeWithText(rig.text(R.string.sh_editor_save)).performClick()
+        composeRule.waitUntil(5_000L) { home().expenses.size == 2 }
+        assertEquals(84_000L, home().household.balanceCents)
+        assertEquals(-3_200L, home().balances()[self])
     }
 
     @Test
@@ -340,11 +344,33 @@ class SharedOverviewTest(
         assertEquals(1, home().household.accounts.size)
         composeRule.onAllNodesWithText(delete).onLast().performClick()
         composeRule.waitUntil(5_000L) { home().household.accounts.isEmpty() }
-        assertFalse("its page goes too", home().isHouse)
+        assertTrue("its page stays, to add another", home().isHouse)
         assertEquals("what is owed is another matter", -4_200L, home().balances()[self])
         rig.data.vm.undo()
         composeRule.waitUntil(5_000L) { home().household.balanceCents == 84_000L }
-        assertTrue(home().isHouse)
+    }
+
+    @Test
+    fun `a space with no joint account can have one added from the add button`() {
+        rig.data.add(trip())
+        rig.show(SharedRequest(space = "rome", add = true))
+        rig.tap(rig.text(R.string.sh_overview_add_account))
+        // The page under the sheet has a field too: the name is the first of the sheet's two.
+        val fields = composeRule.onAllNodes(hasSetTextAction())
+        fields[fields.fetchSemanticsNodes().size - 2].performTextInput("Joint")
+        composeRule
+            .onAllNodes(hasText(rig.text(R.string.hh_open)) and hasClickAction())
+            .onLast()
+            .performSemanticsAction(SemanticsActions.OnClick)
+        val rome = {
+            rig.data
+                .book()
+                .spaces
+                .getValue("rome")
+        }
+        composeRule.waitUntil(5_000L) { rome().household.accounts.any { it.name == "Joint" } }
+        assertTrue(rome().isHouse)
+        rig.await(rig.text(R.string.hh_total).uppercase())
     }
 
     @Test

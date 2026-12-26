@@ -1,0 +1,77 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="sh_detail_page_balances">Saldos</string>
+    <string name="sh_detail_add_people">Añadir personas</string>
+    <string name="sh_detail_have_paid">Has pagado</string>
+    <string name="sh_detail_your_share">Tu parte</string>
+    <string name="sh_detail_alone_title">Empieza por las personas</string>
+    <string name="sh_detail_alone">Añade con quién compartes gastos. Basta con un nombre: no necesitan la aplicación.</string>
+    <string name="sh_detail_empty_title">Aún no hay gastos</string>
+    <string name="sh_detail_empty">Añade el primero y aquí verás quién ha pagado qué y quién debe a quién.</string>
+    <string name="sh_detail_recurring">Recurrentes · %1$d</string>
+    <string name="sh_detail_recurring_title">Recurrentes</string>
+    <string name="sh_detail_search">Buscar</string>
+    <string name="sh_detail_filters">Filtros</string>
+    <string name="sh_detail_filters_on">Filtros · %1$d</string>
+    <plurals name="sh_detail_filters_spoken">
+        <item quantity="one">Filtros, %1$d activo</item>
+        <item quantity="other">Filtros, %1$d activos</item>
+    </plurals>
+    <string name="sh_detail_clear">Limpiar filtros</string>
+    <string name="sh_detail_filtered">Gastos filtrados %1$s</string>
+    <string name="sh_detail_none_title">Sin resultados</string>
+    <string name="sh_detail_none">Ningún gasto ni pago coincide con lo que buscas.</string>
+    <plurals name="sh_detail_see">
+        <item quantity="one">Ver %1$d resultado</item>
+        <item quantity="other">Ver %1$d resultados</item>
+    </plurals>
+    <string name="sh_detail_type">Tipo</string>
+    <string name="sh_detail_refunds">Devoluciones</string>
+    <string name="sh_detail_payments">Pagos</string>
+    <string name="sh_detail_participant">Quién participa</string>
+    <string name="sh_detail_dates">Fechas</string>
+    <string name="sh_detail_any_date">Cualquier fecha</string>
+    <string name="sh_detail_from">Desde</string>
+    <string name="sh_detail_from_day">Desde %1$s</string>
+    <string name="sh_detail_to">Hasta</string>
+    <string name="sh_detail_to_day">Hasta %1$s</string>
+    <string name="sh_detail_no_category">Sin categoría</string>
+    <string name="sh_detail_you">Tú</string>
+    <string name="sh_detail_you_lower">tú</string>
+    <string name="sh_detail_you_to">Tú → %1$s</string>
+    <string name="sh_detail_to_you">%1$s → tú</string>
+    <string name="sh_detail_paid_you">Pagaste tú</string>
+    <string name="sh_detail_paid">Pagó %1$s</string>
+    <string name="sh_detail_got_back_you">La recibiste tú</string>
+    <string name="sh_detail_got_back">La recibió %1$s</string>
+    <plurals name="sh_detail_people">
+        <item quantity="one">%1$d participante</item>
+        <item quantity="other">entre %1$d</item>
+    </plurals>
+    <string name="sh_detail_share">Tu parte %1$s</string>
+    <string name="sh_detail_absent">No participaste</string>
+    <string name="sh_detail_advanced">Adelantaste el pago</string>
+    <string name="sh_detail_expense">Gasto</string>
+    <string name="sh_detail_refund">Devolución del comercio</string>
+    <string name="sh_detail_payment">Pago entre personas</string>
+    <string name="sh_detail_effect_in">Te devolverán %1$s</string>
+    <string name="sh_detail_effect_out">Deberás %1$s</string>
+    <string name="sh_detail_effect_less">%1$s a tu favor</string>
+    <string name="sh_detail_effect_share">Tendrás que dar %1$s a los demás</string>
+    <string name="sh_detail_effect_none">Sin efecto en tu saldo</string>
+    <string name="sh_detail_split">Reparto</string>
+    <string name="sh_detail_linked">Vinculado a un movimiento tuyo</string>
+    <string name="sh_detail_linked_note">No lo ve nadie más</string>
+    <string name="sh_detail_resting">Aún no se puede eliminar</string>
+    <string name="sh_detail_resting_note">Estos pagos dependen de este gasto. Elimínalos antes o edita el gasto.</string>
+    <string name="sh_detail_delete_title">¿Eliminar el gasto?</string>
+    <string name="sh_detail_delete_payment">¿Eliminar el pago?</string>
+    <string name="sh_detail_delete_note">Se eliminará «%1$s» y cambiará lo pendiente de %2$s.</string>
+    <string name="sh_detail_delete_note_all">Se eliminará «%1$s» para todos y cambiará lo pendiente de %2$s.</string>
+    <string name="sh_detail_delete_payment_note">Dejarán de contar como pagados %1$s (%2$s).</string>
+    <string name="sh_detail_delete_linked">Tu movimiento se conserva.</string>
+    <string name="sh_detail_unlink">Desvincular de mi movimiento</string>
+    <string name="sh_detail_unlink_note">El gasto y tu movimiento se quedan como están. Solo dejan de ser lo mismo.</string>
+    <string name="sh_detail_link">Vincular a un movimiento mío</string>
+    <string name="sh_detail_link_note">Estos movimientos de tus cuentas se parecen a este gasto. Al vincular uno se cuenta una sola vez, y nadie más lo ve.</string>
+</resources>

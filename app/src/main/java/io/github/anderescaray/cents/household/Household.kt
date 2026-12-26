@@ -140,7 +140,17 @@ data class Household(
 
     val categories: List<String> get() = ledger.map { it.category }.filter { it.isNotBlank() }.distinct()
 
-    val balanceCents: Long by lazy { ledger.sumOf { it.cashChange(it.accountId).takeUnlessTransfer(it.kind) } }
+    /** A transfer counts only for the accounts still here: one of its two can have been deleted. */
+    val balanceCents: Long by lazy {
+        val open = accounts.mapTo(mutableSetOf()) { it.id }
+        ledger.sumOf { entry ->
+            if (entry.kind == HouseKind.TRANSFER) {
+                setOf(entry.accountId, entry.destination).filter { it in open }.sumOf(entry::cashChange)
+            } else {
+                entry.cashChange(entry.accountId)
+            }
+        }
+    }
 
     fun balance(accountId: String): Long = ledger.sumOf { it.cashChange(accountId) }
 
@@ -179,8 +189,6 @@ data class Household(
             copy(entries = entries.map { if (it.id == entry.id) entry else it })
         }
 }
-
-private fun Long.takeUnlessTransfer(kind: HouseKind): Long = if (kind == HouseKind.TRANSFER) 0L else this
 
 /** What [memberId] agreed to pay each month up to [through], every account together. */
 private fun List<HouseEntry>.commitments(

@@ -36,6 +36,8 @@
   <string name="hh_history">Historial de la cuenta</string>
   <string name="hh_delete">Eliminar registro</string>
   <string name="hh_delete_warning">Afectará a todos los participantes del espacio.</string>
+  <string name="hh_delete_account">Eliminar cuenta</string>
+  <string name="hh_delete_account_warning">Se elimina para todos los participantes, con sus movimientos, aportaciones y huchas. Tus propios movimientos se quedan.</string>
   <string name="hh_more">Ver más</string>
   <string name="hh_account_name">Nombre de la cuenta</string>
   <string name="hh_opening">Saldo inicial (€)</string>

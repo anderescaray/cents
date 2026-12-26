@@ -52,10 +52,9 @@ private data class JointDraft(
 
     val cents: Long get() = AmountEntry.toMinorUnits(raw)
 
-    fun missing(kind: HouseKind): Int? =
+    fun missing(): Int? =
         when {
             cents <= 0L -> R.string.sh_editor_no_total
-            kind == HouseKind.EXPENSE && name.isBlank() -> R.string.sh_editor_no_title
             else -> null
         }
 
@@ -89,22 +88,28 @@ internal fun JointEntry(
     self: String,
     kind: HouseKind,
     vm: SharedViewModel,
+    /** What was already typed somewhere else. */
+    start: JointStart? = null,
+    /** Once it is written, when that is not just closing. */
+    done: (() -> Unit)? = null,
     close: () -> Unit,
 ) {
     val opening =
         remember {
             JointDraft(
                 newId(),
-                space.household.accounts
+                start?.account ?: space.household.accounts
                     .first()
                     .id,
-                LocalDate.now().toString(),
+                (start?.date ?: LocalDate.now()).toString(),
+                raw = start?.raw ?: AmountEntry.EMPTY,
+                name = start?.name.orEmpty(),
             )
         }
     val first by rememberSaveable(stateSaver = JointDraft.Saver) { mutableStateOf(opening) }
     var draft by rememberSaveable(stateSaver = JointDraft.Saver) { mutableStateOf(opening) }
     val saving by vm.saving.collectAsStateWithLifecycle()
-    val missing = draft.missing(kind)
+    val missing = draft.missing()
     val title =
         stringResource(
             if (kind ==
@@ -125,7 +130,7 @@ internal fun JointEntry(
             CentsButton(stringResource(R.string.sh_save), {
                 val entry = draft.entry(kind, self)
                 val named = (draft.booking as? Booking.Record)?.copy(note = note) ?: draft.booking
-                vm.submit(close) {
+                vm.submit(done ?: close) {
                     if (kind == HouseKind.EXPENSE) {
                         spendJointly(space.id, entry)
                     } else {
@@ -178,7 +183,7 @@ private fun JointDetails(
     if (kind == HouseKind.EXPENSE) {
         CentsTextField(draft.name, {
             edit(draft.copy(name = it))
-        }, stringResource(R.string.sh_editor_concept), Modifier.testTag(EXPENSE_TITLE_TAG))
+        }, stringResource(R.string.sh_editor_concept_optional), Modifier.testTag(EXPENSE_TITLE_TAG))
         RowLine(Inset)
         CategoryRow(space, draft.category) { edit(draft.copy(category = it)) }
     }

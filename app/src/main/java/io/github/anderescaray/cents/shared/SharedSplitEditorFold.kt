@@ -17,7 +17,7 @@ internal const val EDITOR_MORE_TAG = "sharedEditorMore"
 
 /**
  * A part of the form that already has a good answer: one line that says it, and the part itself only
- * for whoever wants another. An amount and a name are then all there is to type.
+ * for whoever wants another. An amount is then all there is to type.
  */
 @Composable
 internal fun Folded(
@@ -63,12 +63,10 @@ internal fun forWhom(
 @Composable
 internal fun otherwise(
     now: EditorState,
-    categories: Boolean,
     books: Boolean,
 ): String =
     listOfNotNull(
         now.day.relativeLabel(LocalDate.now()),
-        now.category.ifBlank { stringResource(R.string.sh_editor_category_none) }.takeIf { categories },
         stringResource(if (now.booking == Booking.None) R.string.sh_editor_not_booked else R.string.sh_editor_booked)
             .takeIf { books },
     ).joinToString(" · ")

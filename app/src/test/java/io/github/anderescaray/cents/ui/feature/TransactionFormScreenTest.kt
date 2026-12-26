@@ -1,5 +1,6 @@
 package io.github.anderescaray.cents.ui.feature
 
+import androidx.compose.material3.Text
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsFocused
@@ -26,11 +27,15 @@ import io.github.anderescaray.cents.data.repository.RoomGroupRepository
 import io.github.anderescaray.cents.data.repository.RoomPots
 import io.github.anderescaray.cents.data.repository.RoomTransactionRepository
 import io.github.anderescaray.cents.domain.model.AccountType
+import io.github.anderescaray.cents.domain.model.JointTarget
+import io.github.anderescaray.cents.domain.model.TransactionKind
+import io.github.anderescaray.cents.domain.repository.JointOption
 import io.github.anderescaray.cents.ui.components.SEARCH_FIELD_TAG
 import io.github.anderescaray.cents.ui.feature.transactionform.ACCOUNT_ROW_TAG
 import io.github.anderescaray.cents.ui.feature.transactionform.AMOUNT_HEADER_TAG
 import io.github.anderescaray.cents.ui.feature.transactionform.CATEGORY_ROW_TAG
 import io.github.anderescaray.cents.ui.feature.transactionform.DATE_CHIP_TAG
+import io.github.anderescaray.cents.ui.feature.transactionform.FormSharing
 import io.github.anderescaray.cents.ui.feature.transactionform.NOTE_FIELD_TAG
 import io.github.anderescaray.cents.ui.feature.transactionform.TRANSACTION_FORM_BODY_TAG
 import io.github.anderescaray.cents.ui.feature.transactionform.TransactionFormScreen
@@ -42,6 +47,7 @@ import io.github.anderescaray.cents.ui.undo.DeletedTransactionBuffer
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
@@ -270,10 +276,63 @@ class TransactionFormScreenTest {
         assertEquals(1, groupsCreated)
     }
 
+    @Test
+    fun `a joint account is beside the owner's own, and takes over what was typed`() {
+        runBlocking { database.accountDao().insert(account()) }
+        val form = showForm(sharing()) { it.accounts.isNotEmpty() }
+        "25".forEach(form::appendDigit)
+        composeRule.onNodeWithTag(ACCOUNT_ROW_TAG).performClick()
+        composeRule.onNodeWithText("Joint · Home").performClick()
+
+        composeRule.onNodeWithText("Spending 25 from Joint · Home").assertExists()
+        assertEquals("nothing is written in the owner's books", 0, movements().size)
+    }
+
+    @Test
+    fun `an expense marked to be shared is saved and goes on to be shared`() {
+        runBlocking { database.accountDao().insert(account()) }
+        val form = showForm(sharing()) { it.selectedAccountId != null }
+        "25".forEach(form::appendDigit)
+        composeRule.onNodeWithText("Share").performClick()
+        composeRule.onNodeWithText("Add and share").performClick()
+        composeRule.waitUntil(WAIT_MS) { shared != null }
+
+        assertEquals(movements().single().id, shared)
+        assertEquals("it does not close as well", 0, closed)
+    }
+
+    @Test
+    fun `with nothing shared the form offers neither, and an income is never shared`() {
+        runBlocking { database.accountDao().insert(account()) }
+        val form = showForm(sharing()) { it.selectedAccountId != null }
+        composeRule.onNodeWithText("Share").assertExists()
+        form.setKind(TransactionKind.INCOME)
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("Share").assertDoesNotExist()
+        composeRule.onNodeWithTag(ACCOUNT_ROW_TAG).performClick()
+        composeRule.onNodeWithText("Joint · Home").assertDoesNotExist()
+    }
+
+    private var shared: Long? = null
+    private var closed = 0
+
+    private fun movements() = runBlocking { database.transactionDao().observeAll().first() }
+
+    private fun sharing() =
+        FormSharing(
+            listOf(JointOption(JointTarget("home", "j"), "Joint · Home")),
+            { shared = it },
+        ) { joint, typed, _, _ ->
+            Text("Spending ${typed.amountInput} from ${joint.name}")
+        }
+
     /** The keypad, found by its delete key: a bare digit would also find a day in the calendar. */
     private fun keypad() = composeRule.onNodeWithContentDescription("Delete")
 
-    private fun showForm(ready: (TransactionFormUiState) -> Boolean): TransactionFormViewModel {
+    private fun showForm(
+        sharing: FormSharing? = null,
+        ready: (TransactionFormUiState) -> Boolean,
+    ): TransactionFormViewModel {
         val form =
             viewModels.keep(
                 TransactionFormViewModel(
@@ -292,7 +351,8 @@ class TransactionFormScreenTest {
         composeRule.setContent {
             CentsTheme {
                 TransactionFormScreen(
-                    onDone = {},
+                    onDone = { closed++ },
+                    sharing = sharing,
                     onCreateCategory = {},
                     onCreateAccount = { accountsCreated++ },
                     onCreateGroup = { groupsCreated++ },

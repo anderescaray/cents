@@ -75,6 +75,7 @@ internal fun EntrySheet(
         ) {
             CentsActionRow(stringResource(R.string.hh_delete), { deleting = true }, destructive = true)
         }
+        if (entry.kind == HouseKind.OPEN) DeleteAccountRow(space, entry.accountId, vm, close)
     }
     if (deleting) {
         DeleteEntry({ deleting = false }) {

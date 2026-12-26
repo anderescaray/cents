@@ -14,8 +14,6 @@ internal enum class SplitMode { EQUAL, AMOUNTS, PERCENT, WEIGHTS }
 internal sealed interface SplitProblem {
     data object NoTotal : SplitProblem
 
-    data object NoTitle : SplitProblem
-
     data object Nobody : SplitProblem
 
     /** Nothing passes between the owner and anybody, and outside a space that is all there is to say. */
@@ -291,14 +289,8 @@ internal data class EditorState(
         val wrong = split.problem(total)
         return when {
             wrong == SplitProblem.NoTotal -> wrong
-
-            // Between two people it needs no name: the row already says who it is with.
-            title.isBlank() && !direct -> SplitProblem.NoTitle
-
             wrong != null -> wrong
-
             direct && expense(null, self)?.effectOn(self)?.change == 0L -> SplitProblem.NoOthers
-
             else -> null
         }
     }

@@ -7,6 +7,7 @@
     <string name="sh_movement_existing_title">Vincular</string>
     <string name="sh_movement_existing_which">¿Cuál de estos es?</string>
     <string name="sh_movement_pending">Pendiente %1$s</string>
+    <string name="sh_movement_advance_note">Te lo debe el espacio</string>
     <string name="sh_movement_where">Dónde</string>
     <string name="sh_movement_to_whom">¿A quién se lo diste?</string>
     <string name="sh_movement_from_whom">¿Quién te lo dio?</string>

@@ -116,10 +116,6 @@ internal fun reason(
             stringResource(R.string.sh_editor_no_total)
         }
 
-        SplitProblem.NoTitle -> {
-            stringResource(R.string.sh_editor_no_title)
-        }
-
         SplitProblem.Nobody -> {
             stringResource(R.string.sh_editor_nobody)
         }

@@ -7,6 +7,7 @@
     <string name="sh_movement_existing_title">Link</string>
     <string name="sh_movement_existing_which">Which of these is it?</string>
     <string name="sh_movement_pending">Pending %1$s</string>
+    <string name="sh_movement_advance_note">The space owes it to you</string>
     <string name="sh_movement_where">Where</string>
     <string name="sh_movement_to_whom">Who did you give it to?</string>
     <string name="sh_movement_from_whom">Who gave it to you?</string>

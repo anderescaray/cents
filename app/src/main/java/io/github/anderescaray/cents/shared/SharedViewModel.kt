@@ -231,10 +231,18 @@ class SharedViewModel
         fun erase(
             space: Space,
             record: String,
-        ) {
+        ) = erasing { erase(space.id, record) }
+
+        /** [erase] for a joint account and everything on it. */
+        internal fun eraseAccount(
+            space: Space,
+            accountId: String,
+        ) = erasing { eraseAccount(space.id, accountId) }
+
+        private fun erasing(action: suspend SharedLedger.() -> Erased) {
             viewModelScope.launch {
                 attempt {
-                    val gone = ledger.erase(space.id, record)
+                    val gone = ledger.action()
                     erased.value = gone
                     launch {
                         delay(UNDO_WINDOW)

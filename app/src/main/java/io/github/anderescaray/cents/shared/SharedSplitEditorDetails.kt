@@ -190,7 +190,7 @@ internal fun TickRow(
     onClick = { onChange(!value) },
 )
 
-/** Everything about an expense that is not who shares it. */
+/** What of an expense is neither who shares it nor what it was spent on. */
 @Composable
 internal fun EditorDetails(
     space: Space,
@@ -202,7 +202,6 @@ internal fun EditorDetails(
     Column {
         RowLine(Modifier)
         if (!fixed) DateRow(now.day) { edit { copy(date = it.toString()) } }
-        if (!space.direct) CategoryRow(space, now.category) { edit { copy(category = it) } }
         if (!fixed) {
             if (fresh && !now.refund) RepeatRow(now.repeats) { edit { repeating(it) } }
             TickRow(

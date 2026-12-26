@@ -1,6 +1,5 @@
 <resources>
     <string name="sh_editor_title">Nuevo gasto</string>
-    <string name="sh_editor_concept">Nombre del gasto</string>
     <string name="sh_editor_concept_optional">Nombre (opcional)</string>
     <string name="sh_editor_payer">Quién pagó</string>
     <string name="sh_editor_between">Repartir entre</string>
@@ -28,7 +27,6 @@
     <string name="sh_editor_missing">Faltan %1$s</string>
     <string name="sh_editor_over">Sobran %1$s</string>
     <string name="sh_editor_no_total">Escribe el importe</string>
-    <string name="sh_editor_no_title">Ponle un nombre</string>
     <string name="sh_editor_nobody">Elige entre quién se reparte</string>
     <string name="sh_editor_no_others">Elige con quién lo repartes</string>
     <string name="sh_editor_blank">Escribe lo que pone %1$s, aunque sea 0</string>

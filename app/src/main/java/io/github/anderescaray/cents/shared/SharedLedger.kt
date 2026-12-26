@@ -45,8 +45,12 @@ data class Alike(
 class Erased internal constructor(
     internal val spaceId: String,
     internal val expense: SharedExpense?,
-    internal val entry: HouseEntry?,
+    internal val entries: List<HouseEntry>,
     internal val links: Map<Long, SharedLink>,
+    /** The charges that came round on a joint account deleted whole. */
+    internal val rules: Map<String, SharedRule> = emptyMap(),
+    /** It had a joint account's page, which went with the last one. */
+    internal val house: Boolean = false,
 )
 
 /** What was confirmed is not what the books say any more: it has to be looked at again. */
@@ -465,21 +469,50 @@ class SharedLedger
         ): Erased =
             database.withTransaction {
                 val space = store.load().spaces.getValue(spaceId)
-                val movements =
-                    dao.linksTo(spaceId, recordId).associate {
-                        it.transactionId to
-                            checkNotNull(dao.linkOf(it.transactionId))
-                    }
-                movements.keys.forEach { unlink(it, erase = false) }
+                val movements = release(spaceId, listOf(recordId))
                 store.update(spaceId) { it.without(recordId) }
-                Erased(spaceId, space.expenses[recordId], space.household.entries.find { it.id == recordId }, movements)
+                Erased(
+                    spaceId,
+                    space.expenses[recordId],
+                    space.household.entries.filter { it.id == recordId },
+                    movements,
+                )
+            }
+
+        /** Lets go of the owner's movements tied to [records]. They stay in their own books. */
+        private suspend fun release(
+            spaceId: String,
+            records: List<String>,
+        ): Map<Long, SharedLink> {
+            val movements =
+                records.flatMap { dao.linksTo(spaceId, it) }.associate {
+                    it.transactionId to checkNotNull(dao.linkOf(it.transactionId))
+                }
+            movements.keys.forEach { unlink(it, erase = false) }
+            return movements
+        }
+
+        /** Deletes a joint account with everything written on it, and hands back what undoes that. */
+        suspend fun eraseAccount(
+            spaceId: String,
+            accountId: String,
+        ): Erased =
+            database.withTransaction {
+                val space = store.load().spaces[spaceId] ?: throw Stale()
+                require(space.canDeleteAccount(accountId))
+                val left = space.withoutAccount(accountId)
+                val gone = space.household.entries - left.household.entries.toSet()
+                val movements = release(spaceId, gone.map { it.id })
+                store.update(spaceId) { it.withoutAccount(accountId) }
+                Erased(spaceId, null, gone, movements, space.rules - left.rules.keys, space.isHouse && !left.isHouse)
             }
 
         suspend fun restore(erased: Erased) =
             database.withTransaction {
                 store.update(erased.spaceId) { space ->
                     val withExpense = erased.expense?.let(space::save) ?: space
-                    erased.entry?.let(withExpense::save) ?: withExpense
+                    val whole = erased.entries.fold(withExpense) { all, entry -> all.save(entry) }
+                    whole.copy(rules = whole.rules + erased.rules, isHouse = whole.isHouse || erased.house)
                 }
                 erased.links.forEach { (id, link) ->
                     val movement = transactions.findById(id) ?: return@forEach

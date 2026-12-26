@@ -78,7 +78,21 @@ internal fun MovementMenu(
                 options.forEachIndexed { index, option ->
                     SharedRow(
                         title = stringResource(option.kind.label()),
-                        subtitle = option.owed?.let { stringResource(R.string.sh_movement_pending, displayEuros(it)) },
+                        subtitle =
+                            when {
+                                option.kind == HouseKind.ADVANCE -> {
+                                    stringResource(R.string.sh_movement_advance_note)
+                                }
+
+                                else -> {
+                                    option.owed?.let {
+                                        stringResource(
+                                            R.string.sh_movement_pending,
+                                            displayEuros(it),
+                                        )
+                                    }
+                                }
+                            },
                         showChevron = true,
                         showSeparator = index != options.lastIndex,
                         onClick = { go(MovementStep.Joint(space.id, option.kind)) },

@@ -99,16 +99,14 @@ class SharedSplitEditorTest(
     }
 
     @Test
-    fun `an amount and a name are enough`() {
+    fun `an amount is enough, and the category is in sight`() {
         show()
         rule.onNodeWithTag(EXPENSE_AMOUNT_TAG).performTextInput("40")
-        button().assertIsNotEnabled()
-        summary(text(R.string.sh_editor_no_title))
-        rule.onNodeWithTag(EXPENSE_TITLE_TAG).performTextInput("Petrol")
         assertFalse("how it is split stays out of the way", shown(text(R.string.sh_editor_custom)))
-        assertFalse("and so does everything else", shown(text(R.string.sh_category)))
+        assertTrue(shown(text(R.string.sh_category)) && shown(text(R.string.sh_editor_category_none)))
         val expense = saved()
         assertEquals("", expense.category)
+        assertEquals(text(R.string.people_shared_expense_default), expense.title)
         assertEquals(self, expense.payer)
         assertEquals(trip().members.keys, expense.shares.keys)
     }

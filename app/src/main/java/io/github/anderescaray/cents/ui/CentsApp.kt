@@ -32,6 +32,7 @@ import io.github.anderescaray.cents.R
 import io.github.anderescaray.cents.domain.model.TransactionKind
 import io.github.anderescaray.cents.shared.ShareMovement
 import io.github.anderescaray.cents.shared.SharedRequest
+import io.github.anderescaray.cents.shared.rememberFormSharing
 import io.github.anderescaray.cents.ui.capture.OpenCapturedFromNotification
 import io.github.anderescaray.cents.ui.components.AmountPrivacyViewModel
 import io.github.anderescaray.cents.ui.components.CentsTabBar
@@ -239,6 +240,12 @@ private fun NavGraphBuilder.transactionRoutes(navController: NavHostController) 
     transactionListRoute(navController)
     composable<Destination.TransactionForm> { entry ->
         TransactionFormScreen(
+            sharing =
+                rememberFormSharing { saved ->
+                    navController.navigate(Destination.TransactionForm(transactionId = saved, share = true)) {
+                        popUpTo<Destination.TransactionForm> { inclusive = true }
+                    }
+                },
             shareExpense = { saved -> ShareMovement(saved, open = entry.toRoute<Destination.TransactionForm>().share) },
             onDone = { navController.popBackStack() },
             // Straight to the editor: with nothing to pick from, the list would be one

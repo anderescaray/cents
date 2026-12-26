@@ -6,6 +6,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -25,6 +27,7 @@ import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -308,24 +311,40 @@ class SharedOverviewTest(
     }
 
     @Test
-    fun `what was spent from the joint account needs an amount and a name, and no category`() {
+    fun `what was spent from the joint account needs an amount, and neither a name nor a category`() {
         rig.data.add(house())
         rig.show(SharedRequest(space = "home", add = true))
         rig.tap(rig.text(R.string.sh_core_joint_expense))
         composeRule.onNodeWithTag(EXPENSE_AMOUNT_TAG).performTextInput("25")
-        rig.await(rig.text(R.string.sh_editor_no_title))
-        composeRule.onNodeWithTag(EXPENSE_TITLE_TAG).performTextInput("Bread")
         composeRule.onNodeWithText(rig.text(R.string.sh_save)).performClick()
-        composeRule.waitUntil(5_000L) { home().household.entries.any { it.name == "Bread" } }
+        composeRule.waitUntil(5_000L) { home().household.entries.any { it.kind == HouseKind.EXPENSE } }
         assertEquals(81_500L, home().household.balanceCents)
         assertEquals(
             "",
             home()
                 .household.entries
-                .single { it.name == "Bread" }
+                .single { it.kind == HouseKind.EXPENSE }
                 .category,
         )
         assertEquals("what is owed is another matter", -4_200L, home().balances()[self])
+    }
+
+    @Test
+    fun `the joint account is deleted once it is confirmed, and can be brought back`() {
+        rig.data.add(house())
+        rig.show(SharedRequest(space = "home"))
+        val delete = rig.text(R.string.hh_delete_account)
+        rig.reach(delete)
+        rig.tap(delete)
+        rig.await(rig.text(R.string.hh_delete_account_warning))
+        assertEquals(1, home().household.accounts.size)
+        composeRule.onAllNodesWithText(delete).onLast().performClick()
+        composeRule.waitUntil(5_000L) { home().household.accounts.isEmpty() }
+        assertFalse("its page goes too", home().isHouse)
+        assertEquals("what is owed is another matter", -4_200L, home().balances()[self])
+        rig.data.vm.undo()
+        composeRule.waitUntil(5_000L) { home().household.balanceCents == 84_000L }
+        assertTrue(home().isHouse)
     }
 
     @Test

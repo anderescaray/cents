@@ -202,9 +202,15 @@ private class Editor(
             .sortedWith(compareBy({ it.key != self }, { vm.book.value?.placeOf(it.key) }))
             .associate { it.toPair() }
 
+    /** With no name typed it is called what it was spent on, and that follows the category when it changes. */
+    private val unnamed =
+        now.title.isBlank() || (previous != null && now.title == space.categoryName(previous.category))
+
     fun draft(someone: String) =
         ExpenseDraft(
-            checkNotNull(now.expense(previous, self)).let { if (it.title.isBlank()) it.copy(title = someone) else it },
+            checkNotNull(now.expense(previous, self)).let {
+                if (unnamed) it.copy(title = now.category.ifBlank { someone }) else it
+            },
             if (books) now.booking else Booking.None,
             now.repeats.takeIf { !now.refund },
             now.remember.takeIf { fresh && !space.direct && (it || remembered != null) },
@@ -219,11 +225,12 @@ private class Editor(
             BigAmountField(now.amount, { edit { costing(it) } }, focus = fresh)
         }
         Concept()
+        if (!space.direct) CategoryRow(space, now.category) { edit { copy(category = it) } }
         if (!fixed) Payer()
         ForWhom()
         Affected()
-        // Outside a space the bank has already said the day, and there is no category: nothing is left to open.
-        if (!fixed || !space.direct) More()
+        // With the day said by the bank, what is left to choose is only for a new expense of a space.
+        if (!fixed || (fresh && !space.direct)) More()
     }
 
     /** Everybody, equally, unless it is told otherwise. Outside a space somebody has to be chosen. */
@@ -255,7 +262,7 @@ private class Editor(
         var open by rememberSaveable { mutableStateOf(false) }
         Folded(
             stringResource(R.string.sh_editor_more),
-            otherwise(now, categories = !space.direct, books),
+            otherwise(now, books),
             open,
             EDITOR_MORE_TAG,
             { open = !open },
@@ -280,9 +287,7 @@ private class Editor(
                 CentsTextField(
                     now.title,
                     { edit { copy(title = it) } },
-                    stringResource(
-                        if (space.direct) R.string.sh_editor_concept_optional else R.string.sh_editor_concept,
-                    ),
+                    stringResource(R.string.sh_editor_concept_optional),
                     Modifier.testTag(EXPENSE_TITLE_TAG),
                 )
             }

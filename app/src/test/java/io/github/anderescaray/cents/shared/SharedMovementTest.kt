@@ -154,7 +154,6 @@ class SharedMovementTest(
         open(paid)
         split()
         press("Lisbon")
-        rule.onNodeWithText(text(R.string.sh_editor_save_movement)).assertIsNotEnabled()
         rule.onNodeWithTag(EXPENSE_TITLE_TAG).performTextInput("Dinner")
         press(R.string.sh_editor_save_movement)
         awaitLink(paid)

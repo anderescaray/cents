@@ -9,6 +9,8 @@
     <string name="form_category_clear">Sin categoría</string>
     <string name="form_category_new">Nueva categoría</string>
     <string name="form_account_new">Nueva cuenta</string>
+    <string name="form_share">Compartir</string>
+    <string name="form_add_and_share">Añadir y compartir</string>
     <string name="form_account_none_offered">Crea una cuenta</string>
     <string name="form_account_brokers_footer">Las cuentas de bróker solo admiten ingresos, como un dividendo: lo que sale de ellas sale con una transferencia o una operación.</string>
 

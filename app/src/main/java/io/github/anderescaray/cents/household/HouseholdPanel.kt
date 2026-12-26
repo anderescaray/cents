@@ -24,6 +24,7 @@ import io.github.anderescaray.cents.shared.SharedRule
 import io.github.anderescaray.cents.shared.SharedViewModel
 import io.github.anderescaray.cents.shared.Space
 import io.github.anderescaray.cents.shared.SpaceRules
+import io.github.anderescaray.cents.shared.canDeleteAccount
 import io.github.anderescaray.cents.shared.colorOf
 import io.github.anderescaray.cents.shared.displayEuros
 import io.github.anderescaray.cents.shared.unfiled
@@ -87,6 +88,9 @@ internal fun HouseholdPanel(
                 SpaceRules(space, vm, joint = true)
                 ReportRows(space, YearMonth.from(today), current)
                 RecentRows(scope, vm)
+                if (space.canDeleteAccount(current.id)) {
+                    CentsListSection { DeleteAccountRow(space, current.id, vm) }
+                }
             }
         }
     }

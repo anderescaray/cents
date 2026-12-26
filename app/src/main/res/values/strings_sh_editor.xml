@@ -1,6 +1,5 @@
 <resources>
     <string name="sh_editor_title">New expense</string>
-    <string name="sh_editor_concept">Name of the expense</string>
     <string name="sh_editor_concept_optional">Name (optional)</string>
     <string name="sh_editor_payer">Who paid</string>
     <string name="sh_editor_between">Split between</string>
@@ -28,7 +27,6 @@
     <string name="sh_editor_missing">%1$s left to share out</string>
     <string name="sh_editor_over">%1$s too much</string>
     <string name="sh_editor_no_total">Enter the amount</string>
-    <string name="sh_editor_no_title">Give it a name</string>
     <string name="sh_editor_nobody">Choose who shares it</string>
     <string name="sh_editor_no_others">Choose who you split it with</string>
     <string name="sh_editor_blank">Enter what %1$s puts in, even if it is 0</string>

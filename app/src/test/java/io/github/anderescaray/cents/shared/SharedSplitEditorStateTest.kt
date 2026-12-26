@@ -162,8 +162,7 @@ class SharedSplitEditorStateTest {
     fun `outside a space somebody else has to be in it, and it needs no name`() {
         val alone = state(SplitDraft(setOf("me"))).copy(amount = "10")
         assertEquals(SplitProblem.NoOthers, alone.problem("me", direct = true))
-        assertEquals(SplitProblem.NoTitle, alone.problem("me", direct = false))
-        assertNull(alone.copy(title = "Gift").problem("me", direct = false))
+        assertNull("nor does it inside one", alone.problem("me", direct = false))
         assertNull(alone.copy(split = SplitDraft(setOf("me", "a"))).problem("me", direct = true))
     }
 

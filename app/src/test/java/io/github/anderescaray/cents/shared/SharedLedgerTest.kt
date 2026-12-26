@@ -11,6 +11,7 @@ import io.github.anderescaray.cents.data.local.entity.CategoryEntity
 import io.github.anderescaray.cents.data.local.entity.TransactionEntity
 import io.github.anderescaray.cents.data.repository.RoomTransactionRepository
 import io.github.anderescaray.cents.domain.model.CategoryKind
+import io.github.anderescaray.cents.domain.model.Frequency
 import io.github.anderescaray.cents.domain.model.TransactionKind
 import io.github.anderescaray.cents.household.HouseEntry
 import io.github.anderescaray.cents.household.HouseKind
@@ -21,6 +22,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -387,4 +389,58 @@ class SharedLedgerTest {
             assertEquals(before.selfId, store.load().selfId)
             assertEquals(8_000L, spent("2026-08"))
         }
+
+    @Test
+    fun `a joint account is deleted whole, and the owner's movements and the other account stay`() =
+        runTest {
+            val space = trip(house = true)
+            val advanced = pay(8_000, "2026-08-15")
+            val put = pay(20_000, "2026-08-16")
+
+            fun entry(
+                kind: HouseKind,
+                account: String,
+                cents: Long,
+                id: String,
+            ) = HouseEntry(kind, account, cents, "2026-08-15", id = id, recordedAt = 1L)
+            store.update(space.id) {
+                val rule =
+                    SharedRule("r", "Rent", 100, "", emptyMap(), Frequency.MONTHLY, "2030-01-01", accountId = "j")
+                it
+                    .save(entry(HouseKind.OPEN, "j", 50_000, "openJ").copy(name = "Joint"))
+                    .save(entry(HouseKind.OPEN, "k", 1_000, "openK").copy(name = "Other"))
+                    .save(entry(HouseKind.TRANSFER, "j", 5_000, "moved").copy(destination = "k"))
+                    .copy(rules = mapOf("r" to rule))
+            }
+            ledger.advance(advanced, space.id, entry(HouseKind.ADVANCE, "j", 8_000, "adv").copy(memberId = self()))
+            val deposit = entry(HouseKind.DEPOSIT, "j", 20_000, "dep").copy(memberId = self())
+            ledger.contribute(space.id, deposit, Booking.Existing(put))
+            val before = store.load().spaces.getValue(space.id)
+            assertEquals(71_000L, before.household.balanceCents)
+
+            val gone = ledger.eraseAccount(space.id, "j")
+            val after = store.load().spaces.getValue(space.id)
+            assertEquals(listOf("k"), after.household.accounts.map { it.id })
+            assertEquals("what was moved to the other is still in it", 6_000L, after.household.balance("k"))
+            assertEquals(6_000L, after.household.balanceCents)
+            assertTrue(after.rules.isEmpty() && after.isHouse)
+            assertTrue(ledger.links.first().isEmpty())
+            assertEquals("back under its own category", food, db.transactionDao().findById(advanced)?.categoryId)
+            assertEquals(72_000L, balance())
+
+            ledger.restore(gone)
+            val again = store.load().spaces.getValue(space.id)
+            assertEquals(before.records(), again.records())
+            assertEquals(mapOf("adv" to advanced, "dep" to put), ledger.links.first())
+        }
+
+    @Test
+    fun `whoever is no administrator only deletes an account with nothing on it`() {
+        val opened = HouseEntry(HouseKind.OPEN, "j", 0, "2026-08-15")
+        val local = LocalState(linked = true, admin = false)
+        val space = Space("s", "Home", mapOf("m" to "M"), isHouse = true, local = local).save(opened)
+        assertTrue(space.canDeleteAccount("j"))
+        assertTrue("what the space is stays as it was", space.withoutAccount("j").isHouse)
+        assertFalse(space.save(HouseEntry(HouseKind.EXPENSE, "j", 100, "2026-08-15")).canDeleteAccount("j"))
+    }
 }

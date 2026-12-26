@@ -41,6 +41,7 @@ import io.github.anderescaray.cents.R
 import io.github.anderescaray.cents.domain.model.CategoryKind
 import io.github.anderescaray.cents.domain.model.Transaction
 import io.github.anderescaray.cents.domain.model.TransactionKind
+import io.github.anderescaray.cents.domain.repository.JointOption
 import io.github.anderescaray.cents.ui.components.AmountKeypadState
 import io.github.anderescaray.cents.ui.components.CentsAlert
 import io.github.anderescaray.cents.ui.components.CentsButton
@@ -77,26 +78,18 @@ fun TransactionFormScreen(
     onSwitchToTransfer: (String) -> Unit,
     viewModel: TransactionFormViewModel = hiltViewModel(),
     shareExpense: @Composable (Transaction) -> Unit = {},
+    sharing: FormSharing? = null,
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val keypad = rememberAmountKeypadState(shownInitially = viewModel.isNewRecord)
     val focusManager = LocalFocusManager.current
     var sheet by rememberSaveable { mutableStateOf<FormSheet?>(null) }
+    // What a new expense can be to a space. One already written is shared from its own row.
+    val offered = sharing?.takeIf { state.canShare && viewModel.isNewRecord }
 
-    LaunchedEffect(state.finished) {
-        if (state.finished) onDone()
-    }
+    Finishing(state, sharing, onDone)
 
-    Column(
-        modifier =
-            Modifier
-                .fillMaxSize()
-                .background(CentsTheme.colors.groupedCard)
-                .padding(top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding())
-                // The note field is a text input inside a form that has a keypad pinned to the
-                // bottom: without this the soft keyboard covers the field the owner just tapped.
-                .imePadding(),
-    ) {
+    Column(modifier = Modifier.formSurface()) {
         FormTopBar(
             title = stringResource(state.titleRes()),
             onCancel = onDone,
@@ -113,9 +106,18 @@ fun TransactionFormScreen(
                 focusManager.clearFocus()
                 keypad.showForAmount()
             },
-            choices = formChoices(state, viewModel, keypad, focusManager, { sheet = it }, onCreateAccount),
+            choices =
+                formChoices(
+                    state.hasAccounts || !offered?.accounts.isNullOrEmpty(),
+                    viewModel,
+                    keypad,
+                    focusManager,
+                    { sheet = it },
+                    onCreateAccount,
+                ),
             onNoteFocus = keypad::onTextFieldFocus,
             shareExpense = shareExpense,
+            offersSharing = offered != null,
             modifier = Modifier.weight(1f),
         )
 
@@ -135,12 +137,38 @@ fun TransactionFormScreen(
         onCreateCategory = onCreateCategory,
         onCreateAccount = onCreateAccount,
         onCreateGroup = onCreateGroup,
+        sharing = offered,
+        onDone = onDone,
     )
+}
+
+@Composable
+private fun Modifier.formSurface(): Modifier =
+    fillMaxSize()
+        .background(CentsTheme.colors.groupedCard)
+        .padding(top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding())
+        // The note field is a text input inside a form that has a keypad pinned to the
+        // bottom: without this the soft keyboard covers the field the owner just tapped.
+        .imePadding()
+
+/** Once saved, the form closes, or gives way to what the movement is to a space. */
+@Composable
+private fun Finishing(
+    state: TransactionFormUiState,
+    sharing: FormSharing?,
+    onDone: () -> Unit,
+) = LaunchedEffect(state.finished) {
+    val shared = state.toShare
+    when {
+        !state.finished -> Unit
+        shared != null && sharing != null -> sharing.onShare(shared)
+        else -> onDone()
+    }
 }
 
 /** The form's choices, wired to the keypad, the note's focus and the sheet that is open. */
 private fun formChoices(
-    state: TransactionFormUiState,
+    hasAccounts: Boolean,
     viewModel: TransactionFormViewModel,
     keypad: AmountKeypadState,
     focusManager: FocusManager,
@@ -154,7 +182,7 @@ private fun formChoices(
     },
     openSheet = openSheet,
     onAccount = {
-        if (state.hasAccounts) {
+        if (hasAccounts) {
             openSheet(FormSheet.ACCOUNT)
         } else {
             // With no account at all there is nothing to list: straight to making the first, which
@@ -203,6 +231,7 @@ private fun FormBody(
     choices: FormChoices,
     onNoteFocus: (Boolean) -> Unit,
     shareExpense: @Composable (Transaction) -> Unit,
+    offersSharing: Boolean,
     modifier: Modifier = Modifier,
 ) {
     val current by rememberUpdatedState(choices)
@@ -258,7 +287,12 @@ private fun FormBody(
             onFocus = onNoteFocus,
         )
 
-        DetailChips(state = state, onDate = choices::date, onGroup = choices::group)
+        DetailChips(
+            state = state,
+            onDate = choices::date,
+            onGroup = choices::group,
+            onShare = if (offersSharing) viewModel::toggleSharing else null,
+        )
 
         PotChips(state = state, onPot = viewModel::selectPot)
 
@@ -376,7 +410,14 @@ private fun FormDialogs(
     onCreateCategory: (CategoryKind) -> Unit,
     onCreateAccount: () -> Unit,
     onCreateGroup: () -> Unit,
+    sharing: FormSharing?,
+    onDone: () -> Unit,
 ) {
+    // The joint account the money comes out of, by its place: it is another form over this one.
+    var joint by rememberSaveable { mutableStateOf<String?>(null) }
+    val jointAccounts = sharing?.accounts.orEmpty()
+    jointAccounts.find { it.key == joint }?.let { sharing?.spend?.invoke(it, state, { joint = null }, onDone) }
+
     if (state.pickingDate) {
         CentsDatePicker(
             selected = state.date,
@@ -387,10 +428,24 @@ private fun FormDialogs(
     }
 
     when (sheet) {
-        FormSheet.CATEGORY -> CategorySheet(state, viewModel, onCreateCategory, onCloseSheet)
-        FormSheet.ACCOUNT -> AccountSheet(state, viewModel, onCreateAccount, onCloseSheet)
-        FormSheet.GROUP -> GroupSheet(state, viewModel, onCreateGroup, onCloseSheet)
-        null -> Unit
+        FormSheet.CATEGORY -> {
+            CategorySheet(state, viewModel, onCreateCategory, onCloseSheet)
+        }
+
+        FormSheet.ACCOUNT -> {
+            AccountSheet(state, viewModel, onCreateAccount, onCloseSheet, jointAccounts) {
+                joint =
+                    it.key
+            }
+        }
+
+        FormSheet.GROUP -> {
+            GroupSheet(state, viewModel, onCreateGroup, onCloseSheet)
+        }
+
+        null -> {
+            Unit
+        }
     }
 
     if (state.confirmingDeletion) {
@@ -416,9 +471,12 @@ private fun TransactionFormUiState.titleRes(): Int =
 private fun TransactionFormUiState.confirmRes(): Int =
     when {
         isEditing -> R.string.action_save
+        sharing && canShare -> R.string.form_add_and_share
         kind == TransactionKind.INCOME -> R.string.form_add_income
         else -> R.string.form_add_expense
     }
+
+private val JointOption.key get() = "${target.spaceId}/${target.accountId}"
 
 private const val AMOUNT_SIZE = 52
 private const val AMOUNT_MIN_SIZE = 20

@@ -73,4 +73,8 @@
     <string name="sh_createflow_owes_you">%1$s te debe %2$s</string>
     <string name="sh_createflow_you_owe">Debes %2$s a %1$s</string>
     <string name="sh_createflow_owes">%1$s debe %3$s a %2$s</string>
+    <string name="sh_createflow_group">Tu grupo en Cents</string>
+    <string name="sh_createflow_group_delete">Borrarlo</string>
+    <string name="sh_createflow_group_archive">Archivarlo</string>
+    <string name="sh_createflow_group_note">Sus movimientos se quedan en tus cuentas.</string>
 </resources>

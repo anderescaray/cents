@@ -5,14 +5,7 @@
     <string name="groups_title">Grupos</string>
     <string name="groups_add">Añadir un grupo</string>
     <string name="groups_empty_title">Aún no hay grupos</string>
-    <string name="groups_empty_message">Crea uno para un viaje, una mudanza o un trabajo por tu cuenta, y elígelo al anotar un movimiento. El movimiento conserva también su categoría.</string>
-    <string name="groups_footer">Los informes y presupuestos no cambian: un movimiento de un grupo sigue contando en su mes y en su categoría.</string>
     <string name="group_row_empty">Aún no hay nada anotado</string>
-    <plurals name="group_row_movements">
-        <item quantity="one">Un movimiento</item>
-        <item quantity="other">%1$d movimientos</item>
-    </plurals>
-    <string name="group_row_span">%1$s · %2$s</string>
     <string name="group_span">%1$s – %2$s</string>
     <string name="group_cost">Te costó %1$s</string>
     <string name="group_earned">Te dejó %1$s</string>
@@ -33,12 +26,11 @@
     <string name="group_end">Termina</string>
     <string name="group_date_none">Sin fecha</string>
     <string name="group_clear_dates">Quitar las fechas</string>
-    <string name="group_dates_footer">Opcional. Mientras la fecha de un movimiento caiga entre ellas, el formulario te ofrecerá este grupo primero.</string>
     <string name="group_dates_inverted">Termina antes de empezar.</string>
     <string name="group_write_failed">No se ha podido guardar. Vuelve a intentarlo.</string>
     <string name="group_delete">Eliminar grupo</string>
     <string name="group_delete_title">¿Eliminar este grupo?</string>
-    <string name="group_delete_message">Sus movimientos se quedan tal cual, en sus meses y sus categorías. Solo dejan de pertenecer a un grupo.</string>
+    <string name="group_delete_message">Sus movimientos se conservan.</string>
     <string name="field_group">Grupo</string>
     <string name="field_group_footer">Opcional: un viaje, una mudanza, un trabajo. Tócalo otra vez para sacar el movimiento.</string>
     <string name="form_group_new">Nuevo grupo</string>
@@ -51,9 +43,13 @@
     <!-- Archiving a group: kept, with its history, but set apart when recording a movement. -->
     <string name="group_archive">Archivar grupo</string>
     <string name="group_reactivate">Reactivar grupo</string>
-    <string name="group_archive_footer">Al anotar un movimiento, un grupo archivado espera en Grupos archivados en vez de en la lista. Sus movimientos, totales e informes se quedan tal cual, y Filtros lo sigue encontrando.</string>
-    <string name="group_archived_footer">Archivado: espera en Grupos archivados al anotar un movimiento. Reactívalo para que vuelva a la lista con los demás.</string>
     <string name="groups_archived_header">Archivados</string>
-    <string name="groups_archived_footer">Esperan en Grupos archivados al anotar un movimiento. Sus movimientos y totales se conservan.</string>
-    <string name="group_archived_note">Archivado: espera en Grupos archivados al anotar un movimiento. Editar › Reactivar grupo lo devuelve a la lista.</string>
+    <string name="group_archived_note">Archivado</string>
+    <string name="groups_active">Activos</string>
+    <string name="groups_undated">Sin fecha</string>
+    <string name="groups_order">Ordenar</string>
+    <string name="groups_newest">Más recientes</string>
+    <string name="groups_oldest">Más antiguos</string>
+    <string name="groups_costliest">Más caros</string>
+    <string name="groups_by_name">Por nombre</string>
 </resources>

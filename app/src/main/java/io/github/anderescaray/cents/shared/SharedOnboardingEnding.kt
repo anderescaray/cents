@@ -7,6 +7,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -18,6 +19,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.anderescaray.cents.R
 import io.github.anderescaray.cents.ui.LocalSharingNavigation
 import io.github.anderescaray.cents.ui.components.CentsButton
+import io.github.anderescaray.cents.ui.components.CentsSegmentedControl
 import io.github.anderescaray.cents.ui.components.screenMargin
 import io.github.anderescaray.cents.ui.theme.CentsDimens
 import io.github.anderescaray.cents.ui.theme.CentsTheme
@@ -62,6 +64,10 @@ internal fun EndingSheet(
     val busy by vm.busy.collectAsStateWithLifecycle()
     val export = rememberSpaceExport(space, vm)
     val title = stringResource(how.title(space))
+    val deleteGroup = stringResource(R.string.sh_createflow_group_delete)
+    val archiveGroup = stringResource(R.string.sh_createflow_group_archive)
+    val grouped by produceState(0, space.id) { value = vm.grouped(space.id) }
+    var keepGroup by rememberSaveable { mutableStateOf(false) }
     OnboardingSheet(
         stringResource(R.string.sh_createflow_end),
         close,
@@ -72,6 +78,21 @@ internal fun EndingSheet(
             Explanation(stringResource(how.consequence(space)))
         }
         PendingPayments(space, book, how)
+        if (how != Ending.ARCHIVE && grouped > 0) {
+            SheetSection(stringResource(R.string.sh_createflow_group)) {
+                CentsSegmentedControl(
+                    listOf(false, true),
+                    keepGroup,
+                    { keepGroup = it },
+                    { if (it) archiveGroup else deleteGroup },
+                    Modifier.screenMargin().padding(top = CentsDimens.spacingXs),
+                )
+                Note(
+                    stringResource(R.string.sh_createflow_group_note),
+                    Modifier.screenMargin().padding(top = CentsDimens.spacingXs),
+                )
+            }
+        }
         Column {
             val again = !space.direct && space.members.size > 1
             OpenRow(stringResource(R.string.sh_export), last = !again, onClick = export)
@@ -79,7 +100,7 @@ internal fun EndingSheet(
         }
         CentsButton(
             title,
-            { vm.end(space, how, back) },
+            { vm.end(space, how, keepGroup, back) },
             Modifier.screenMargin().testTag(CONFIRM_ENDING_TAG),
             enabled = !busy,
             destructive = how != Ending.ARCHIVE,
@@ -91,12 +112,13 @@ internal fun EndingSheet(
 private fun SharedViewModel.end(
     space: Space,
     how: Ending,
+    keepGroup: Boolean,
     back: () -> Unit,
 ) = perform({ back() }) {
     if (how == Ending.ARCHIVE) {
         update(space.id) { it.local { copy(archived = true) } }
     } else {
-        remove(space, destroy = how == Ending.DELETE)
+        remove(space, destroy = how == Ending.DELETE, keepGroup = keepGroup)
         family.forget(space.id)
     }
     space.id

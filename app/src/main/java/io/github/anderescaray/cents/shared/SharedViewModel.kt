@@ -82,6 +82,9 @@ class SharedViewModel
         private fun <T> Flow<List<T>>.held() =
             stateIn(viewModelScope, SharingStarted.WhileSubscribed(UNDO_WINDOW), emptyList())
 
+        /** How many movements lose their group if [spaceId] goes and takes it along. */
+        internal suspend fun grouped(spaceId: String): Int = store.grouped(spaceId)
+
         /** For what the owner waits for: one at a time, and [done] only once it worked. */
         fun perform(
             done: (String) -> Unit = {},

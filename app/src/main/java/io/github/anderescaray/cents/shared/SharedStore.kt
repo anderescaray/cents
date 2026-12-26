@@ -186,13 +186,27 @@ class SharedStore
             edit { book -> if (other == null) book.unlink(person) else book.link(person, other) }
         }
 
-        /** Takes [space] off this phone, and this phone, or everyone when [destroy], out of it. */
+        /** How many of the owner's movements are in the group [spaceId] made among the personal ones. */
+        suspend fun grouped(spaceId: String): Int = database.groupDao().movementsOfSpace(spaceId)
+
+        /**
+         * Takes [space] off this phone, and this phone, or everyone when [destroy], out of it. The
+         * group it made goes with it, or stays archived as one of the owner's own with [keepGroup].
+         * Its movements stay either way.
+         */
         suspend fun remove(
             space: Space,
             destroy: Boolean = false,
+            keepGroup: Boolean = false,
         ) = network.withLock {
             if (space.linked && !space.local.lost) transport.depart(space.id, destroy)
-            edit { it.copy(spaces = it.spaces - space.id) }
+            edit { book ->
+                val groups = database.groupDao()
+                groups.ofSpace(space.id)?.let {
+                    if (keepGroup) groups.update(it.copy(archived = true, spaceId = null)) else groups.deleteById(it.id)
+                }
+                book.copy(spaces = book.spaces - space.id)
+            }
             if (configured) refreshRecovery()
         }
 

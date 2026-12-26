@@ -1,7 +1,9 @@
 package io.github.anderescaray.cents.shared
 
 import io.github.anderescaray.cents.data.local.CentsDatabase
+import io.github.anderescaray.cents.data.local.account
 import io.github.anderescaray.cents.data.local.createTestDatabase
+import io.github.anderescaray.cents.data.local.transaction
 import io.github.anderescaray.cents.data.repository.RoomAccountRepository
 import io.github.anderescaray.cents.data.repository.RoomCategoryRepository
 import io.github.anderescaray.cents.family.FamilyProjection
@@ -56,6 +58,16 @@ internal class SharedOnboardingRig(
     fun book() = runBlocking { store.load() }
 
     fun add(vararg spaces: Space) = runBlocking { spaces.forEach { store.add(it) } }
+
+    /** One of the owner's movements, under the group [spaceId] made. */
+    fun groupMovement(spaceId: String) =
+        runBlocking {
+            val group = checkNotNull(db.groupDao().ofSpace(spaceId)).id
+            val account = db.accountDao().insert(account())
+            db.transactionDao().insert(transaction(account).copy(groupId = group))
+        }
+
+    fun groups() = runBlocking { db.groupDao().all() }
 
     fun close() {
         viewModels.cancelAll()

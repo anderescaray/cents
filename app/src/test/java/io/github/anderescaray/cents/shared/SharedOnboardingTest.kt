@@ -272,6 +272,21 @@ class SharedOnboardingTest(
     }
 
     @Test
+    fun `deleting a space asks about the group its movements are in`() {
+        rig = SharedOnboardingRig()
+        rig.add(trip())
+        rig.groupMovement(ID)
+        var left = 0
+        show { book -> book.spaces[ID]?.let { SpaceSettings(it, book, rig.vm, {}, { left++ }) } }
+        tap(R.string.sh_createflow_delete_local)
+        tap(R.string.sh_createflow_group_archive)
+        composeRule.onNodeWithTag(CONFIRM_ENDING_TAG).performScrollTo().performClick()
+        composeRule.waitUntil(TIMEOUT) { left == 1 }
+
+        assertEquals(listOf(true to null), rig.groups().map { it.archived to it.spaceId })
+    }
+
+    @Test
     fun `what the others owe each other is said too`() {
         rig = SharedOnboardingRig()
         val people = mapOf(rig.self to "Ana", "bea" to "Bea", "luis" to "Luis")

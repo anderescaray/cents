@@ -25,9 +25,11 @@ import androidx.compose.ui.test.performTextReplacement
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.anderescaray.cents.R
 import io.github.anderescaray.cents.domain.model.TransactionFilter
+import io.github.anderescaray.cents.sharedsync.createRecoveryCode
 import io.github.anderescaray.cents.ui.theme.CentsTheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
@@ -301,6 +303,21 @@ class SharedOnboardingTest(
 
         assertTrue(rig.groups().isEmpty())
         assertEquals(null, rig.filters.filter.value.groupId)
+    }
+
+    @Test
+    fun `a space that went is gone though its recovery copy could not be saved`() {
+        val service = OnboardingService()
+        rig = SharedOnboardingRig(service)
+        rig.add(trip())
+        runBlocking {
+            rig.store.invite(ID)
+            rig.sync.createRecoveryCode(rig.self)
+            service.backups = false
+            val group = rig.groups().single().id
+            assertEquals(group, rig.store.remove(rig.book().spaces.getValue(ID)))
+        }
+        assertTrue(rig.book().spaces.isEmpty())
     }
 
     @Test

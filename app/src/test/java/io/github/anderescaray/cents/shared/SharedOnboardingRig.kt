@@ -32,6 +32,7 @@ internal class SharedOnboardingRig(
     private val server = service?.let { MockWebServer().apply { dispatcher = it } }
     private val db: CentsDatabase = createTestDatabase()
     val filters = TransactionFilterStore()
+    val sync: SharedSync
     val store: SharedStore
     val vm: SharedViewModel
     val self: String
@@ -39,7 +40,7 @@ internal class SharedOnboardingRig(
     init {
         server?.start()
         val address = server?.url("/")?.toString()?.removeSuffix("/")
-        val sync = SharedSync({ MemorySecrets() }, address?.let { SyncServer(it, "test-key") })
+        sync = SharedSync({ MemorySecrets() }, address?.let { SyncServer(it, "test-key") })
         store = SharedStore(db, sync, clock)
         val projection = FamilyProjection(unused(), unused(), unused(), unused(), unused(), unused(), clock)
         val family = FamilySharing({ MemorySecrets() }, sync, projection)
@@ -89,9 +90,16 @@ internal class OnboardingService : Dispatcher() {
     @Volatile
     var invites = true
 
+    /** False when the copy behind the recovery code cannot be saved. */
+    @Volatile
+    var backups = true
+
     override fun dispatch(request: RecordedRequest): MockResponse {
+        val asked = request.url.pathSegments.last()
+        val down = (asked == "cents_invite" && !invites) || (asked == "cents_backup" && !backups)
+        if (down) return MockResponse(code = 503)
         val body =
-            when (request.url.pathSegments.last()) {
+            when (asked) {
                 "signup" -> {
                     """{"access_token":"t","refresh_token":"r","expires_at":9999999999,"user":{"id":"u1"}}"""
                 }
@@ -104,11 +112,6 @@ internal class OnboardingService : Dispatcher() {
                 // What the service says of a code that is wrong, spent or out of date alike.
                 "cents_join" -> {
                     "null"
-                }
-
-                "cents_invite" -> {
-                    if (!invites) return MockResponse(code = 503)
-                    "true"
                 }
 
                 else -> {

@@ -214,7 +214,14 @@ class SharedStore
                     }
                     book.copy(spaces = book.spaces - space.id)
                 }
-                if (configured) refreshRecovery()
+                // It is gone already. A copy that could not be brought up to date is by the next refresh.
+                if (configured) {
+                    try {
+                        refreshRecovery()
+                    } catch (_: IOException) {
+                        Unit
+                    }
+                }
                 deleted
             }
 

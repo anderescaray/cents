@@ -79,12 +79,6 @@ interface GroupDao {
     @Query("SELECT * FROM movement_groups WHERE spaceId = :spaceId LIMIT 1")
     suspend fun ofSpace(spaceId: String): GroupEntity?
 
-    /** How many movements are under the group of [spaceId], and zero when it has none. */
-    @Query(
-        "SELECT COUNT(*) FROM transactions WHERE groupId IN (SELECT id FROM movement_groups WHERE spaceId = :spaceId)",
-    )
-    suspend fun movementsOfSpace(spaceId: String): Int
-
     @Query("SELECT * FROM group_limits ORDER BY id")
     suspend fun allLimits(): List<GroupLimitEntity>
 

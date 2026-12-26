@@ -31,11 +31,18 @@ internal data class PersonLine(
     val pending: Pending,
 )
 
-/** Everybody, whoever has something pending first, by the name they have on this phone. */
+/**
+ * Everybody in the order the owner gave them. Whoever has no place in it comes after, with something
+ * pending first, by the name they have on this phone.
+ */
 internal fun SharedBook.peopleLines(): List<PersonLine> =
     contacts()
         .map { PersonLine(it, totals.with(it.id)) }
-        .sortedWith(compareBy({ it.pending.settled }, { it.contact.name.searchKey() }, { it.contact.id }))
+        .sortedWith(
+            compareBy({
+                placeOf(it.contact.id)
+            }, { it.pending.settled }, { it.contact.name.searchKey() }, { it.contact.id }),
+        )
 
 /** The lines [filter] takes whose name holds [query], case and accents aside. */
 internal fun List<PersonLine>.narrowed(

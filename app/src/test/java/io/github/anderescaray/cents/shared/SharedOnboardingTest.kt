@@ -24,6 +24,7 @@ import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.anderescaray.cents.R
+import io.github.anderescaray.cents.domain.model.TransactionFilter
 import io.github.anderescaray.cents.ui.theme.CentsTheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -284,6 +285,22 @@ class SharedOnboardingTest(
         composeRule.waitUntil(TIMEOUT) { left == 1 }
 
         assertEquals(listOf(true to null), rig.groups().map { it.archived to it.spaceId })
+    }
+
+    @Test
+    fun `the movements are not left narrowed to a group that went with its space`() {
+        rig = SharedOnboardingRig()
+        rig.add(trip())
+        rig.filters.apply(TransactionFilter(groupId = rig.groups().single().id))
+        var left = 0
+        show { book -> book.spaces[ID]?.let { SpaceSettings(it, book, rig.vm, {}, { left++ }) } }
+        tap(R.string.sh_createflow_delete_local)
+        waitFor(text(R.string.sh_createflow_group_delete))
+        composeRule.onNodeWithTag(CONFIRM_ENDING_TAG).performScrollTo().performClick()
+        composeRule.waitUntil(TIMEOUT) { left == 1 }
+
+        assertTrue(rig.groups().isEmpty())
+        assertEquals(null, rig.filters.filter.value.groupId)
     }
 
     @Test

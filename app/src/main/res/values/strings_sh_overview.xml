@@ -33,4 +33,6 @@
     <string name="sh_overview_add_split_note">Between you, without touching the joint account</string>
     <string name="sh_overview_add_debt">Write down a debt</string>
     <string name="sh_overview_add_own">Movement of my own</string>
+    <string name="sh_overview_move_up">Move up</string>
+    <string name="sh_overview_move_down">Move down</string>
 </resources>

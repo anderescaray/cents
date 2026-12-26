@@ -186,29 +186,37 @@ class SharedStore
             edit { book -> if (other == null) book.unlink(person) else book.link(person, other) }
         }
 
-        /** How many of the owner's movements are in the group [spaceId] made among the personal ones. */
-        suspend fun grouped(spaceId: String): Int = database.groupDao().movementsOfSpace(spaceId)
+        /** Whether [spaceId] has its group among the personal ones. */
+        suspend fun hasGroup(spaceId: String): Boolean = database.groupDao().ofSpace(spaceId) != null
 
         /**
          * Takes [space] off this phone, and this phone, or everyone when [destroy], out of it. The
          * group it made goes with it, or stays archived as one of the owner's own with [keepGroup].
-         * Its movements stay either way.
+         * Its movements stay either way. The id of a group that was deleted is returned.
          */
         suspend fun remove(
             space: Space,
             destroy: Boolean = false,
             keepGroup: Boolean = false,
-        ) = network.withLock {
-            if (space.linked && !space.local.lost) transport.depart(space.id, destroy)
-            edit { book ->
-                val groups = database.groupDao()
-                groups.ofSpace(space.id)?.let {
-                    if (keepGroup) groups.update(it.copy(archived = true, spaceId = null)) else groups.deleteById(it.id)
+        ): Long? =
+            network.withLock {
+                if (space.linked && !space.local.lost) transport.depart(space.id, destroy)
+                var deleted: Long? = null
+                edit { book ->
+                    val groups = database.groupDao()
+                    groups.ofSpace(space.id)?.let {
+                        if (keepGroup) {
+                            groups.update(it.copy(archived = true, spaceId = null))
+                        } else {
+                            groups.deleteById(it.id)
+                            deleted = it.id
+                        }
+                    }
+                    book.copy(spaces = book.spaces - space.id)
                 }
-                book.copy(spaces = book.spaces - space.id)
+                if (configured) refreshRecovery()
+                deleted
             }
-            if (configured) refreshRecovery()
-        }
 
         /** Shares the space for the first time if it is not shared yet, and gives a code for it. */
         suspend fun invite(id: String): String =

@@ -51,8 +51,12 @@ data class SharedBook(
             .map { (canonical, ids) ->
                 val name = all[canonical] ?: all.getValue(ids.first())
                 ContactEntry(canonical, name, ids.toSet())
-            }.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.name })
+            }.sortedWith(compareBy<ContactEntry> { placeOf(it.id) }.thenBy(String.CASE_INSENSITIVE_ORDER) { it.name })
     }
+
+    /** Where the owner put [person] among the people, under any of their entries, and last if nowhere. */
+    fun placeOf(person: String): Int =
+        settings.people.indexOfFirst { contact(it) == contact(person) }.takeIf { it >= 0 } ?: Int.MAX_VALUE
 
     fun contact(id: String) = aliases[id] ?: id
 
@@ -140,6 +144,8 @@ data class BookSettings(
     val participants: Map<String, Set<String>> = emptyMap(),
     /** Movements the owner said are not the repayment they looked like. */
     val dismissed: Set<Long> = emptySet(),
+    /** People in the order the owner put them, first the one they are with most. */
+    val people: List<String> = emptyList(),
 )
 
 enum class SpaceAlert { EXPENSE, PAYMENT, MEMBER }

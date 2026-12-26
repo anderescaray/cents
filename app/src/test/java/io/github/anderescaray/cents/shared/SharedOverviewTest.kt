@@ -3,7 +3,9 @@ package io.github.anderescaray.cents.shared
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -104,6 +106,37 @@ class SharedOverviewTest(
         rig.await(rig.text(R.string.sh_overview_only_people_title))
         assertTrue(rig.shown(rig.euros(20)) > 0)
         assertEquals(0, rig.shown(rig.text(R.string.sh_overview_welcome)))
+    }
+
+    @Test
+    fun `people are put in the order the owner wants, without dragging too`() {
+        runBlocking {
+            rig.data.store.edit { it.withDirectPeople(mapOf("ana" to "Ana", "bea" to "Bea", "zoe" to "Zoe"), "Ander") }
+        }
+        rig.show()
+        rig.tap(rig.text(R.string.sh_people))
+        rig.tap(rig.text(R.string.sh_contacts_order))
+        val up = rig.text(R.string.sh_overview_move_up)
+        repeat(2) { times ->
+            val handle = "${rig.text(R.string.sh_overview_reorder)}, Zoe"
+            val steps = composeRule.onNodeWithContentDescription(handle).fetchSemanticsNode().config
+            composeRule.runOnUiThread { steps[SemanticsActions.CustomActions].single { it.label == up }.action() }
+            composeRule.waitUntil(5_000L) {
+                rig.data
+                    .book()
+                    .settings.people
+                    .indexOf("zoe") == 1 - times
+            }
+            composeRule.waitForIdle()
+        }
+
+        assertEquals(
+            listOf("Zoe", "Ana", "Bea"),
+            rig.data
+                .book()
+                .peopleLines()
+                .map { it.contact.name },
+        )
     }
 
     @Test

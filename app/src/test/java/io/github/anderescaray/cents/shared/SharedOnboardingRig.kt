@@ -12,6 +12,7 @@ import io.github.anderescaray.cents.sharedsync.MemorySecrets
 import io.github.anderescaray.cents.sharedsync.SharedSync
 import io.github.anderescaray.cents.sharedsync.SyncServer
 import io.github.anderescaray.cents.ui.feature.ViewModelKeeper
+import io.github.anderescaray.cents.ui.filter.TransactionFilterStore
 import kotlinx.coroutines.runBlocking
 import mockwebserver3.Dispatcher
 import mockwebserver3.MockResponse
@@ -30,6 +31,7 @@ internal class SharedOnboardingRig(
     private val viewModels = ViewModelKeeper()
     private val server = service?.let { MockWebServer().apply { dispatcher = it } }
     private val db: CentsDatabase = createTestDatabase()
+    val filters = TransactionFilterStore()
     val store: SharedStore
     val vm: SharedViewModel
     val self: String
@@ -50,6 +52,7 @@ internal class SharedOnboardingRig(
                     family,
                     RoomAccountRepository(db.accountDao(), db.transactionDao(), db, clock),
                     RoomCategoryRepository(db.categoryDao(), db, clock),
+                    filters,
                 ),
             )
         self = runBlocking { store.load().selfId }

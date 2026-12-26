@@ -44,6 +44,21 @@ class SharedContactListTest {
     }
 
     @Test
+    fun `the order the owner gave wins over what is pending and over the name`() {
+        val people = mapOf("me" to "Me", "z" to "Zoe", "z2" to "Zoe R", "a" to "Ana", "b" to "Bea")
+        val rome = Space("rome", "Rome", people, expenses = mapOf("e" to bill("e", "me", "a")))
+        val settings = BookSettings(aliases = mapOf("z2" to "z"), people = listOf("z2", "b"))
+        val book = SharedBook("me", mapOf("rome" to rome), settings)
+
+        assertEquals(
+            "whoever is new goes last",
+            listOf("Zoe", "Bea", "Ana"),
+            book.peopleLines().map { it.contact.name },
+        )
+        assertEquals(listOf("z", "b", "a"), book.contacts().map { it.id })
+    }
+
+    @Test
     fun `a trip of three says no effect between two and a space of two does`() {
         val two = Space("two", "Flat", mapOf("me" to "Me", "a" to "Ana"), expenses = mapOf("e" to bill("e", "a", "me")))
         val three =

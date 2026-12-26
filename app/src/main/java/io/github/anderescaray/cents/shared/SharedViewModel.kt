@@ -14,6 +14,7 @@ import io.github.anderescaray.cents.domain.repository.CategoryRepository
 import io.github.anderescaray.cents.family.FamilySharing
 import io.github.anderescaray.cents.sharedsync.InvalidCode
 import io.github.anderescaray.cents.sharedsync.SyncRefused
+import io.github.anderescaray.cents.ui.filter.TransactionFilterStore
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
@@ -44,6 +45,7 @@ class SharedViewModel
         internal val family: FamilySharing,
         accountRepository: AccountRepository,
         categoryRepository: CategoryRepository,
+        private val filters: TransactionFilterStore = TransactionFilterStore(),
     ) : ViewModel() {
         val configured get() = store.configured
         val error = MutableStateFlow<Int?>(null)
@@ -82,8 +84,13 @@ class SharedViewModel
         private fun <T> Flow<List<T>>.held() =
             stateIn(viewModelScope, SharingStarted.WhileSubscribed(UNDO_WINDOW), emptyList())
 
-        /** How many movements lose their group if [spaceId] goes and takes it along. */
-        internal suspend fun grouped(spaceId: String): Int = store.grouped(spaceId)
+        /** Whether there is a group to ask about when [spaceId] goes. */
+        internal suspend fun hasGroup(spaceId: String): Boolean = store.hasGroup(spaceId)
+
+        /** A list still narrowed to a group that went would read as empty, with nothing to say why. */
+        internal fun forgetGroup(id: Long) {
+            if (filters.filter.value.groupId == id) filters.apply(filters.filter.value.copy(groupId = null))
+        }
 
         /** For what the owner waits for: one at a time, and [done] only once it worked. */
         fun perform(

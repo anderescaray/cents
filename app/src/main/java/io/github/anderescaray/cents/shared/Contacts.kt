@@ -45,7 +45,7 @@ internal fun Contacts(
     if (lines.isEmpty()) {
         NobodyYet { onAdding(true) }
     } else {
-        People(lines, { onAdding(true) }) { selected = it }
+        People(lines, vm, { onAdding(true) }) { selected = it }
     }
     if (adding) {
         NewPerson(book, vm, { onAdding(false) }) { personId ->
@@ -73,6 +73,7 @@ private fun NobodyYet(add: () -> Unit) {
 @Composable
 private fun People(
     lines: List<PersonLine>,
+    vm: SharedViewModel,
     add: () -> Unit,
     choose: (String) -> Unit,
 ) {
@@ -92,6 +93,7 @@ private fun People(
                 Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = CentsDimens.screenMargin),
                 horizontalArrangement = Arrangement.spacedBy(CentsDimens.spacingS),
             ) {
+                if (lines.size > 1) PeopleOrderChip(lines, vm)
                 PeopleFilter.entries.forEach {
                     CentsChip(stringResource(it.label), { filter = it }, selected = filter == it)
                 }

@@ -33,4 +33,6 @@
     <string name="sh_overview_add_split_note">Entre vosotros, sin tocar la cuenta común</string>
     <string name="sh_overview_add_debt">Apuntar deuda</string>
     <string name="sh_overview_add_own">Movimiento personal</string>
+    <string name="sh_overview_move_up">Subir</string>
+    <string name="sh_overview_move_down">Bajar</string>
 </resources>

@@ -11,6 +11,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.semantics
 import io.github.anderescaray.cents.R
 import io.github.anderescaray.cents.ui.components.ButtonStyle
 import io.github.anderescaray.cents.ui.components.CentsActionSheet
@@ -83,33 +86,71 @@ internal fun OrderChips(
             }
         }
     }
-    if (ordering) OrderSheet(spaces, vm) { ordering = false }
+    if (ordering) {
+        OrderSheet(spaces.map { Movable(it.id, it.name) { it.Mark() } }, { ids ->
+            // The archived ones keep their place, for when they come back.
+            vm.configure { it.copy(order = ids + (it.order - ids.toSet())) }
+        }) { ordering = false }
+    }
 }
+
+/** The chip that opens the people to be moved about. */
+@Composable
+internal fun PeopleOrderChip(
+    lines: List<PersonLine>,
+    vm: SharedViewModel,
+) {
+    var ordering by remember { mutableStateOf(false) }
+    CentsChip(
+        stringResource(R.string.sh_contacts_order),
+        { ordering = true },
+        iconRes = R.drawable.ic_reorder_handle,
+    )
+    if (ordering) {
+        val people = lines.map { (who) -> Movable(who.id, who.name) { PersonBadge(who.name, who.id) } }
+        OrderSheet(people, { ids -> vm.configure { it.copy(people = ids) } }) { ordering = false }
+    }
+}
+
+/** Something that can be put in another place of its list. */
+private class Movable(
+    val id: String,
+    val name: String,
+    val mark: @Composable () -> Unit,
+)
 
 @Composable
 private fun OrderSheet(
-    spaces: List<Space>,
-    vm: SharedViewModel,
+    items: List<Movable>,
+    save: (List<String>) -> Unit,
     close: () -> Unit,
 ) {
     val state = remember { ReorderState() }
+    val move = { from: Int, to: Int -> save(items.map { it.id }.toMutableList().apply { add(to, removeAt(from)) }) }
+    val up = stringResource(R.string.sh_overview_move_up)
+    val down = stringResource(R.string.sh_overview_move_down)
     Form(stringResource(R.string.sh_overview_reorder), close) {
-        spaces.forEachIndexed { index, space ->
-            key(space.id) {
+        items.forEachIndexed { index, item ->
+            // Dragging is not for everybody, so a screen reader is offered the two steps instead.
+            val steps =
+                listOfNotNull(
+                    CustomAccessibilityAction(up) { move(index, index - 1).let { true } }.takeIf { index > 0 },
+                    CustomAccessibilityAction(down) { move(index, index + 1).let { true } }
+                        .takeIf { index < items.lastIndex },
+                )
+            key(item.id) {
                 CentsListRow(
-                    title = space.name,
-                    modifier = Modifier.reorderableRow(state, index, spaces.size),
-                    leading = { space.Mark() },
+                    title = item.name,
+                    modifier = Modifier.reorderableRow(state, index, items.size),
+                    leading = item.mark,
                     trailing = {
                         RoundIconButton(
                             R.drawable.ic_reorder_handle,
-                            stringResource(R.string.sh_overview_reorder),
+                            "${stringResource(R.string.sh_overview_reorder)}, ${item.name}",
                             {},
-                            Modifier.reorderHandle(state, index, spaces.size) { from, to ->
-                                val ids = spaces.map { it.id }.toMutableList().apply { add(to, removeAt(from)) }
-                                // The archived ones keep their place, for when they come back.
-                                vm.configure { it.copy(order = ids + (it.order - ids.toSet())) }
-                            },
+                            Modifier
+                                .reorderHandle(state, index, items.size, move)
+                                .semantics { customActions = steps },
                         )
                     },
                 )

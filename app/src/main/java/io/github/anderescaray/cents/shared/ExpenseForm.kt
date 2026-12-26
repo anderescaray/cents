@@ -51,6 +51,8 @@ internal fun ExpenseForm(
     paid: Boolean = false,
     movement: Transaction? = null,
     elsewhere: (() -> Unit)? = null,
+    /** What somebody else wrote meanwhile is what the form starts from now. */
+    onLatest: () -> Unit = {},
     save: (ExpenseDraft) -> Unit,
 ) {
     val book by vm.book.collectAsStateWithLifecycle()
@@ -60,7 +62,9 @@ internal fun ExpenseForm(
     var first by rememberSaveable(stateSaver = EditorState.Saver) { mutableStateOf(opening) }
     var typed by rememberSaveable(stateSaver = EditorState.Saver) { mutableStateOf(opening) }
     // Whoever left the space while this was open is not in the split any more either.
-    val now = typed.copy(split = typed.split.among(space.members.keys))
+    // What the bank paid is the record's to say, and not the form's, even once somebody changes it.
+    val cost = if (paid && previous != null) AmountEntry.fromMinorUnits(previous.cents) else typed.amount
+    val now = typed.copy(amount = cost, split = typed.split.among(space.members.keys))
     val problem = remember(now, space.direct) { now.problem(self, space.direct) }
     val editor =
         Editor(space, self, vm, previous, paid || movement != null, movement, now, remembered) { typed = typed.it() }
@@ -83,6 +87,7 @@ internal fun ExpenseForm(
             Moved(space.editing(previous), first, typed != first, saving) {
                 first = it
                 typed = it
+                onLatest()
             }
         }
         if (movement != null) Destination(space, now.split.people - self, typed != first, elsewhere)
@@ -193,7 +198,7 @@ private class Editor(
         space.members
             .filterKeys { !space.direct || now.payer == self || it == self || it == now.payer }
             .entries
-            .sortedByDescending { it.key == self }
+            .sortedWith(compareBy({ it.key != self }, { vm.book.value?.placeOf(it.key) }))
             .associate { it.toPair() }
 
     fun draft(someone: String) =

@@ -8,6 +8,7 @@ import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.StateRestorationTester
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performSemanticsAction
@@ -34,6 +35,7 @@ class SharedSplitEditorTest(
 
     private fun show(
         editing: String? = null,
+        paid: Boolean = false,
         save: ((ExpenseDraft) -> Unit)? = null,
     ) {
         RuntimeEnvironment.setQualifiers("$language-w411dp-h2000dp")
@@ -45,7 +47,7 @@ class SharedSplitEditorTest(
                 val space = book?.spaces?.get(TRIP)
                 if (open && space != null) {
                     val previous = editing?.let(space.expenses::getValue)
-                    ExpenseForm(space, self, vm, { open = false }, previous) { draft ->
+                    ExpenseForm(space, self, vm, { open = false }, previous, paid) { draft ->
                         if (save == null) vm.save(space, draft) { open = false } else save(draft)
                     }
                 }
@@ -161,6 +163,19 @@ class SharedSplitEditorTest(
         share("ana", "100")
         button().assertIsEnabled()
         rule.onNodeWithTag(shareTag("ana")).assertTextEquals("100")
+    }
+
+    @Test
+    fun `what the bank paid follows the record while the form is open`() {
+        val bought = SharedExpense("e", "Hotel", 10_000L, self, equalShares(10_000L, setOf(self, "ana")))
+        runBlocking { store.update(TRIP) { it.save(bought) } }
+        show(editing = "e", paid = true)
+        rule.onNodeWithTag(EXPENSE_TITLE_TAG).performTextReplacement("Hostel")
+        val dearer = bought.copy(cents = 12_000L, shares = equalShares(12_000L, setOf(self, "ana")))
+        runBlocking { store.update(TRIP) { it.save(dearer) } }
+        rule.waitUntil(5_000L) { rule.onAllNodesWithText("120", substring = true).fetchSemanticsNodes().isNotEmpty() }
+        rule.onNodeWithTag(EXPENSE_TITLE_TAG).assertTextEquals("Hostel")
+        button().assertIsEnabled()
     }
 
     @Test

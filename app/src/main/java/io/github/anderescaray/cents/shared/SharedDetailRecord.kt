@@ -209,7 +209,7 @@ private fun EditExpense(
 ) {
     var seen by remember { mutableStateOf(current) }
     val now by rememberUpdatedState(current)
-    ExpenseForm(space, self, vm, close, current, paid = linked) { draft ->
+    ExpenseForm(space, self, vm, close, current, paid = linked, onLatest = { seen = now }) { draft ->
         if (seen == now) {
             vm.submit(close) { edit(space.id, now, draft.expense) }
         } else {

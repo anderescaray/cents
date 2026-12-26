@@ -66,7 +66,8 @@ internal fun EndingSheet(
     val title = stringResource(how.title(space))
     val deleteGroup = stringResource(R.string.sh_createflow_group_delete)
     val archiveGroup = stringResource(R.string.sh_createflow_group_archive)
-    val grouped by produceState(0, space.id) { value = vm.grouped(space.id) }
+    // Null until it is known, and nothing is confirmed before it is.
+    val hasGroup by produceState<Boolean?>(null, space.id) { value = vm.hasGroup(space.id) }
     var keepGroup by rememberSaveable { mutableStateOf(false) }
     OnboardingSheet(
         stringResource(R.string.sh_createflow_end),
@@ -78,7 +79,7 @@ internal fun EndingSheet(
             Explanation(stringResource(how.consequence(space)))
         }
         PendingPayments(space, book, how)
-        if (how != Ending.ARCHIVE && grouped > 0) {
+        if (how != Ending.ARCHIVE && hasGroup == true) {
             SheetSection(stringResource(R.string.sh_createflow_group)) {
                 CentsSegmentedControl(
                     listOf(false, true),
@@ -102,7 +103,7 @@ internal fun EndingSheet(
             title,
             { vm.end(space, how, keepGroup, back) },
             Modifier.screenMargin().testTag(CONFIRM_ENDING_TAG),
-            enabled = !busy,
+            enabled = !busy && hasGroup != null,
             destructive = how != Ending.ARCHIVE,
         )
     }
@@ -118,7 +119,7 @@ private fun SharedViewModel.end(
     if (how == Ending.ARCHIVE) {
         update(space.id) { it.local { copy(archived = true) } }
     } else {
-        remove(space, destroy = how == Ending.DELETE, keepGroup = keepGroup)
+        remove(space, destroy = how == Ending.DELETE, keepGroup = keepGroup)?.let(::forgetGroup)
         family.forget(space.id)
     }
     space.id

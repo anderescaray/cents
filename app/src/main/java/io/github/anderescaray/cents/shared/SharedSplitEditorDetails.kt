@@ -201,7 +201,7 @@ internal fun EditorDetails(
 ) {
     Column {
         RowLine(Modifier)
-        if (!fixed) DateRow(now.day) { edit { on(it) } }
+        if (!fixed) DateRow(now.day) { edit { copy(date = it.toString()) } }
         if (!space.direct) CategoryRow(space, now.category) { edit { copy(category = it) } }
         if (!fixed) {
             if (fresh && !now.refund) RepeatRow(now.repeats) { edit { repeating(it) } }

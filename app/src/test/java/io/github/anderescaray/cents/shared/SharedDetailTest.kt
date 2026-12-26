@@ -141,6 +141,20 @@ class SharedDetailTest(
     }
 
     @Test
+    fun `an untouched form takes what somebody else wrote and is saved at once`() {
+        open(halves("a", "Museum", 4_000, self))
+        rig.tap("Museum")
+        rig.tap(rig.text(R.string.sh_edit_expense))
+        runBlocking { rig.data.store.update(ID) { it.save(it.expenses.getValue("a").copy(title = "Museums")) } }
+        composeRule.waitUntil(5_000L) {
+            composeRule.onAllNodesWithText("Museums").fetchSemanticsNodes().size > 1
+        }
+        composeRule.onNodeWithTag(EXPENSE_TITLE_TAG).performTextReplacement("Gallery")
+        composeRule.onNodeWithText(rig.text(R.string.sh_editor_save)).performClick()
+        composeRule.waitUntil(5_000L) { records()["a"]?.title == "Gallery" }
+    }
+
+    @Test
     fun `what was written with a payment is there to be read`() {
         val paid = SharedExpense("p", "Hotel deposit", 2_000, "ana", mapOf(self to 2_000L), settlement = true)
         open(paid)

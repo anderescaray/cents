@@ -297,9 +297,10 @@ class SharedLedgerTest {
                 val group = checkNotNull(db.groupDao().ofSpace(space.id))
                 val dinner = pay(3_000, "2026-09-10")
                 db.transactionDao().update(checkNotNull(db.transactionDao().findById(dinner)).copy(groupId = group.id))
-                assertEquals(1, store.grouped(space.id))
+                assertTrue(store.hasGroup(space.id))
 
-                store.remove(checkNotNull(store.load().spaces[space.id]), keepGroup = keep)
+                val deleted = store.remove(checkNotNull(store.load().spaces[space.id]), keepGroup = keep)
+                assertEquals(group.id.takeUnless { keep }, deleted)
 
                 val left = db.groupDao().findById(group.id)
                 assertEquals(keep, left?.archived ?: false)

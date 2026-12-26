@@ -56,4 +56,5 @@
     <string name="sh_contacts_discard_yes">Descartar</string>
     <string name="sh_contacts_discard_no">Seguir</string>
     <string name="sh_contacts_total">Total %1$s</string>
+    <string name="sh_contacts_order">Ordenar</string>
 </resources>

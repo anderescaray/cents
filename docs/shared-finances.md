@@ -20,7 +20,7 @@ Use EUR amounts stored as signed 64-bit cents. Keep the currency code explicit. 
 
 - Start on Home. Keep Transactions in place. Wallet always offers access to Shared. Creating or joining the first space makes Shared available in the center of the tab bar. One setting restores the center add button. Keep manual entry accessible from Home in either layout.
 - Shared opens on Spaces, with People alongside it. Show the joint balance or the user's outstanding amount on each card. Support optional Home pins, reordering and an archived section.
-- Creating a space asks for a name, icon, whether it has accounts and the participant's display name. Allow a space to gain a joint account later. Joining uses a link, QR or code and a display name.
+- Creating a space asks for a name, icon, whether it has accounts and the participant's display name. Every space has an Account page, which says so when there is no joint account and adds one from there. Joining uses a link, QR or code and a display name.
 - Use one household dashboard with details reachable from its cards. Open trips on Expenses with Balances and Reports alongside. Participant avatars open authorized read-only views. Keep joint badges, sync state and debt indicators compact.
 - Follow the existing [design system](decisions/0003-the-ring.md). Provide English and Spanish resources, accessible labels for icon actions and amounts formatted in the device locale.
 
@@ -58,6 +58,10 @@ A shared expense can have a different personal category for each user. Offer the
 
 ## Household accounts
 
+Where there is a joint account it pays a new expense by default, and nobody owes anything: somebody paying for the rest is the exception. What the owner pays comes out of the account they usually use, unless a bank movement already looks like it.
+
+An administrator can delete a joint account with everything written on it, after a warning and with an undo. Personal movements stay in their owners' books, and the household's limits stay while another account does.
+
 Start joint accounts with a manually entered opening balance. Allow several accounts per space, all using the same space categories and monthly budgets. Names, icons, colors and filing decisions sync across members. Keep personal categories independent. Create one personal contribution category named after the space when it gains an account.
 
 Show joint accounts and movements by default with a space badge and filters. Group unfiled purchases with the personal queue. Filing on one phone clears the shared item on both. Only combine bank captures automatically with unequivocal evidence. Offer review and undo for suspected duplicates. Distinct manual entries remain separate until corrected.
@@ -86,7 +90,7 @@ Sharing requires no email or password. A device gets an anonymous identity when 
 - Support protected device transfer, recovery from protected backups and administrator-assisted restoration of membership. Offer a recovery key when no other administrator exists. A lost sole device without backup, recovery key or administrator can result in permanent loss. Recovery of membership alone cannot recover lost local records.
 - Queue local edits durably. Retry idempotently after reconnect. Last server-accepted write wins for conflicting edits to one record. Propagate deletion markers to prevent stale copies from reappearing. Use a small sync icon with detail on demand. Allow offline reporting, editing and export. Invites and access changes require the server.
 - Allow notification preferences per space and event. Avoid repeating a bank alert already shown on the same device. Keep server-side notification payloads free of financial details.
-- Distinguish archive, leave and administrator deletion. Warn about outstanding balances, offer export and preserve personal history. Provide a settlement summary before archiving and allow reuse of the participant list. Confirm destructive operations and offer immediate undo where possible. No long-term trash.
+- Distinguish archive, leave and administrator deletion. Warn about outstanding balances, offer export and preserve personal history. Provide a settlement summary before archiving. Confirm destructive operations and offer immediate undo where possible. No long-term trash.
 
 ## Delivery and acceptance
 
@@ -104,7 +108,7 @@ Use a free-tier deployment for small groups, with no paid provisioning. Document
 
 ## Deferred
 
-Bank connectivity, historical imports for joint accounts, automated contribution detection, merchant rules, percentage or weighted splits, receipt scanning, multiple payers, currency conversion, web participation, pot-to-trip automation, per-purchaser statistics, automatic debt matching, granular personal sharing and biometric lock are outside the initial scope. Exclude daily spending forecasts, compulsory sign-up and analytics.
+Bank connectivity, historical imports for joint accounts, automated contribution detection, merchant rules, receipt scanning, multiple payers, currency conversion, web participation, pot-to-trip automation, per-purchaser statistics, automatic debt matching, granular personal sharing and biometric lock are outside the initial scope. Exclude daily spending forecasts, compulsory sign-up and analytics.
 
 ## Where it is built
 

@@ -59,6 +59,9 @@ is still outstanding.
 
 | Date | What was wrong | What was done |
 |---|---|---|
+| 2026-12-26 | **Joint accounts: one could not be deleted, nor another added after**, and an expense there was somebody's debt by default | Every space has its *Account* page, with or without an account. An account is deleted from there with an undo, and pays by default. #187 |
+| 2026-12-26 | **An expense in a space asked for a name**, and picked no account | Only the amount is needed. What the owner pays comes out of the account they usually use. The movement form offers joint accounts and sharing with a space too. #187 |
+| 2026-12-26 | **Choices that did nothing** (*Link to an existing one*, *More options*), **and too much text in a space's settings** | Hidden when there is nothing to choose. The settings lost inviting, adding an account and *New space with these people*. #187 |
 | 2026-12-22 | **Income and expenses: the 6 · 12 · 24 choice did not work well**, and it was not clear what it was for | Removed. It set how many columns the chart drew; now the size settles it: 12 months, 8 quarters or 5 years. The size control takes the whole row. Not yet seen on the phone |
 | 2026-10-28 | **Capture's *Add* looked like one more word** in the list | A filled *Add word* button under the field, grey until there is something new to add. #160, liked on the phone the same day |
 | 2026-10-28 | **Reminders looked unfinished, and *days* was written vertically** | A text field squeezed the row's title to one letter per line. Reminders are now chosen in a sheet: suggestions as chips, a stepper that names the reminder, one button. #160, liked on the phone the same day |

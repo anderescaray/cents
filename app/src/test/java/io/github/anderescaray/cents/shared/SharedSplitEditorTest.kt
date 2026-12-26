@@ -105,10 +105,12 @@ class SharedSplitEditorTest(
     }
 
     @Test
-    fun `an amount is enough, and the category is in sight`() {
+    fun `an amount is enough, and the category is optional`() {
         show()
         rule.onNodeWithTag(EXPENSE_AMOUNT_TAG).performTextInput("40")
         assertFalse("how it is split stays out of the way", shown(text(R.string.sh_editor_custom)))
+        assertFalse(shown(text(R.string.sh_category)))
+        unfold(EDITOR_MORE_TAG)
         assertTrue(shown(text(R.string.sh_category)) && shown(text(R.string.sh_editor_category_none)))
         val expense = saved()
         assertEquals("", expense.category)
@@ -118,10 +120,12 @@ class SharedSplitEditorTest(
     }
 
     @Test
-    fun `what the owner pays leaves the account they use, unless they say otherwise`() {
+    fun `the owner can also book a group expense in their own account`() {
         show()
         type("120")
-        await { shown(text(R.string.sh_book)) }
+        unfold(EDITOR_MORE_TAG)
+        await { shown("Checking") }
+        press("Checking")
         val expense = saved()
         val movements = runBlocking { db.transactionDao().observeAll().first() }
         assertEquals(12_000L, movements.single().amountMinor)
@@ -129,11 +133,10 @@ class SharedSplitEditorTest(
     }
 
     @Test
-    fun `it can be left out of the owner's accounts`() {
+    fun `a group expense stays out of personal accounts by default`() {
         show()
         type("120")
-        await { shown(text(R.string.sh_book)) }
-        press(R.string.sh_book_none)
+        assertFalse(shown(text(R.string.sh_book)))
         saved()
         assertTrue(runBlocking { db.transactionDao().observeAll().first() }.isEmpty())
     }
@@ -160,6 +163,7 @@ class SharedSplitEditorTest(
             }
         show()
         type("120")
+        unfold(EDITOR_MORE_TAG)
         await { shown("Card · " + LocalDate.now().medium()) }
         saved()
         assertEquals(before.size, runBlocking { db.transactionDao().observeAll().first() }.size)

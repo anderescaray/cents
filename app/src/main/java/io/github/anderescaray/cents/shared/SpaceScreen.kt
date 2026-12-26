@@ -17,6 +17,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.anderescaray.cents.R
 import io.github.anderescaray.cents.family.FamilyPanel
 import io.github.anderescaray.cents.household.HouseholdPanel
+import io.github.anderescaray.cents.household.ReportRows
 import io.github.anderescaray.cents.ui.LocalSharingNavigation
 import io.github.anderescaray.cents.ui.components.ButtonStyle
 import io.github.anderescaray.cents.ui.components.CentsBackButton
@@ -26,6 +27,7 @@ import io.github.anderescaray.cents.ui.components.RoundIconButton
 import io.github.anderescaray.cents.ui.components.screenMargin
 import io.github.anderescaray.cents.ui.theme.CentsDimens
 import java.time.LocalDate
+import java.time.YearMonth
 
 /** The local way to add an expense, only where the capsule has none. */
 internal const val SPACE_ADD_TAG = "spaceAddExpense"
@@ -62,7 +64,11 @@ internal fun SpaceScreen(
         val faded = Modifier.graphicsLayer { alpha = fade.value }
         when (page) {
             SpacePage.ACCOUNT -> {
-                item("household") { Column(faded) { HouseholdPanel(space, book.selfId, vm) } }
+                item("household") {
+                    Column(faded) {
+                        HouseholdPanel(space, book.selfId, vm, place.account) { place.account = it }
+                    }
+                }
                 if (space.linked &&
                     space.joint
                 ) {
@@ -81,11 +87,8 @@ internal fun SpaceScreen(
 
             SpacePage.REPORTS -> {
                 item("report") {
-                    Column(faded) {
-                        SpaceReport(space, book.selfId, vm, openExpenses = {
-                            place.filter = it
-                            place.turn(space, SpacePage.EXPENSES)
-                        })
+                    Column(faded, verticalArrangement = Arrangement.spacedBy(CentsDimens.spacingM)) {
+                        Reports(space, book, vm, place)
                     }
                 }
             }
@@ -100,6 +103,31 @@ internal fun SpaceScreen(
     }
 }
 
+@Composable
+private fun Reports(
+    space: Space,
+    book: SharedBook,
+    vm: SharedViewModel,
+    place: SpacePlace,
+) {
+    val account = place.selected(space)
+    if (account != null) {
+        Column(Modifier.screenMargin()) {
+            Options(listOf(R.string.sh_account, R.string.sh_detail_page_split), if (place.jointReport) 0 else 1) {
+                place.jointReport = it == 0
+            }
+        }
+        if (place.jointReport) {
+            ReportRows(space, YearMonth.now(), account)
+            return
+        }
+    }
+    SpaceReport(space, book.selfId, vm, openExpenses = {
+        place.filter = it
+        place.turn(space, SpacePage.EXPENSES)
+    })
+}
+
 /** The form for one more expense in [space]. It closes once it is written, and not before. */
 @Composable
 internal fun NewExpense(
@@ -108,8 +136,9 @@ internal fun NewExpense(
     vm: SharedViewModel,
     /** It came out of a joint account, whose page is where it is listed. */
     onJoint: () -> Unit,
+    fund: String? = null,
     close: () -> Unit,
-) = ExpenseForm(space, book.selfId, vm, close) { draft ->
+) = ExpenseForm(space, book.selfId, vm, close, fund = fund) { draft ->
     vm.save(space, draft) {
         if (draft.joint != null) onJoint()
         close()

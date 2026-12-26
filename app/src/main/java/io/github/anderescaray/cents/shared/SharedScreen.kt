@@ -96,7 +96,7 @@ internal fun SharedContent(
             if (book.spaces.values.none { space -> !space.direct }) onActivated()
         }, joining = at.joining)
     }
-    Adding(book, space, at, vm) { space?.let { place.turn(it, SpacePage.ACCOUNT) } }
+    Adding(book, space, at, vm, place) { space?.let { place.turn(it, SpacePage.ACCOUNT) } }
 }
 
 /** Where the owner is in Shared and what is open over it. Outlives the list and each space. */
@@ -173,6 +173,7 @@ private fun Adding(
     space: Space?,
     at: SharedPlace,
     vm: SharedViewModel,
+    place: SpacePlace,
     /** Something was written on a joint account of the space on screen. */
     onJoint: () -> Unit,
 ) {
@@ -202,7 +203,10 @@ private fun Adding(
         val spaces = remember(book) { book.spaceList().active }
         AddSheet(space, at.people, spaces, vm.configured, actions) { at.adding = false }
     }
-    book.spaces[at.expenseIn]?.let { NewExpense(it, book, vm, onJoint) { at.expenseIn = null } }
+    book.spaces[at.expenseIn]?.let {
+        val fund = if (space == null) it.household.accounts.firstOrNull()?.id else place.fund(it)
+        NewExpense(it, book, vm, onJoint, fund) { at.expenseIn = null }
+    }
     val joint = at.joint?.let(HouseKind::valueOf)
     if (joint == HouseKind.OPEN && space != null) {
         OpeningForm(LocalDate.now(), { at.joint = null }) { opened ->
@@ -210,7 +214,7 @@ private fun Adding(
             onJoint()
         }
     } else if (joint != null && space != null && space.household.accounts.isNotEmpty()) {
-        JointEntry(space, book.selfId, joint, vm) { at.joint = null }
+        JointEntry(space, book.selfId, joint, vm, account = place.selected(space)?.id) { at.joint = null }
     }
     if (at.debt) DebtForSomeone(book, vm) { at.debt = false }
 }

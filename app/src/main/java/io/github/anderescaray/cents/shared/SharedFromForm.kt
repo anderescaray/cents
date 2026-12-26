@@ -33,7 +33,7 @@ internal fun formSharing(
                 val space = known.spaces[option.target.spaceId]
                 if (space != null && space.household.accounts.any { it.id == option.target.accountId }) {
                     val start = JointStart(option.target.accountId, typed.amountInput, typed.date, typed.note)
-                    JointEntry(space, known.selfId, HouseKind.EXPENSE, vm, start, done, close)
+                    JointEntry(space, known.selfId, HouseKind.EXPENSE, vm, start, done = done, close = close)
                 }
             }
         }

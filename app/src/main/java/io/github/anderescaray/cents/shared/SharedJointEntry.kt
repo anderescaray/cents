@@ -90,6 +90,7 @@ internal fun JointEntry(
     vm: SharedViewModel,
     /** What was already typed somewhere else. */
     start: JointStart? = null,
+    account: String? = null,
     /** Once it is written, when that is not just closing. */
     done: (() -> Unit)? = null,
     close: () -> Unit,
@@ -98,7 +99,7 @@ internal fun JointEntry(
         remember {
             JointDraft(
                 newId(),
-                start?.account ?: space.household.accounts
+                start?.account ?: account ?: space.household.accounts
                     .first()
                     .id,
                 (start?.date ?: LocalDate.now()).toString(),

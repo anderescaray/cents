@@ -54,12 +54,13 @@ internal fun ExpenseForm(
     elsewhere: (() -> Unit)? = null,
     /** What somebody else wrote meanwhile is what the form starts from now. */
     onLatest: () -> Unit = {},
+    fund: String? = space.household.accounts.firstOrNull()?.id,
     save: (ExpenseDraft) -> Unit,
 ) {
     val book by vm.book.collectAsStateWithLifecycle()
     val saving by vm.saving.collectAsStateWithLifecycle()
     val remembered = book?.settings?.participants?.get(space.id)
-    val opening = remember { opening(space, self, previous, movement, remembered) }
+    val opening = remember { opening(space, self, previous, movement, remembered, fund) }
     var first by rememberSaveable(stateSaver = EditorState.Saver) { mutableStateOf(opening) }
     var typed by rememberSaveable(stateSaver = EditorState.Saver) { mutableStateOf(opening) }
     // Whoever left the space while this was open is not in the split any more either.
@@ -67,7 +68,8 @@ internal fun ExpenseForm(
     val cost = if (paid && previous != null) AmountEntry.fromMinorUnits(previous.cents) else typed.amount
     val now = typed.copy(amount = cost, split = typed.split.among(space.members.keys))
     // Until it is touched, what the owner pays comes out of the account they use.
-    val usual by vm.usualAccount.collectAsStateWithLifecycle()
+    val preferred by vm.usualAccount.collectAsStateWithLifecycle()
+    val usual = preferred.takeIf { space.direct || space.joint }
     var settled by rememberSaveable { mutableStateOf(previous != null || movement != null) }
     LaunchedEffect(usual) {
         if (!settled && usual != null) {
@@ -123,17 +125,12 @@ private fun opening(
     previous: SharedExpense?,
     movement: Transaction?,
     remembered: Set<String>?,
+    fund: String?,
 ): EditorState {
     if (previous != null) return space.editing(previous)
     val fresh = space.newEditor(self, LocalDate.now(), remembered)
-    // Where there is a joint account it is what pays, and somebody paying for the rest is the exception.
     return if (movement == null) {
-        fresh.copy(
-            joint =
-                space.household.accounts
-                    .firstOrNull()
-                    ?.id,
-        )
+        fresh.copy(joint = fund)
     } else {
         fresh.from(movement, private = space.direct)
     }
@@ -225,6 +222,8 @@ private class Editor(
     private val fresh = previous == null
 
     /** A new expense the owner paid is the only one with a movement of theirs still to be found. */
+    private val simple = !space.direct && !space.joint
+    private val hideCategory = simple && now.category.isBlank() && space.categories.values.none { !it.archived }
     private val books = fresh && !fixed && now.joint == null && now.payer == self && !now.refund && now.repeats == null
 
     /** The joint accounts that could pay it. What is already written keeps being whose it was. */
@@ -271,9 +270,9 @@ private class Editor(
             BigAmountField(now.amount, { edit { costing(it, usual) } }, focus = fresh)
         }
         Concept()
-        if (!space.direct) CategoryRow(space, now.category) { edit { copy(category = it) } }
+        if (!space.direct && !hideCategory) CategoryRow(space, now.category) { edit { copy(category = it) } }
         if (!fixed) Payer()
-        if (books) OwnAccount()
+        if (books && !simple) OwnAccount()
         if (now.joint == null) {
             ForWhom()
             Affected()
@@ -333,6 +332,8 @@ private class Editor(
             EDITOR_MORE_TAG,
             { open = !open },
         ) {
+            if (hideCategory) CategoryRow(space, now.category) { edit { copy(category = it) } }
+            if (simple && books) OwnAccount()
             EditorDetails(space, now, fixed, fresh, edit)
         }
     }

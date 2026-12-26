@@ -27,9 +27,9 @@ internal enum class SpacePage(
     REPORTS(R.string.sh_reports),
 }
 
-/** Every space has the page of its joint account, which says so when there is none. */
+/** Only households and spaces with a fund need an account page. */
 internal val Space.pages: List<SpacePage>
-    get() = if (direct) SpacePage.entries - SpacePage.ACCOUNT else SpacePage.entries
+    get() = if (joint && !direct) SpacePage.entries else SpacePage.entries - SpacePage.ACCOUNT
 
 /** Whether the joint account is what the space is about, rather than something it could have. */
 internal val Space.joint: Boolean get() = isHouse || household.accounts.isNotEmpty()
@@ -47,6 +47,16 @@ internal class SpacePlace(
     page: SpacePage? = null,
     filter: ExpenseFilter = ExpenseFilter(),
 ) {
+    var account by mutableStateOf("")
+    var jointReport by mutableStateOf(true)
+
+    fun fund(space: Space): String? {
+        if (page(space) == SpacePage.EXPENSES || (page(space) == SpacePage.REPORTS && !jointReport)) return null
+        return selected(space)?.id
+    }
+
+    fun selected(space: Space) = space.household.accounts.run { find { it.id == account } ?: firstOrNull() }
+
     private var chosen by mutableStateOf(page)
     var filter by mutableStateOf(filter)
 
@@ -82,14 +92,22 @@ internal class SpacePlace(
         fun saver(list: LazyListState) =
             listSaver<SpacePlace, Any?>(
                 save = { place ->
-                    listOf(place.chosen?.name, with(ExpenseFilterSaver) { save(place.filter) })
+                    listOf(
+                        place.chosen?.name,
+                        with(ExpenseFilterSaver) { save(place.filter) },
+                        place.account,
+                        place.jointReport,
+                    )
                 },
-                restore = { (page, filter) ->
+                restore = { (page, filter, account, jointReport) ->
                     SpacePlace(
                         list,
                         (page as String?)?.let(SpacePage::valueOf),
                         filter?.let(ExpenseFilterSaver::restore) ?: ExpenseFilter(),
-                    )
+                    ).also {
+                        it.account = account as String
+                        it.jointReport = jointReport as Boolean
+                    }
                 },
             )
     }

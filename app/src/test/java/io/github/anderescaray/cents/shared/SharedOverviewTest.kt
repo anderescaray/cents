@@ -389,14 +389,11 @@ class SharedOverviewTest(
     }
 
     @Test
-    fun `every space has the page of its account, which adds one when there is none`() {
+    fun `a trip starts with expenses and has no empty account page`() {
         rig.data.add(trip())
         rig.show(SharedRequest(space = "rome"))
-        rig.tap(rig.text(R.string.sh_account))
-        rig.await(rig.text(R.string.hh_no_account))
-        rig.tap(rig.text(R.string.hh_open))
-        openJoint()
-        assertEquals(0, rig.shown(rig.text(R.string.hh_no_account)))
+        rig.await(rig.text(R.string.sh_expenses))
+        assertEquals(0, rig.shown(rig.text(R.string.sh_account)))
     }
 
     private fun openJoint() {

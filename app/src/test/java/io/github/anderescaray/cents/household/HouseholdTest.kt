@@ -14,6 +14,18 @@ class HouseholdTest {
     private val plan = start.append(HouseEntry(HouseKind.PLAN, "a", 50_000, first, memberId = "m"))
 
     @Test
+    fun thisMonthsDepositClearsOlderArrears() {
+        val april = month.plusMonths(1)
+        val part = plan.append(HouseEntry(HouseKind.DEPOSIT, "a", 30_000, "2026-04-01", memberId = "m"))
+        assertEquals(mapOf(month to 20_000L), part.ledger.arrears("m", april))
+        val paid = part.append(HouseEntry(HouseKind.DEPOSIT, "a", 70_000, "2026-04-02", memberId = "m"))
+        assertEquals(emptyMap<YearMonth, Long>(), paid.ledger.arrears("m", april))
+        assertEquals(100_000L, paid.ledger.deposited("m", april))
+        assertEquals(0L, paid.ledger.deposited("m", month))
+        assertEquals(0L, paid.ledger.contribution("m", april).due)
+    }
+
+    @Test
     fun anAdvanceCountsOnceAgainstBothTheTargetAndTheBudget() {
         val spent = plan.advance("a", "m", 8_000, LocalDate.parse(first), "Food", "bank-1")
         assertEquals(spent, spent.advance("a", "m", 8_000, LocalDate.parse(first), "Food", "bank-1"))

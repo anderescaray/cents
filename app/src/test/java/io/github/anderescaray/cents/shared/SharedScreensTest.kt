@@ -171,11 +171,7 @@ class SharedScreensTest(
         composeRule.onNodeWithText(text(R.string.sh_expense)).performClick()
         composeRule.onAllNodes(hasSetTextAction()).onFirst().performTextInput("40")
         composeRule.onNodeWithTag(EXPENSE_TITLE_TAG).performTextInput("Dinner")
-        composeRule
-            .onAllNodesWithText(text(R.string.sh_save))
-            .onFirst()
-            .performScrollTo()
-            .performClick()
+        composeRule.onNodeWithText(text(R.string.sh_editor_save)).performClick()
         composeRule.waitUntil(TIMEOUT) { space().expenses.isNotEmpty() }
 
         assertEquals(mapOf(self to 2_000L, "bea" to -2_000L), space().balances())
@@ -183,7 +179,7 @@ class SharedScreensTest(
             composeRule.onAllNodesWithText("Dinner", substring = true).fetchSemanticsNodes().isNotEmpty()
         }
         composeRule.onNodeWithText(text(R.string.sh_balances)).performClick()
-        val debt = text(R.string.sh_direction, "Bea", "Ana")
+        val debt = text(R.string.sh_payments_pays_you, "Bea")
         composeRule.onAllNodesWithText(debt, substring = true).onFirst().assertExists()
     }
 

@@ -23,9 +23,9 @@ import io.github.anderescaray.cents.domain.model.Money
 import io.github.anderescaray.cents.ui.components.CentsChip
 import io.github.anderescaray.cents.ui.components.CentsDatePicker
 import io.github.anderescaray.cents.ui.components.CentsSegmentedControl
-import io.github.anderescaray.cents.ui.components.CentsSheet
 import io.github.anderescaray.cents.ui.components.CentsTextField
 import io.github.anderescaray.cents.ui.components.displayMoney
+import io.github.anderescaray.cents.ui.components.screenMargin
 import io.github.anderescaray.cents.ui.feature.categories.CategoryPalette
 import io.github.anderescaray.cents.ui.theme.CentsDimens
 import io.github.anderescaray.cents.ui.theme.CentsTheme
@@ -55,7 +55,7 @@ internal fun Form(
     close: () -> Unit,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    CentsSheet(title, onDismiss = close) {
+    SharedSheet(title, close) {
         Column(
             modifier = Modifier.verticalScroll(rememberScrollState()).padding(CentsDimens.screenMargin),
             verticalArrangement = Arrangement.spacedBy(CentsDimens.spacingM),

@@ -20,7 +20,6 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.res.stringResource
 import io.github.anderescaray.cents.R
 import io.github.anderescaray.cents.ui.components.CentsAlert
-import io.github.anderescaray.cents.ui.components.CentsSheet
 import io.github.anderescaray.cents.ui.theme.CentsDimens
 import io.github.anderescaray.cents.ui.theme.CentsTheme
 
@@ -41,7 +40,7 @@ internal fun PanelSheet(
     var opened by remember { mutableIntStateOf(0) }
     val scroll = rememberScrollState()
     key(opened) {
-        CentsSheet(title, { if (dirty) asking = true else close() }, closeLabel) {
+        SharedSheet(title, { if (dirty) asking = true else close() }, closeLabel) {
             val canvas = CentsTheme.colors.groupedBackground
             Column(
                 modifier =

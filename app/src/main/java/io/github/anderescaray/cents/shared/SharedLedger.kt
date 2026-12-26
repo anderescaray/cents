@@ -269,62 +269,6 @@ class SharedLedger
             share(movement.transactionId, DIRECT_LEDGER_ID, expense)
         }
 
-        /**
-         * Records an existing bank expense given wholly to [personId] in the local direct ledger.
-         * Records a settlement when the owner already owed them at least [movement.cents] individually;
-         * otherwise records a shared expense so future repayments reconcile against it.
-         */
-        suspend fun giveToPerson(
-            movement: DirectMovement,
-            personId: String,
-            personName: String,
-            youLabel: String,
-        ) = database.withTransaction {
-            val book = store.edit { it.withDirectPeople(mapOf(personId to personName), youLabel) }
-            val self = book.selfId
-            val directBalance = book.directBalanceWith(personId)
-            val isSettlement = directBalance <= -movement.cents
-            val record =
-                SharedExpense(
-                    id = newId(),
-                    title = movement.title.trim(),
-                    cents = movement.cents,
-                    payer = self,
-                    shares = mapOf(personId to movement.cents),
-                    settlement = isSettlement,
-                    date = movement.date.toString(),
-                    by = self,
-                )
-            if (isSettlement) {
-                settle(DIRECT_LEDGER_ID, record, Booking.Existing(movement.transactionId))
-            } else {
-                share(movement.transactionId, DIRECT_LEDGER_ID, record)
-            }
-        }
-
-        /** Records an existing bank income received from [personId] in the local direct ledger. */
-        suspend fun receiveFromPerson(
-            movement: DirectMovement,
-            personId: String,
-            personName: String,
-            youLabel: String,
-        ) = database.withTransaction {
-            val book = store.edit { it.withDirectPeople(mapOf(personId to personName), youLabel) }
-            val self = book.selfId
-            val settlement =
-                SharedExpense(
-                    id = newId(),
-                    title = movement.title.trim(),
-                    cents = movement.cents,
-                    payer = personId,
-                    shares = mapOf(self to movement.cents),
-                    settlement = true,
-                    date = movement.date.toString(),
-                    by = self,
-                )
-            settle(DIRECT_LEDGER_ID, settlement, Booking.Existing(movement.transactionId))
-        }
-
         /** Something the owner paid for the space, and the movement it is in their own books, if any. */
         suspend fun pay(
             spaceId: String,

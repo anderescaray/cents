@@ -22,8 +22,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
@@ -31,11 +29,9 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import io.github.anderescaray.cents.R
 import io.github.anderescaray.cents.ui.components.CentsListRow
-import io.github.anderescaray.cents.ui.components.CentsSheet
 import io.github.anderescaray.cents.ui.components.CentsTextField
 import io.github.anderescaray.cents.ui.components.screenMargin
 import io.github.anderescaray.cents.ui.components.tappable
@@ -59,37 +55,13 @@ internal fun OnboardingSheet(
     closeLabel: String = stringResource(R.string.sh_close),
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    val fits = titleFits(title, closeLabel)
-    CentsSheet(if (fits) title else "", onDismiss = close, closeLabel = closeLabel) {
+    SharedSheet(title, close, closeLabel) {
         Column(
             Modifier.verticalScroll(rememberScrollState()).padding(vertical = CentsDimens.spacingL),
             verticalArrangement = Arrangement.spacedBy(CentsDimens.spacingL),
-        ) {
-            if (!fits) Heading(title, Modifier.screenMargin().semantics { heading() })
-            content()
-        }
+            content = content,
+        )
     }
-}
-
-/**
- * Whether a centred [title] clears the word beside it. With large text on a narrow phone the two
- * would be drawn over each other, so the title goes at the top of the sheet instead.
- */
-@Composable
-private fun titleFits(
-    title: String,
-    beside: String,
-): Boolean {
-    val measurer = rememberTextMeasurer()
-    val style = CentsTheme.typography.headline
-    val half =
-        with(LocalDensity.current) {
-            LocalConfiguration.current.screenWidthDp.dp
-                .toPx() / 2
-        }
-    val margins = with(LocalDensity.current) { (CentsDimens.screenMargin + CentsDimens.spacingS).toPx() }
-    val taken = measurer.measure(title, style).size.width / 2 + measurer.measure(beside, style).size.width
-    return taken + margins <= half
 }
 
 /** The small heading over a run of rows. */

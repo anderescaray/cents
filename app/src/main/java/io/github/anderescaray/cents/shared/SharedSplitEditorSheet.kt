@@ -26,7 +26,6 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import io.github.anderescaray.cents.R
 import io.github.anderescaray.cents.ui.components.CentsAlert
-import io.github.anderescaray.cents.ui.components.CentsSheet
 import io.github.anderescaray.cents.ui.theme.CentsDimens
 import io.github.anderescaray.cents.ui.theme.CentsTheme
 
@@ -50,7 +49,7 @@ internal fun EditorSheet(
     val scroll = rememberScrollState()
     // A sheet dragged down to close stays down. Opened again it is back up, with what it held.
     key(opened) {
-        CentsSheet(title, onDismiss = { if (changed) leaving = true else close() }) {
+        SharedSheet(title, { if (changed) leaving = true else close() }) {
             PinnedFooter(scroll, footer, content)
         }
     }

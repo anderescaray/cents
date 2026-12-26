@@ -25,12 +25,6 @@ data class ContactEntry(
     val memberIds: Set<String>,
 )
 
-/** One individual entry outside shared spaces, paired with the direct space that holds it. */
-internal data class DirectItem(
-    val space: Space,
-    val expense: SharedExpense,
-)
-
 /** Every space on this phone, and what this phone alone knows about them. */
 data class SharedBook(
     /** Who the owner is in every space. Never derived from a name. */
@@ -93,17 +87,6 @@ data class SharedBook(
             .filterKeys { spaces[it]?.direct == true }
             .values
             .sum()
-
-    /** Individual items involving any of [personIds] across all direct ledgers, newest first. */
-    internal fun directItemsFor(personIds: Set<String>): List<DirectItem> =
-        spaces.values
-            .filter { it.direct }
-            .flatMap { space ->
-                space.expenses.values
-                    .filter { expense ->
-                        expense.payer in personIds || expense.shares.keys.any { it in personIds }
-                    }.map { DirectItem(space, it) }
-            }.sortedWith(compareByDescending<DirectItem> { it.expense.date }.thenByDescending { it.expense.id })
 
     /** Ensures the local bilateral direct ledger exists and includes every entry in [people]. */
     internal fun withDirectPeople(

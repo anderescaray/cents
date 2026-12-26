@@ -12,7 +12,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import io.github.anderescaray.cents.R
 import io.github.anderescaray.cents.household.HouseKind
-import io.github.anderescaray.cents.ui.components.CentsSheet
 import io.github.anderescaray.cents.ui.components.IconBadge
 import io.github.anderescaray.cents.ui.theme.CentsDimens
 import io.github.anderescaray.cents.ui.theme.CentsTheme
@@ -25,7 +24,7 @@ internal fun MovementSheet(
     close: () -> Unit,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    CentsSheet(title, onDismiss = close) {
+    SharedSheet(title, close) {
         Column(
             Modifier.verticalScroll(rememberScrollState()).padding(vertical = CentsDimens.spacingM),
             verticalArrangement = Arrangement.spacedBy(CentsDimens.spacingL),

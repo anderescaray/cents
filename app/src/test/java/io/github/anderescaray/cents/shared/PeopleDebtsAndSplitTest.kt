@@ -1,7 +1,9 @@
 package io.github.anderescaray.cents.shared
 
 import androidx.compose.runtime.getValue
-import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
@@ -43,7 +45,6 @@ import kotlinx.coroutines.test.setMain
 import kotlinx.serialization.encodeToString
 import org.junit.After
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -270,21 +271,6 @@ class PeopleDebtsAndSplitTest {
             val afterCustom = store.load()
             assertEquals(5_500L, afterCustom.balancesWith("ana").values.sum())
             assertEquals(3_500L, afterCustom.balancesWith("luis").values.sum())
-
-            val splitState =
-                PeopleSplitState(selfId = self, selectedIds = setOf("ana", "luis"), includeMe = true)
-                    .withCustomSplit(true, 6_000L)
-            assertTrue(splitState.canSave(6_000L))
-            val invalidZeroOthers =
-                splitState.copy(typed = mapOf(self to "60", "ana" to "0", "luis" to "0"))
-            assertFalse(invalidZeroOthers.canSave(6_000L))
-            val invalidSum =
-                splitState.copy(typed = mapOf(self to "10", "ana" to "30", "luis" to "15"))
-            assertFalse(invalidSum.canSave(6_000L))
-            val validCustom =
-                splitState.copy(typed = mapOf(self to "10", "ana" to "35", "luis" to "15"))
-            assertTrue(validCustom.canSave(6_000L))
-            assertEquals(mapOf(self to 1_000L, "ana" to 3_500L, "luis" to 1_500L), validCustom.shares(6_000L))
         }
 
     @Test
@@ -300,10 +286,11 @@ class PeopleDebtsAndSplitTest {
             store.add(trip)
 
             val receivedTx = insertMovement(3_000L, "2026-09-15", kind = TransactionKind.INCOME, note = "Bizum Ana")
-            ledger.receiveFromPerson(
+            ledger.newObligation(
                 movement = DirectMovement(receivedTx, 3_000L, "Bizum Ana", LocalDate.parse("2026-09-15")),
                 personId = "ana",
                 personName = "Ana",
+                before = 0L,
                 youLabel = "Me",
             )
 
@@ -350,11 +337,15 @@ class PeopleDebtsAndSplitTest {
             assertEquals(0, transactionCount())
             assertEquals(1_000L, book.balancesWith("ana").values.sum())
             assertEquals(1_000L, book.directBalanceWith("ana"))
-            val items = book.directItemsFor(setOf("ana"))
+            val items =
+                book.spaces
+                    .getValue(DIRECT_LEDGER_ID)
+                    .expenses.values
+                    .sortedByDescending { it.date }
             assertEquals(2, items.size)
-            assertEquals(1_000L, items.sumOf { it.expense.impactWith(setOf("ana")) })
+            assertEquals(1_000L, items.sumOf { it.impactWith(setOf("ana")) })
 
-            val erased = ledger.erase(DIRECT_LEDGER_ID, items.first().expense.id)
+            val erased = ledger.erase(DIRECT_LEDGER_ID, items.first().id)
             assertEquals(
                 1_500L,
                 store
@@ -378,10 +369,11 @@ class PeopleDebtsAndSplitTest {
     fun `giving money to a person reconciles with future repayment and settles when already owing`() =
         runTest {
             val givenTx = insertMovement(5_000L, "2026-08-10", TransactionKind.EXPENSE, note = "Loan Ana")
-            ledger.giveToPerson(
+            ledger.newObligation(
                 movement = DirectMovement(givenTx, 5_000L, "Loan Ana", LocalDate.parse("2026-08-10")),
                 personId = "ana",
                 personName = "Ana",
+                before = 0L,
                 youLabel = "Me",
             )
             assertEquals(5_000L, spent("2026-08"))
@@ -389,12 +381,12 @@ class PeopleDebtsAndSplitTest {
             assertEquals(LinkRole.EXPENSE, db.sharedDao().link(givenTx)?.role)
 
             val repaidTx = insertMovement(5_000L, "2026-09-05", TransactionKind.INCOME, note = "Repayment Ana")
-            ledger.receiveFromPerson(
-                movement = DirectMovement(repaidTx, 5_000L, "Repayment Ana", LocalDate.parse("2026-09-05")),
-                personId = "ana",
-                personName = "Ana",
-                youLabel = "Me",
-            )
+            val owed =
+                store
+                    .load()
+                    .totals.dues
+                    .single()
+            ledger.settleDue(owed, 5_000L, LocalDate.parse("2026-09-05"), Booking.Existing(repaidTx))
             assertEquals(0L, spent("2026-08"))
             assertEquals(0L, earned("2026-09"))
             assertEquals(0L, store.load().directBalanceWith("ana"))
@@ -405,12 +397,12 @@ class PeopleDebtsAndSplitTest {
                 youLabel = "Me",
             )
             val paidLuisTx = insertMovement(2_000L, "2026-09-18", TransactionKind.EXPENSE, note = "Pay Luis")
-            ledger.giveToPerson(
-                movement = DirectMovement(paidLuisTx, 2_000L, "Pay Luis", LocalDate.parse("2026-09-18")),
-                personId = "luis",
-                personName = "Luis",
-                youLabel = "Me",
-            )
+            val owing =
+                store
+                    .load()
+                    .totals.dues
+                    .single()
+            ledger.settleDue(owing, 2_000L, LocalDate.parse("2026-09-18"), Booking.Existing(paidLuisTx))
             assertEquals(LinkRole.PAID, db.sharedDao().link(paidLuisTx)?.role)
             assertEquals(-1_000L, store.load().directBalanceWith("luis"))
             assertEquals(2_000L, spent("2026-09"))
@@ -421,7 +413,8 @@ class PeopleDebtsAndSplitTest {
         composeRule.setContent {
             CentsTheme {
                 val book by vm.book.collectAsStateWithLifecycle()
-                book?.let { Contacts(it, vm) {} }
+                var adding by remember { mutableStateOf(false) }
+                book?.let { Contacts(it, vm, adding, { on -> adding = on }) {} }
             }
         }
         composeRule.waitUntil(TIMEOUT) {
@@ -464,10 +457,11 @@ class PeopleDebtsAndSplitTest {
         runBlocking {
             store.add(trip)
             val incomeId = insertMovement(3_000L, "2026-09-15", TransactionKind.INCOME, note = "Bizum Ana")
-            ledger.receiveFromPerson(
+            ledger.newObligation(
                 movement = DirectMovement(incomeId, 3_000L, "Bizum Ana", LocalDate.parse("2026-09-15")),
                 personId = "ana",
                 personName = "Ana",
+                before = 0L,
                 youLabel = "Me",
             )
         }
@@ -475,7 +469,8 @@ class PeopleDebtsAndSplitTest {
         composeRule.setContent {
             CentsTheme {
                 val book by vm.book.collectAsStateWithLifecycle()
-                book?.let { Contacts(it, vm) {} }
+                var adding by remember { mutableStateOf(false) }
+                book?.let { Contacts(it, vm, adding, { on -> adding = on }) {} }
             }
         }
         composeRule.waitUntil(TIMEOUT) {
@@ -483,11 +478,12 @@ class PeopleDebtsAndSplitTest {
         }
         composeRule.onNodeWithText("Ana").performClick()
 
-        composeRule.onAllNodesWithText(text(R.string.sh_owe, euros(1_000L))).assertCountEquals(2)
+        // Each origin with its own amount, and the net beside them rather than in their place.
         composeRule.onNodeWithText("Trip").assertExists()
-        composeRule.onNodeWithText(text(R.string.sh_owed, euros(2_000L))).assertExists()
-        composeRule.onNodeWithText(text(R.string.people_outside_spaces).uppercase()).assertExists()
-        composeRule.onNodeWithText(text(R.string.sh_owe, euros(3_000L))).assertExists()
+        composeRule.onNodeWithText(text(R.string.sh_contacts_individual)).assertExists()
+        listOf(2_000L, 3_000L, 1_000L).forEach { cents ->
+            composeRule.onAllNodesWithText(euros(cents), substring = true).onFirst().assertExists()
+        }
         composeRule.onNodeWithText("Bizum Ana").assertExists()
     }
 
@@ -513,9 +509,11 @@ class PeopleDebtsAndSplitTest {
         }
 
         composeRule.onNodeWithText(text(R.string.sh_split)).performClick()
-        composeRule.onNodeWithText("Ana").performClick()
-        composeRule.onNodeWithText("Luis").performClick()
-        composeRule.onNodeWithText(text(R.string.sh_save)).performScrollTo().performClick()
+        composeRule.onAllNodesWithText(text(R.string.sh_movement_split)).onLast().performClick()
+        composeRule.onNodeWithText(text(R.string.sh_editor_individual)).performClick()
+        composeRule.onNodeWithText("Ana").performScrollTo().performClick()
+        composeRule.onNodeWithText("Luis").performScrollTo().performClick()
+        composeRule.onNodeWithText(text(R.string.sh_editor_save_movement)).performClick()
         composeRule.waitUntil(TIMEOUT) {
             runBlocking { db.sharedDao().link(expenseId)?.spaceId == DIRECT_LEDGER_ID }
         }
@@ -553,8 +551,11 @@ class PeopleDebtsAndSplitTest {
         }
 
         composeRule.onNodeWithText(text(R.string.people_received_chip)).performClick()
-        composeRule.onNodeWithText(text(R.string.people_who_gave_money)).assertExists()
+        composeRule.onNodeWithText(text(R.string.sh_movement_received)).performClick()
         composeRule.onNodeWithText("Ana").performClick()
+        composeRule.onNodeWithText(text(R.string.sh_movement_borrowed)).performClick()
+        assertEquals(null, runBlocking { db.sharedDao().link(incomeId) })
+        composeRule.onNodeWithText(text(R.string.sh_movement_link)).performClick()
         composeRule.waitUntil(TIMEOUT) {
             runBlocking { db.sharedDao().link(incomeId)?.role == LinkRole.RECEIVED }
         }

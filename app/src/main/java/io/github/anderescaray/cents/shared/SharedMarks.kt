@@ -1,16 +1,11 @@
 package io.github.anderescaray.cents.shared
 
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.unit.dp
 import io.github.anderescaray.cents.R
 import io.github.anderescaray.cents.ui.components.CategoryBadge
@@ -28,28 +23,9 @@ internal fun Space.CategoryMark(id: String) {
     )
 }
 
+/** The space, looking the same in a personal list as it does in Shared. */
 @Composable
-internal fun Space.Mark() {
-    CategoryBadge(name = name, colorArgb = colorOf(id), emoji = icon.ifBlank { null })
-}
-
-private const val FACES = 5
-private const val FACE = 26
-
-/** Who is in it, as overlapping initials. TalkBack hears the names. */
-@Composable
-internal fun Avatars(
-    members: Map<String, String>,
-    modifier: Modifier = Modifier,
-) {
-    val names = members.values.joinToString()
-    Row(modifier.clearAndSetSemantics { contentDescription = names }, verticalAlignment = Alignment.CenterVertically) {
-        members.entries.take(FACES).forEachIndexed { index, (id, name) ->
-            CategoryBadge(name, colorOf(id), Modifier.offset(x = (-6 * index).dp), size = FACE.dp, solid = true)
-        }
-        if (members.size > FACES) Note("+${members.size - FACES}")
-    }
-}
+internal fun Space.Mark() = SpaceBadge(this)
 
 /** Shown only when something is not up to date: changes waiting, or a service out of reach. */
 @Composable

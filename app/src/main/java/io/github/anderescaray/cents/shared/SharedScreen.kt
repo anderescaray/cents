@@ -4,13 +4,13 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.material3.Text
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -26,21 +26,12 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import io.github.anderescaray.cents.R
-import io.github.anderescaray.cents.ui.components.ButtonStyle
+import io.github.anderescaray.cents.ui.LocalSharingNavigation
 import io.github.anderescaray.cents.ui.components.CentsAlert
-import io.github.anderescaray.cents.ui.components.CentsButton
-import io.github.anderescaray.cents.ui.components.CentsCard
-import io.github.anderescaray.cents.ui.components.CentsChip
 import io.github.anderescaray.cents.ui.components.CentsLargeTitleScaffold
-import io.github.anderescaray.cents.ui.components.CentsListRow
-import io.github.anderescaray.cents.ui.components.ReorderState
-import io.github.anderescaray.cents.ui.components.RoundIconButton
 import io.github.anderescaray.cents.ui.components.SettingsButton
 import io.github.anderescaray.cents.ui.components.UndoBanner
-import io.github.anderescaray.cents.ui.components.reorderHandle
-import io.github.anderescaray.cents.ui.components.reorderableRow
 import io.github.anderescaray.cents.ui.theme.CentsDimens
-import io.github.anderescaray.cents.ui.theme.CentsTheme
 
 @Composable
 internal fun SharedScreen(
@@ -55,39 +46,131 @@ internal fun SharedScreen(
     LaunchedEffect(lifecycle, vm) {
         lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { vm.poll() }
     }
+    SharedContent(data, vm, onActivated, onOpenSettings, request, onRequestRead)
+}
+
+/** Shared over a [book] already read. Without one it is a title: no zeros that nobody has added up. */
+@Composable
+internal fun SharedContent(
+    book: SharedBook?,
+    vm: SharedViewModel,
+    onActivated: () -> Unit,
+    onOpenSettings: () -> Unit,
+    request: SharedRequest? = null,
+    onRequestRead: () -> Unit = {},
+) {
     SharedProblem(vm)
-    val book = data ?: return
-    var selected by rememberSaveable { mutableStateOf<String?>(null) }
-    var creating by rememberSaveable { mutableStateOf<String?>(null) }
+    if (book == null) {
+        CentsLargeTitleScaffold(
+            title = stringResource(R.string.sh_shared),
+            trailing = { SettingsButton(onClick = onOpenSettings) },
+        ) {}
+        return
+    }
+    val at = rememberSharedPlace()
+    // A space that is not here, or not here yet, leaves the list on screen.
+    val space = book.spaces[at.space]
+    val place = rememberSpacePlace(at.space.orEmpty())
     LaunchedEffect(request) {
-        request?.space?.let { selected = it }
-        request?.code?.let { creating = it }
+        request?.space?.let { at.space = it }
+        request?.code?.let(at::create)
+        if (request?.add == true) at.adding = true
         if (request != null) onRequestRead()
     }
-    val space = book.spaces[selected]
-    BackHandler(space != null) { selected = null }
+    BackHandler(space != null) { at.space = null }
     Box {
         if (space != null) {
-            key(space.id) { SpaceScreen(space, book, vm) { selected = null } }
+            key(space.id) { SpaceScreen(space, book, vm, place) { at.space = null } }
         } else {
-            SharedHome(book, vm, onOpenSettings, { creating = "" }) { selected = it }
+            SharedHome(book, vm, at, onOpenSettings)
         }
-        val erased by vm.erased.collectAsStateWithLifecycle()
-        if (erased != null) {
-            UndoBanner(
-                stringResource(R.string.sh_removed),
-                vm::undo,
-                Modifier.align(Alignment.BottomCenter).padding(CentsDimens.screenMargin),
-            )
-        }
+        SharedUndo(vm, Modifier.align(Alignment.BottomCenter))
     }
-    creating?.let { code ->
-        CreateForm(vm, book, code, { creating = null }) {
-            creating = null
-            selected = it
+    if (at.creating) {
+        CreateForm(vm, book, at.code, { at.creating = false }) {
+            at.creating = false
+            at.space = it
             if (book.spaces.isEmpty()) onActivated()
         }
     }
+    Adding(book, space, space?.let(place::page), at, vm)
+}
+
+/** Where the owner is in Shared and what is open over it. Outlives the list and each space. */
+@Stable
+internal class SharedPlace(
+    space: MutableState<String?>,
+    people: MutableState<Boolean>,
+    adding: MutableState<Boolean>,
+    creating: MutableState<Boolean>,
+    expenseIn: MutableState<String?>,
+    debt: MutableState<Boolean>,
+    val list: LazyListState,
+) {
+    var space by space
+    var people by people
+    var adding by adding
+    var creating by creating
+
+    /** The space an expense is being typed for. */
+    var expenseIn by expenseIn
+    var debt by debt
+
+    /** An invitation is a secret, so it is never written down with the rest of the screen's state. */
+    var code by mutableStateOf("")
+        private set
+
+    fun create(code: String = "") {
+        this.code = code
+        creating = true
+    }
+}
+
+@Composable
+private fun rememberSharedPlace(): SharedPlace {
+    val space = rememberSaveable { mutableStateOf<String?>(null) }
+    val people = rememberSaveable { mutableStateOf(false) }
+    val adding = rememberSaveable { mutableStateOf(false) }
+    val creating = rememberSaveable { mutableStateOf(false) }
+    val expenseIn = rememberSaveable { mutableStateOf<String?>(null) }
+    val debt = rememberSaveable { mutableStateOf(false) }
+    val list = rememberLazyListState()
+    return remember { SharedPlace(space, people, adding, creating, expenseIn, debt, list) }
+}
+
+/** The capsule's add button, asked while Shared is on screen, and the form it ends in. */
+@Composable
+private fun Adding(
+    book: SharedBook,
+    space: Space?,
+    page: SpacePage?,
+    at: SharedPlace,
+    vm: SharedViewModel,
+) {
+    val nav = LocalSharingNavigation.current
+    if (at.adding) {
+        val actions =
+            remember(nav) {
+                object : AddActions {
+                    override fun expense(space: Space) = leaving { at.expenseIn = space.id }
+
+                    override fun createSpace() = leaving { at.create() }
+
+                    override fun debt() = leaving { at.debt = true }
+
+                    override fun movement() = leaving(nav.newMovement)
+
+                    private fun leaving(next: () -> Unit) {
+                        at.adding = false
+                        next()
+                    }
+                }
+            }
+        val spaces = remember(book) { book.spaceList().active }
+        AddSheet(space, page, at.people, spaces, vm.configured, actions) { at.adding = false }
+    }
+    book.spaces[at.expenseIn]?.let { NewExpense(it, book, vm) { at.expenseIn = null } }
+    if (at.debt) DebtForSomeone(book, vm) { at.debt = false }
 }
 
 @Composable
@@ -104,154 +187,21 @@ internal fun SharedProblem(vm: SharedViewModel) {
     }
 }
 
+/** What was just deleted or paid, while it can still be taken back. */
 @Composable
-private fun SharedHome(
-    book: SharedBook,
+internal fun SharedUndo(
     vm: SharedViewModel,
-    settings: () -> Unit,
-    create: () -> Unit,
-    open: (String) -> Unit,
+    modifier: Modifier = Modifier,
 ) {
-    var page by rememberSaveable { mutableStateOf(0) }
-    var archived by rememberSaveable { mutableStateOf(false) }
-    var ordering by remember { mutableStateOf(false) }
-    var addingPerson by rememberSaveable { mutableStateOf(false) }
-    val unreachable by vm.unreachable.collectAsStateWithLifecycle()
-    val spaces = book.ordered.filterNot { it.direct }
-    CentsLargeTitleScaffold(
-        title = stringResource(R.string.sh_shared),
-        bottomPadding = CentsDimens.sectionSpacing,
-        trailing = {
-            RoundIconButton(R.drawable.ic_plus, stringResource(R.string.sh_create), create)
-            SettingsButton(onClick = settings)
-        },
+    val erased by vm.erased.collectAsStateWithLifecycle()
+    val recorded by vm.recorded.collectAsStateWithLifecycle()
+    if (erased == null && recorded == null) return
+    Column(
+        modifier.padding(CentsDimens.screenMargin),
+        verticalArrangement = Arrangement.spacedBy(CentsDimens.spacingS),
+        horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        item("chooser") {
-            Column(Modifier.padding(horizontal = CentsDimens.screenMargin)) {
-                Options(listOf(R.string.sh_spaces, R.string.sh_people), page) { page = it }
-            }
-        }
-        if (page == 1) {
-            item("contacts") { Contacts(book, vm, addingPerson, { addingPerson = it }, open) }
-        } else {
-            spaceCards(
-                spaces.filter { it.archived == archived },
-                book,
-                unreachable,
-                create.takeIf { spaces.isEmpty() },
-                open,
-            )
-            item("more") {
-                Row(
-                    Modifier.padding(horizontal = CentsDimens.screenMargin),
-                    horizontalArrangement = Arrangement.spacedBy(CentsDimens.spacingS),
-                ) {
-                    if (spaces.any { it.archived }) {
-                        val label = if (archived) R.string.sh_active else R.string.sh_archived
-                        CentsChip(stringResource(label), { archived = !archived })
-                    }
-                    if (spaces.size > 1) CentsChip(stringResource(R.string.sh_order), { ordering = true })
-                    if (spaces.any { it.linked }) RecoveryChip(vm, book)
-                }
-            }
-        }
-    }
-    if (ordering) OrderSheet(spaces, vm) { ordering = false }
-}
-
-private fun LazyListScope.spaceCards(
-    spaces: List<Space>,
-    book: SharedBook,
-    unreachable: Set<String>,
-    start: (() -> Unit)?,
-    open: (String) -> Unit,
-) {
-    if (start != null) {
-        item("start") {
-            CentsCard(Modifier.padding(horizontal = CentsDimens.screenMargin)) {
-                Heading(stringResource(R.string.sh_start_title))
-                Note(stringResource(R.string.sh_start), Modifier.padding(vertical = CentsDimens.spacingM))
-                CentsButton(stringResource(R.string.sh_create), start)
-            }
-        }
-    }
-    spaces.forEach { space ->
-        item(space.id) {
-            SpaceCard(space, book.selfId, space.id in unreachable) { open(space.id) }
-        }
-    }
-}
-
-/** One space: what it is, who is in it, and the one number that matters there. */
-@Composable
-internal fun SpaceCard(
-    space: Space,
-    self: String,
-    unreachable: Boolean,
-    open: () -> Unit,
-) {
-    val owed = remember(space) { space.balances()[self] ?: 0L }
-    val joint = space.household.accounts.isNotEmpty()
-    CentsCard(Modifier.padding(horizontal = CentsDimens.screenMargin), onClick = open) {
-        Row(
-            Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(CentsDimens.spacingM),
-        ) {
-            space.Mark()
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(CentsDimens.spacingXs)) {
-                Heading(space.name.ifBlank { stringResource(R.string.sh_loading) })
-                Avatars(space.members)
-            }
-            SyncMark(space, unreachable)
-        }
-        if (joint) {
-            Text(
-                displayEuros(space.household.balanceCents),
-                Modifier.padding(top = CentsDimens.spacingM),
-                style = CentsTheme.typography.title2,
-                color = CentsTheme.colors.label,
-            )
-        }
-        if (!joint || owed != 0L) {
-            Text(
-                balanceLabel(owed),
-                Modifier.padding(top = CentsDimens.spacingS),
-                style = if (joint) CentsTheme.typography.footnote else CentsTheme.typography.headline,
-                color = balanceColor(owed),
-            )
-        }
-    }
-}
-
-@Composable
-private fun OrderSheet(
-    spaces: List<Space>,
-    vm: SharedViewModel,
-    close: () -> Unit,
-) {
-    val state = remember { ReorderState() }
-    Form(stringResource(R.string.sh_order), close) {
-        spaces.forEachIndexed { index, space ->
-            key(space.id) {
-                CentsListRow(
-                    title = space.name,
-                    modifier = Modifier.reorderableRow(state, index, spaces.size),
-                    leading = { space.Mark() },
-                    trailing = {
-                        RoundIconButton(
-                            R.drawable.ic_reorder_handle,
-                            stringResource(R.string.sh_order),
-                            {},
-                            Modifier.reorderHandle(state, index, spaces.size) { from, to ->
-                                val ids = spaces.map { it.id }.toMutableList().apply { add(to, removeAt(from)) }
-                                vm.perform { configure { it.copy(order = ids) }.let { "" } }
-                            },
-                        )
-                    },
-                )
-            }
-        }
-        CentsButton(stringResource(R.string.sh_close), close, style = ButtonStyle.TINTED)
+        if (recorded != null) UndoBanner(stringResource(R.string.sh_overview_paid), vm::undoRecorded)
+        if (erased != null) UndoBanner(stringResource(R.string.sh_removed), vm::undo)
     }
 }

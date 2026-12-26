@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="sh_overview_space">Space</string>
+    <string name="sh_overview_person">Person</string>
+    <string name="sh_overview_paid">Payment recorded</string>
+    <string name="sh_overview_welcome">Trips, flats, a joint account: write down who pays for what, and Cents works out who owes whom. No sign-up.</string>
+    <string name="sh_overview_join">Join with a code</string>
+    <string name="sh_overview_only_people_title">For now, only with people</string>
+    <string name="sh_overview_only_people">You have no spaces, and need none for this. They come in handy for a trip or a flat, where several of you pay.</string>
+    <string name="sh_overview_see_people">See people</string>
+    <string name="sh_overview_pinned">Pinned</string>
+    <string name="sh_overview_others">Other spaces</string>
+    <string name="sh_overview_archived">Archived · %1$d</string>
+    <string name="sh_overview_fund">Joint fund</string>
+    <string name="sh_overview_quiet">No expenses yet</string>
+    <string name="sh_overview_did_expense">Expense</string>
+    <string name="sh_overview_did_refund">Refund</string>
+    <string name="sh_overview_did_payment">Payment</string>
+    <string name="sh_overview_did_joint">Joint account</string>
+    <string name="sh_overview_more">Options for %1$s</string>
+    <string name="sh_overview_open">Open</string>
+    <string name="sh_overview_pin">Pin at the top</string>
+    <string name="sh_overview_unpin">Unpin</string>
+    <string name="sh_overview_pin_note">Pinned spaces come first in Shared, only on this phone.</string>
+    <string name="sh_overview_order">Order by</string>
+    <string name="sh_overview_order_activity">Recent activity</string>
+    <string name="sh_overview_order_manual">Manual order</string>
+    <string name="sh_overview_reorder">Move</string>
+    <string name="sh_overview_pending">Pending</string>
+    <string name="sh_overview_pending_archived">Pending in archived spaces</string>
+    <string name="sh_overview_with">Individual with %1$s</string>
+    <string name="sh_overview_add">Add</string>
+    <string name="sh_overview_add_expense">Add expense to %1$s</string>
+    <string name="sh_overview_add_split">Split expense in %1$s</string>
+    <string name="sh_overview_add_split_note">Between you, without touching the joint account</string>
+    <string name="sh_overview_add_debt">Write down a debt</string>
+    <string name="sh_overview_add_debt_note">With one person, outside every space</string>
+    <string name="sh_overview_create_or_join">Or join one with a code</string>
+    <string name="sh_overview_add_own">Movement of my own</string>
+    <string name="sh_overview_add_own_note">In your accounts. Nobody else sees it.</string>
+</resources>

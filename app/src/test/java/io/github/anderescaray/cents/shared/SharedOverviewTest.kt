@@ -117,17 +117,19 @@ class SharedOverviewTest(
         rig.tap(rig.text(R.string.sh_people))
         rig.tap(rig.text(R.string.sh_contacts_order))
         val up = rig.text(R.string.sh_overview_move_up)
-        repeat(2) { times ->
-            val handle = "${rig.text(R.string.sh_overview_reorder)}, Zoe"
-            val steps = composeRule.onNodeWithContentDescription(handle).fetchSemanticsNode().config
-            composeRule.runOnUiThread { steps[SemanticsActions.CustomActions].single { it.label == up }.action() }
-            composeRule.waitUntil(5_000L) {
-                rig.data
-                    .book()
-                    .settings.people
-                    .indexOf("zoe") == 1 - times
-            }
-            composeRule.waitForIdle()
+        val down = rig.text(R.string.sh_overview_move_down)
+        val handle = "${rig.text(R.string.sh_overview_reorder)}, Zoe"
+
+        fun steps() =
+            composeRule
+                .onNodeWithContentDescription(handle)
+                .fetchSemanticsNode()
+                .config[SemanticsActions.CustomActions]
+        // The steps left say where the list has drawn the row, which comes after the write.
+        listOf(listOf(up, down), listOf(down)).forEach { left ->
+            val step = steps().single { it.label == up }
+            composeRule.runOnIdle { step.action() }
+            composeRule.waitUntil(5_000L) { steps().map { it.label } == left }
         }
 
         assertEquals(

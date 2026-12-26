@@ -12,6 +12,14 @@ class SharedSplitEditorStateTest {
     private val three = SplitDraft(setOf("a", "b", "c"))
 
     @Test
+    fun `a movement picked for one amount or day is let go with another`() {
+        val picked = EditorState("e", "me", "2026-09-10", SplitDraft(setOf("me")), amount = "20", movementId = 7L)
+        assertEquals(Booking.Existing(7L), picked.costing("20").booking)
+        assertEquals(Booking.None, picked.costing("25").booking)
+        assertEquals(Booking.None, picked.on(LocalDate.parse("2026-09-11")).booking)
+    }
+
+    @Test
     fun `120 between four is 30 each`() {
         assertNull(four.problem(12_000L))
         assertEquals(four.people.associateWith { 3_000L }, four.shares(12_000L))

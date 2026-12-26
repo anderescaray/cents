@@ -153,6 +153,17 @@ class SharedSplitEditorTest(
     }
 
     @Test
+    fun `putting the parts right does not take their fields away`() {
+        val shares = mapOf(self to 2_000L, "ana" to 8_000L)
+        runBlocking { store.update(TRIP) { it.save(SharedExpense("e", "Hotel", 10_000L, self, shares)) } }
+        show(editing = "e")
+        rule.onNodeWithTag(EXPENSE_AMOUNT_TAG).performTextReplacement("120")
+        share("ana", "100")
+        button().assertIsEnabled()
+        rule.onNodeWithTag(shareTag("ana")).assertTextEquals("100")
+    }
+
+    @Test
     fun `a failed save keeps everything typed`() {
         show { vm.submit({ open = false }) { throw Stale() } }
         type("120")

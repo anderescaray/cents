@@ -32,7 +32,24 @@ private data class JointDraft(
     val raw: String = AmountEntry.EMPTY,
     val name: String = "",
     val category: String = "",
+    /** Where a contribution comes from in the owner's own books: a movement already there, or a new one. */
+    val movementId: Long? = null,
+    val accountId: Long? = null,
 ) {
+    val booking: Booking
+        get() =
+            when {
+                movementId != null -> Booking.Existing(movementId)
+                accountId != null -> Booking.Record(accountId)
+                else -> Booking.None
+            }
+
+    fun booked(booking: Booking) =
+        copy(
+            movementId = (booking as? Booking.Existing)?.transactionId,
+            accountId = (booking as? Booking.Record)?.accountId,
+        )
+
     val cents: Long get() = AmountEntry.toMinorUnits(raw)
 
     fun missing(kind: HouseKind): Int? =
@@ -86,7 +103,6 @@ internal fun JointEntry(
         }
     val first by rememberSaveable(stateSaver = JointDraft.Saver) { mutableStateOf(opening) }
     var draft by rememberSaveable(stateSaver = JointDraft.Saver) { mutableStateOf(opening) }
-    var booking by remember { mutableStateOf<Booking>(Booking.None) }
     val saving by vm.saving.collectAsStateWithLifecycle()
     val missing = draft.missing(kind)
     val title =
@@ -108,7 +124,7 @@ internal fun JointEntry(
             missing?.let { Note(stringResource(it)) }
             CentsButton(stringResource(R.string.sh_save), {
                 val entry = draft.entry(kind, self)
-                val named = (booking as? Booking.Record)?.copy(note = note) ?: booking
+                val named = (draft.booking as? Booking.Record)?.copy(note = note) ?: draft.booking
                 vm.submit(close) {
                     if (kind == HouseKind.EXPENSE) {
                         spendJointly(space.id, entry)
@@ -124,7 +140,9 @@ internal fun JointEntry(
         JointDetails(space, draft, kind) { draft = it }
         if (kind == HouseKind.DEPOSIT) {
             Column(Inset) {
-                BookingPicker(vm, draft.cents, paying = true, LocalDate.parse(draft.date), booking) { booking = it }
+                BookingPicker(vm, draft.cents, paying = true, LocalDate.parse(draft.date), draft.booking) {
+                    draft = draft.booked(it)
+                }
             }
         }
     }

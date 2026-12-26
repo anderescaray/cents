@@ -78,4 +78,5 @@
     <string name="sh_editor_fold">Hide</string>
     <string name="sh_editor_more">More options</string>
     <string name="sh_editor_not_booked">Not recorded</string>
+    <string name="sh_editor_booked">In your accounts</string>
 </resources>

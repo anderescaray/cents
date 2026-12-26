@@ -75,4 +75,5 @@
     <string name="sh_editor_fold">Ocultar</string>
     <string name="sh_editor_more">Más opciones</string>
     <string name="sh_editor_not_booked">Sin apuntar</string>
+    <string name="sh_editor_booked">En tus cuentas</string>
 </resources>

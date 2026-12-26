@@ -210,7 +210,7 @@ private class Editor(
             val day = now.day.relativeLabel(LocalDate.now())
             BankAmount(now.total, stringResource(R.string.sh_editor_from_bank, day))
         } else {
-            BigAmountField(now.amount, { edit { copy(amount = it) } }, focus = fresh)
+            BigAmountField(now.amount, { edit { costing(it) } }, focus = fresh)
         }
         Concept()
         if (!fixed) Payer()
@@ -230,14 +230,16 @@ private class Editor(
             }
             return
         }
-        // What is wrong with it is never out of sight.
+        // What is wrong with it opens by itself, and only the owner folds it back: putting it right
+        // must not take away the field it was put right in.
         val wrong = now.total > 0L && now.split.problem(now.total) != null
+        LaunchedEffect(wrong) { if (wrong) open = true }
         Folded(
             stringResource(R.string.sh_editor_for),
             forWhom(people, self, now.split),
-            open || wrong,
+            open,
             EDITOR_PEOPLE_TAG,
-            { open = !(open || wrong) },
+            { open = !open },
         ) { Between() }
     }
 

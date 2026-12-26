@@ -173,7 +173,10 @@ internal fun RecordLine.paidBy(): String =
 
 @Composable
 private fun RecordLine.details(): String {
-    if (record.settlement) return stringResource(R.string.sh_detail_payment)
+    if (record.settlement) {
+        val payment = stringResource(R.string.sh_detail_payment)
+        return if (record.title.isBlank()) payment else "${record.title} · $payment"
+    }
     val people = record.shares.size
     val shared = pluralStringResource(R.plurals.sh_detail_people, people, people)
     val said = "${paidBy()} · $shared"

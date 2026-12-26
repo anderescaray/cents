@@ -206,6 +206,11 @@ internal data class EditorState(
                 else -> Booking.None
             }
 
+    /** The amount or the day of another purchase: a movement picked for this one is not it any more. */
+    fun costing(raw: String) = copy(amount = raw, movementId = movementId.takeIf { raw == amount })
+
+    fun on(day: LocalDate) = copy(date = day.toString(), movementId = movementId.takeIf { day == this.day })
+
     fun booked(booking: Booking) =
         copy(
             movementId = (booking as? Booking.Existing)?.transactionId,

@@ -1,16 +1,21 @@
 package io.github.anderescaray.cents.shared
 
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onLast
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
 import io.github.anderescaray.cents.R
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
@@ -114,6 +119,34 @@ class SharedDetailTest(
         assertTrue(rig.shown(rig.text(R.string.sh_edit_expense)) > 0)
         composeRule.onAllNodesWithText(rig.text(R.string.sh_delete)).assertCountEquals(0)
         assertNotNull(records()["a"])
+    }
+
+    @Test
+    fun `what somebody else changed meanwhile is asked about, and nothing typed is lost`() {
+        open(halves("a", "Museum", 4_000, self))
+        rig.tap("Museum")
+        rig.tap(rig.text(R.string.sh_edit_expense))
+        composeRule.onNodeWithTag(EXPENSE_TITLE_TAG).performTextReplacement("Gallery")
+        runBlocking {
+            rig.data.store.update(ID) { it.save(it.expenses.getValue("a").copy(date = "2026-09-11")) }
+        }
+        rig.await(rig.text(R.string.sh_editor_moved))
+        composeRule.onNodeWithText(rig.text(R.string.sh_editor_save)).performClick()
+        rig.await(rig.text(R.string.sh_core_changed))
+        assertEquals("Museum", records()["a"]?.title)
+        composeRule.onNodeWithTag(EXPENSE_TITLE_TAG).assertTextEquals("Gallery")
+
+        composeRule.onNodeWithText(rig.text(R.string.sh_editor_save)).performClick()
+        composeRule.waitUntil(5_000L) { records()["a"]?.title == "Gallery" }
+    }
+
+    @Test
+    fun `what was written with a payment is there to be read`() {
+        val paid = SharedExpense("p", "Hotel deposit", 2_000, "ana", mapOf(self to 2_000L), settlement = true)
+        open(paid)
+        rig.tap("Hotel deposit")
+        rig.await(rig.text(R.string.sh_detail_payment))
+        assertTrue(rig.shown("Hotel deposit") > 1)
     }
 
     @Test

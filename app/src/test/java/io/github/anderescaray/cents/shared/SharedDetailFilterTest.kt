@@ -51,7 +51,7 @@ class SharedDetailFilterTest {
         assertEquals(listOf("a"), ids(ExpenseFilter(query = "cafe")))
         assertEquals(listOf("a"), ids(ExpenseFilter(query = " CAFÉ ")))
         assertEquals("a payment is found by either name", listOf("d"), ids(ExpenseFilter(query = "lucia")))
-        assertEquals("but not by a title nobody sees", emptyList<String>(), ids(ExpenseFilter(query = "pago")))
+        assertEquals("and by what was written with it", listOf("d"), ids(ExpenseFilter(query = "pago")))
     }
 
     @Test

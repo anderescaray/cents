@@ -96,6 +96,14 @@ class SharedPaymentSheetTest(
         books.tap(books.text(R.string.sh_payments_by_hand))
         books.shows(books.text(R.string.sh_payments_bank_apart))
         rule.onNodeWithTag(PAYMENT_CONFIRM_TAG).assertIsEnabled()
+        confirm()
+        rule.waitUntil { closed }
+        val paid =
+            books.book.spaces
+                .getValue("rome")
+                .expenses.values
+                .single { it.settlement }
+        assertEquals("on the bank's day", "2026-09-18", paid.date)
     }
 
     @Test

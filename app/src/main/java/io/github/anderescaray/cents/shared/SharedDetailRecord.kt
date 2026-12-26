@@ -9,7 +9,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -108,6 +107,9 @@ private fun RecordSummary(
             style = CentsTheme.typography.subhead,
             color = CentsTheme.colors.secondaryLabel,
         )
+        if (record.settlement && record.title.isNotBlank()) {
+            Text(record.title, style = CentsTheme.typography.subhead, color = CentsTheme.colors.label)
+        }
         if (!record.settlement) {
             val category =
                 space
@@ -193,8 +195,8 @@ private fun Resting(
 }
 
 /**
- * The expense's form over its detail. If somebody else changes the expense meanwhile, confirming
- * says so and starts again from what it is now, instead of writing over what was never seen.
+ * The expense's form over its detail. If somebody else changes the expense meanwhile, the form says
+ * so and confirming stops once to ask again, with everything typed still there.
  */
 @Composable
 private fun EditExpense(
@@ -207,14 +209,12 @@ private fun EditExpense(
 ) {
     var seen by remember { mutableStateOf(current) }
     val now by rememberUpdatedState(current)
-    key(seen) {
-        ExpenseForm(space, self, vm, close, seen, paid = linked) { draft ->
-            if (seen == now) {
-                vm.submit(close) { edit(space.id, seen, draft.expense) }
-            } else {
-                vm.error.value = R.string.sh_core_changed
-                seen = now
-            }
+    ExpenseForm(space, self, vm, close, current, paid = linked) { draft ->
+        if (seen == now) {
+            vm.submit(close) { edit(space.id, now, draft.expense) }
+        } else {
+            vm.error.value = R.string.sh_core_changed
+            seen = now
         }
     }
 }

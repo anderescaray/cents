@@ -55,9 +55,9 @@ internal data class ExpenseFilter(
     ): Boolean {
         val needle = CaptureParser.fold(query.trim())
         if (needle.isEmpty()) return true
-        // A payment is shown by the names on both ends of it, and not by its title.
+        // A payment is shown by the names on both ends of it, and by what was written with it.
         val names = if (expense.settlement) expense.shares.keys + expense.payer else setOf(expense.payer)
-        val texts = names.mapNotNull(members::get) + expense.title.takeUnless { expense.settlement }.orEmpty()
+        val texts = names.mapNotNull(members::get) + expense.title
         return texts.any { needle in CaptureParser.fold(it) }
     }
 }

@@ -69,5 +69,6 @@ internal fun otherwise(
     listOfNotNull(
         now.day.relativeLabel(LocalDate.now()),
         now.category.ifBlank { stringResource(R.string.sh_editor_category_none) }.takeIf { categories },
-        stringResource(R.string.sh_editor_not_booked).takeIf { books && now.booking == Booking.None },
+        stringResource(if (now.booking == Booking.None) R.string.sh_editor_not_booked else R.string.sh_editor_booked)
+            .takeIf { books },
     ).joinToString(" · ")

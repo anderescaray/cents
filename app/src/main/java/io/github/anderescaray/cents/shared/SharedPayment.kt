@@ -315,7 +315,11 @@ internal fun PaymentNotice(
             NoticeCard(stringResource(R.string.sh_payments_too_small, whole, displayEuros(pending))) {
                 CentsButton(
                     stringResource(R.string.sh_payments_by_hand),
-                    { draft.byHand = true },
+                    {
+                        // By hand it is still the bank's day.
+                        linked?.let { draft.date = it.date }
+                        draft.byHand = true
+                    },
                     style = ButtonStyle.TINTED,
                 )
             }

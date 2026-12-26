@@ -41,19 +41,19 @@ class SharedSplitEditorStateTest {
 
     @Test
     fun `what is missing or too much is said to the cent`() {
-        val typed = three.by(SplitMode.AMOUNTS).type("a", "30.34", 10_000L)
+        val typed = said(SplitMode.AMOUNTS)
         assertEquals(SplitProblem.Rest(300L, SplitMode.AMOUNTS, over = false), typed.problem(10_000L))
         assertEquals(SplitProblem.Rest(700L, SplitMode.AMOUNTS, over = true), typed.problem(9_000L))
     }
 
     @Test
     fun `the rest goes whole to one person, and only comes off somebody who has it`() {
-        val typed = three.by(SplitMode.AMOUNTS).type("a", "30.34", 10_000L)
+        val typed = said(SplitMode.AMOUNTS)
         val given = typed.giveRest("b", 10_000L)
         assertNull(given.problem(10_000L))
         assertEquals(mapOf("a" to 3_034L, "b" to 3_633L, "c" to 3_333L), given.shares(10_000L))
 
-        val over = typed.type("b", "1", 10_000L).type("c", "90", 10_000L)
+        val over = typed.type("b", "1").type("c", "90")
         assertEquals(setOf("c"), over.takers(9_000L))
     }
 
@@ -63,44 +63,67 @@ class SharedSplitEditorStateTest {
         assertNull(percent.problem(10_001L))
         assertEquals(10_001L, percent.shares(10_001L).values.sum())
 
-        val half = percent.type("a", "50", 100L).type("b", "25", 100L).type("c", "25", 100L)
+        val half = percent.type("a", "50").type("b", "25").type("c", "25")
         assertEquals(1_001L, half.shares(1_001L).values.sum())
         assertEquals(mapOf("a" to 500L, "b" to 250L, "c" to 250L), half.shares(1_000L))
 
-        val weights = three.by(SplitMode.WEIGHTS).type("a", "2", 1_000L)
+        val weights = three.by(SplitMode.WEIGHTS).type("a", "2")
         assertEquals(mapOf("a" to 500L, "b" to 250L, "c" to 250L), weights.shares(1_000L))
     }
 
     @Test
     fun `percentages that do not come to 100 say so and share nothing`() {
-        val typed = three.by(SplitMode.PERCENT).type("a", "30.34", 100L)
+        val typed = said(SplitMode.PERCENT)
         assertEquals(SplitProblem.Rest(300L, SplitMode.PERCENT, over = false), typed.problem(100L))
         assertTrue(typed.shares(100L).isEmpty())
         assertNull(typed.giveRest("c", 100L).problem(100L))
-        assertEquals(SplitProblem.Percent("a"), typed.type("a", "150", 100L).problem(100L))
+        assertEquals(SplitProblem.Percent("a"), typed.type("a", "150").problem(100L))
     }
 
     @Test
     fun `a weight goes from 1 to 999`() {
         val weights = three.by(SplitMode.WEIGHTS)
-        assertEquals(SplitProblem.Weight("b"), weights.type("b", "0", 100L).problem(100L))
-        assertEquals(SplitProblem.Weight("b"), weights.type("b", "", 100L).problem(100L))
-        assertNull(weights.type("b", "9999", 100L).problem(100L))
-        assertEquals("999", weights.type("b", "9999", 100L).values(100L)["b"])
+        assertEquals(SplitProblem.Weight("b"), weights.type("b", "0").problem(100L))
+        assertEquals(SplitProblem.Weight("b"), weights.type("b", "").problem(100L))
+        assertNull(weights.type("b", "9999").problem(100L))
+        assertEquals("999", weights.type("b", "9999").values(100L)["b"])
     }
 
     @Test
-    fun `nothing for somebody has to be typed on purpose`() {
-        val two = SplitDraft(setOf("a", "b")).by(SplitMode.AMOUNTS).type("a", "10", 1_000L)
-        assertEquals(SplitProblem.Blank("b"), two.type("b", "", 1_000L).problem(1_000L))
-        assertEquals(mapOf("a" to 1_000L, "b" to 0L), two.type("b", "0", 1_000L).shares(1_000L))
-        assertEquals(setOf("a"), two.toggle("b").shares(1_000L).keys)
+    fun `between two, what one does not pay is the other's, whichever is typed`() {
+        val two = SplitDraft(setOf("a", "b")).by(SplitMode.AMOUNTS)
+        val his = two.type("b", "80")
+        assertEquals(mapOf("a" to 2_000L, "b" to 8_000L), his.shares(10_000L))
+        assertNull(his.problem(10_000L))
+        assertEquals("the total can change later", mapOf("a" to 4_000L, "b" to 8_000L), his.shares(12_000L))
+        assertEquals(mapOf("a" to 500L, "b" to 9_500L), his.type("a", "5").shares(10_000L))
+        assertEquals(mapOf("a" to 0L, "b" to 10_000L), his.type("b", "100").shares(10_000L))
+        val over = his.type("b", "130").problem(10_000L)
+        assertEquals(SplitProblem.Rest(3_000L, SplitMode.AMOUNTS, over = true), over)
+
+        val percent = two.by(SplitMode.PERCENT).type("b", "87.5")
+        assertEquals(mapOf("a" to 1_250L, "b" to 8_750L), percent.shares(10_000L))
+    }
+
+    @Test
+    fun `among more, whoever has nothing typed shares what is left`() {
+        val one = three.by(SplitMode.AMOUNTS).type("a", "40")
+        assertEquals(mapOf("a" to 4_000L, "b" to 3_000L, "c" to 3_000L), one.shares(10_000L))
+        assertEquals(4_500L, one.type("b", "15").shares(10_000L)["c"])
+    }
+
+    @Test
+    fun `nothing for somebody among more has to be typed on purpose`() {
+        val all = three.by(SplitMode.AMOUNTS).type("a", "6").type("b", "4")
+        assertEquals(SplitProblem.Blank("c"), all.problem(1_000L))
+        assertNull(all.type("c", "0").problem(1_000L))
+        assertEquals(setOf("a", "b"), all.toggle("c").shares(1_000L).keys)
     }
 
     @Test
     fun `going to another way of splitting and back keeps what was typed`() {
-        val typed = three.by(SplitMode.AMOUNTS).type("a", "50", 10_000L).type("b", "25", 10_000L)
-        val away = typed.by(SplitMode.PERCENT).type("a", "10", 10_000L).by(SplitMode.EQUAL)
+        val typed = three.by(SplitMode.AMOUNTS).type("a", "50").type("b", "25")
+        val away = typed.by(SplitMode.PERCENT).type("a", "10").by(SplitMode.EQUAL)
         assertEquals(SplitMode.PERCENT, away.custom)
         assertEquals(typed.values(10_000L), away.by(SplitMode.AMOUNTS).values(10_000L))
         assertEquals("10", away.by(SplitMode.PERCENT).values(10_000L)["a"])
@@ -143,6 +166,14 @@ class SharedSplitEditorStateTest {
         assertNull(alone.copy(title = "Gift").problem("me", direct = false))
         assertNull(alone.copy(split = SplitDraft(setOf("me", "a"))).problem("me", direct = true))
     }
+
+    /** Three parts typed that come three short of a hundred. */
+    private fun said(mode: SplitMode) =
+        three
+            .by(mode)
+            .type("a", "30.34")
+            .type("b", "33.33")
+            .type("c", "33.33")
 
     private fun state(split: SplitDraft) = EditorState("id", "me", "2026-09-20", split)
 

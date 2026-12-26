@@ -134,10 +134,41 @@ class SharedSplitEditorTest(
         press(R.string.sh_editor_custom)
         press(R.string.sh_editor_percent)
         share(self, "40")
-        summary(text(R.string.sh_editor_over, text(R.string.sh_editor_points, "15")))
+        share("ana", "70")
+        summary(text(R.string.sh_editor_over, text(R.string.sh_editor_points, "10")))
         button().assertIsNotEnabled()
         share("ana", "10")
         assertEquals(mapOf(self to 4_000L, "ana" to 1_000L, "luis" to 2_500L, "bea" to 2_500L), saved().shares)
+    }
+
+    @Test
+    fun `with one person there are two names, and what one does not pay is the other's`() {
+        val bought = movement(4_000L)
+        runBlocking { store.edit { it.withDirectPeople(mapOf("ana" to "Ana", "luis" to "Luis"), "Me") } }
+        rule.setContent {
+            CentsTheme {
+                val book by vm.book.collectAsStateWithLifecycle()
+                book?.let { SplitMovement(Meeting(it, bought, emptyMap()), null, vm, {}, {}) { open = false } }
+            }
+        }
+        press("Ana")
+        press(R.string.sh_editor_custom)
+        assertFalse("nobody else is asked about", shown("Luis"))
+        assertTrue(shown(text(R.string.sh_you)))
+        share("ana", "35")
+        rule.onNodeWithTag(shareTag(self)).assertTextEquals("5")
+        share(self, "10")
+        rule.onNodeWithTag(shareTag("ana")).assertTextEquals("30")
+        press(R.string.sh_editor_save_movement)
+        await { !open }
+        val shares =
+            book()
+                .spaces
+                .getValue(DIRECT_LEDGER_ID)
+                .expenses.values
+                .single()
+                .shares
+        assertEquals(mapOf(self to 1_000L, "ana" to 3_000L), shares)
     }
 
     @Test
@@ -146,7 +177,10 @@ class SharedSplitEditorTest(
         type("100")
         unfold(EDITOR_PEOPLE_TAG)
         press(R.string.sh_editor_custom)
-        share("ana", "22")
+        share(self, "26")
+        share("ana", "21")
+        share("luis", "25")
+        share("bea", "25")
         summary(text(R.string.sh_editor_missing, euros(300L)))
         press(R.string.sh_editor_give_rest)
         // Luis is a payer and a row too: the chip that takes the rest is the last one.
@@ -199,8 +233,9 @@ class SharedSplitEditorTest(
         share("ana", "12")
         restorer.emulateSavedInstanceStateRestore()
         rule.onNodeWithTag(EXPENSE_TITLE_TAG).assertTextEquals("Dinner")
+        unfold(EDITOR_PEOPLE_TAG)
         rule.onNodeWithTag(shareTag("ana")).assertTextEquals("12")
-        summary(text(R.string.sh_editor_missing, euros(1_800L)))
+        rule.onNodeWithTag(shareTag("luis")).assertTextEquals("36")
     }
 
     @Test

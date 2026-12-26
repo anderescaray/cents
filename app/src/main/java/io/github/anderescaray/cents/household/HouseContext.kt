@@ -108,8 +108,14 @@ internal fun HouseActions(
     submit: (HouseDraft) -> Unit,
 ) {
     var chosen by remember { mutableStateOf<HouseKind?>(null) }
-    sections.forEachIndexed { index, (label, actions) ->
-        CentsActionRow(stringResource(label), { chosen = actions.first() }, showSeparator = index != sections.lastIndex)
+    var more by remember { mutableStateOf(false) }
+    CentsActionRow(stringResource(R.string.sh_expense), { chosen = HouseKind.EXPENSE }, showSeparator = true)
+    CentsActionRow(stringResource(R.string.hh_deposit), { chosen = HouseKind.DEPOSIT }, showSeparator = true)
+    CentsActionRow(stringResource(R.string.sh_editor_more), { more = !more }, showSeparator = more)
+    if (more) {
+        sections.forEach { (label, actions) ->
+            CentsActionRow(stringResource(label), { chosen = actions.first() }, showSeparator = actions != potActions)
+        }
     }
     val kind = chosen ?: return
     val section = sections.first { kind in it.second }

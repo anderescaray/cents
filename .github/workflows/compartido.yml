@@ -17,9 +17,17 @@ jobs:
           distribution: temurin
           java-version: '25'
       - uses: gradle/actions/setup-gradle@v5
+      - run: sed -i 's|name="app_name">Cents<|name="app_name">Cents Preview<|' app/src/main/res/values/strings.xml
       - run: ./gradlew assembleDebug -PsharedPreview=true
       - uses: actions/upload-artifact@v4
         with:
           name: cents-compartido
           path: app/build/outputs/apk/debug/*.apk
       - run: ./gradlew testDebugUnitTest --tests '*.shared.*' --tests '*.household.*' spotlessCheck detekt --continue
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: checks
+          path: |
+            app/build/test-results/testDebugUnitTest/*.xml
+            app/build/reports/detekt/*.xml

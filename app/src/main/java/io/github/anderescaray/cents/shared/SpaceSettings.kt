@@ -21,6 +21,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.anderescaray.cents.R
+import io.github.anderescaray.cents.household.OpeningForm
 import io.github.anderescaray.cents.ui.components.ButtonStyle
 import io.github.anderescaray.cents.ui.components.CentsButton
 import io.github.anderescaray.cents.ui.components.CentsListRow
@@ -28,6 +29,7 @@ import io.github.anderescaray.cents.ui.components.CentsSwitch
 import io.github.anderescaray.cents.ui.components.screenMargin
 import io.github.anderescaray.cents.ui.notifications.notificationsAllowed
 import io.github.anderescaray.cents.ui.theme.CentsDimens
+import java.time.LocalDate
 
 /** What the space is, who is in it, how this phone shows it, and the ways out of it. */
 @Composable
@@ -44,7 +46,7 @@ internal fun SpaceSettings(
             if (space.admin && !space.direct) Identity(space, vm)
             People(space, book, vm)
             if (!space.direct) OnThisPhone(space, vm)
-            Organise(space, book, vm)
+            Organise(space, book, vm, close)
             if (space.linked) Alerts(space, vm)
             Endings(space, vm) { ending = it }
         }
@@ -110,14 +112,25 @@ private fun Organise(
     space: Space,
     book: SharedBook,
     vm: SharedViewModel,
+    close: () -> Unit,
 ) {
+    var opening by rememberSaveable { mutableStateOf(false) }
     var categories by rememberSaveable { mutableStateOf(false) }
     var recovery by rememberSaveable { mutableStateOf(false) }
     val export = rememberSpaceExport(space, vm)
     SheetSection(stringResource(R.string.sh_createflow_organise)) {
+        if (!space.isHouse && space.canOpenAccount) {
+            OpenRow(stringResource(R.string.sh_overview_add_account)) { opening = true }
+        }
         OpenRow(stringResource(R.string.categories_title)) { categories = true }
         if (space.linked) OpenRow(stringResource(R.string.sh_recovery)) { recovery = true }
         OpenRow(stringResource(R.string.sh_export), last = true, onClick = export)
+    }
+    if (opening) {
+        OpeningForm(LocalDate.now(), { opening = false }) { entry ->
+            close()
+            vm.change(space) { it.save(entry) }
+        }
     }
     if (categories) SpaceCategories(space, vm) { categories = false }
     if (recovery) RecoverySheet(vm, book) { recovery = false }

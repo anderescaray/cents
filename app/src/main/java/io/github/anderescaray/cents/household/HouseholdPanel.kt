@@ -62,10 +62,12 @@ internal fun HouseholdPanel(
                 val summary = remember(house, current) { house.ledger.summary(current.id) }
                 val scope = HouseContext(space, current, summary, selfId, today)
                 CentsListSection(header = current.name) {
-                    PotRows(summary)
                     HouseActions(scope, vm) { vm.submit(space, it) }
                 }
                 MemberRows(scope)
+                if (summary.pots.isNotEmpty()) {
+                    CentsListSection { PotRows(summary) }
+                }
                 ReportRows(space, YearMonth.from(today), current)
                 RecentRows(scope, vm)
                 SpaceRules(space, vm, joint = true)

@@ -162,10 +162,11 @@ private fun SpaceHeader(
     place: SpacePlace,
 ) {
     val pending = book.totals.inSpace(space.id)
+    val account = place.page(space) == SpacePage.ACCOUNT
     Column(verticalArrangement = Arrangement.spacedBy(CentsDimens.spacingM)) {
         SpacePeople(space, book, vm, unreachable)
         // Nothing has happened yet, and saying it is all settled would suggest otherwise.
-        if (space.expenses.isNotEmpty()) {
+        if (!account && space.expenses.isNotEmpty()) {
             PendingSummary(pending, Modifier.screenMargin()) { place.turn(space, SpacePage.BALANCES) }
             SpaceSoFar(space, book.selfId)
         }

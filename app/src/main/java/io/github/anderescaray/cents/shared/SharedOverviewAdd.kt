@@ -31,7 +31,7 @@ internal fun AddSheet(
                         actions.joint(HouseKind.DEPOSIT)
                     }
                 }
-                if (space.canOpenAccount) {
+                if (space.isHouse && space.canOpenAccount) {
                     AddRow(R.string.sh_overview_add_account, null, R.drawable.ic_shared_home) {
                         actions.joint(HouseKind.OPEN)
                     }

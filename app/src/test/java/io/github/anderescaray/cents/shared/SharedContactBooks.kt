@@ -119,10 +119,14 @@ internal class SharedContactBooks(
             val current by vm.book.collectAsStateWithLifecycle()
             CompositionLocalProvider(LocalHideAmounts provides hidden) {
                 CentsTheme {
-                    Column(Modifier.verticalScroll(rememberScrollState())) { current?.let { content(it) } }
+                    Column(Modifier.verticalScroll(rememberScrollState())) {
+                        current?.let {
+                            content(it)
+                            SideEffect { drawn = true }
+                        }
+                    }
                 }
             }
-            SideEffect { drawn = current != null }
         }
         rule.waitUntil { drawn }
         rule.waitForIdle()

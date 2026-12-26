@@ -3,6 +3,7 @@ package io.github.anderescaray.cents.shared
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -10,6 +11,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTouchInput
 import io.github.anderescaray.cents.R
 import io.github.anderescaray.cents.household.HouseEntry
 import io.github.anderescaray.cents.household.HouseKind
@@ -138,6 +140,78 @@ class SharedOverviewTest(
                 .book()
                 .peopleLines()
                 .map { it.contact.name },
+        )
+    }
+
+    private fun people(vararg names: String) {
+        runBlocking { rig.data.store.edit { it.withDirectPeople(names.associateBy { it.lowercase() }, "Ander") } }
+        rig.show()
+        rig.tap(rig.text(R.string.sh_people))
+        rig.tap(rig.text(R.string.sh_contacts_order))
+    }
+
+    private fun grip(name: String) =
+        composeRule.onNodeWithContentDescription("${rig.text(R.string.sh_overview_reorder)}, $name")
+
+    private fun middle(name: String) =
+        grip(name)
+            .fetchSemanticsNode()
+            .boundsInRoot.center.y
+
+    /** Drags [name] as a finger does, bit by bit, until it is where [other] is. */
+    private fun drag(
+        name: String,
+        other: String,
+    ) {
+        val way = middle(other) - middle(name)
+        grip(name).performTouchInput {
+            down(center)
+            repeat(20) { moveBy(Offset(0f, way / 20)) }
+            up()
+        }
+        composeRule.waitForIdle()
+    }
+
+    private fun kept() =
+        rig.data
+            .book()
+            .peopleLines()
+            .map { it.contact.name }
+
+    @Test
+    fun `a person dragged far lands where the finger let go`() {
+        people("Ana", "Bea", "Cris", "Dani", "Eva", "Fran")
+        drag("Ana", "Eva")
+        assertEquals(listOf("Bea", "Cris", "Dani", "Eva", "Ana", "Fran"), kept())
+    }
+
+    @Test
+    fun `a second drag keeps what the first one did`() {
+        people("Ana", "Bea", "Cris", "Dani")
+        // Held and let go in its place, which moves nothing.
+        drag("Dani", "Dani")
+        drag("Bea", "Ana")
+        drag("Dani", "Cris")
+        assertEquals(listOf("Bea", "Ana", "Dani", "Cris"), kept())
+    }
+
+    @Test
+    fun `a pinned space and the others are put in order apart`() {
+        rig.data.add(
+            trip().copy(id = "a", name = "Alps", local = LocalState(favorite = true)),
+            trip().copy(id = "b", name = "Berlin"),
+            trip().copy(id = "c", name = "Cairo"),
+        )
+        rig.show()
+        rig.tap(rig.text(R.string.sh_overview_reorder))
+        drag("Cairo", "Alps")
+        assertEquals(
+            listOf("Alps", "Cairo", "Berlin"),
+            rig.data
+                .book()
+                .spaceList()
+                .active
+                .map { it.name },
         )
     }
 

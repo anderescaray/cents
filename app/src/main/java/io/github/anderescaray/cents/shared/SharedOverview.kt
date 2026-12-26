@@ -147,7 +147,7 @@ private fun LazyListScope.organising(
         }
     }
     if (spaces.active.size > 1) {
-        item("order") { Column(modifier) { OrderChips(spaces.active, book.settings.byActivity, vm) } }
+        item("order") { Column(modifier) { OrderChips(spaces, book.settings.byActivity, vm) } }
     }
     if (spaces.all.any { it.linked }) {
         item("recovery") { Column(modifier.screenMargin()) { RecoveryChip(vm, book) } }

@@ -35,4 +35,6 @@
     <string name="sh_overview_add_own">Movement of my own</string>
     <string name="sh_overview_move_up">Move up</string>
     <string name="sh_overview_move_down">Move down</string>
+    <string name="sh_overview_order_spaces">Order spaces</string>
+    <string name="sh_overview_order_done">Done</string>
 </resources>

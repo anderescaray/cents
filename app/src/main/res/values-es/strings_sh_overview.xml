@@ -35,4 +35,6 @@
     <string name="sh_overview_add_own">Movimiento personal</string>
     <string name="sh_overview_move_up">Subir</string>
     <string name="sh_overview_move_down">Bajar</string>
+    <string name="sh_overview_order_spaces">Ordenar espacios</string>
+    <string name="sh_overview_order_done">Listo</string>
 </resources>

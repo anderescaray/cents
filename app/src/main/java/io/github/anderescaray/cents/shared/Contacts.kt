@@ -14,6 +14,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -82,18 +83,24 @@ private fun People(
     val shown = remember(lines, query, filter) { lines.narrowed(query, filter) }
     Column(verticalArrangement = Arrangement.spacedBy(CentsDimens.sectionSpacing)) {
         Column(verticalArrangement = Arrangement.spacedBy(CentsDimens.spacingS)) {
-            CentsSearchField(
-                query,
-                { query = it },
-                stringResource(R.string.sh_contacts_search),
+            Row(
                 Modifier.screenMargin(),
-            )
+                horizontalArrangement = Arrangement.spacedBy(CentsDimens.spacingS),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                CentsSearchField(
+                    query,
+                    { query = it },
+                    stringResource(R.string.sh_contacts_search),
+                    Modifier.weight(1f),
+                )
+                if (lines.size > 1) PeopleOrderButton(lines, vm)
+            }
             // Scrolls from edge to edge, and rests on the margin like everything else.
             Row(
                 Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = CentsDimens.screenMargin),
                 horizontalArrangement = Arrangement.spacedBy(CentsDimens.spacingS),
             ) {
-                if (lines.size > 1) PeopleOrderChip(lines, vm)
                 PeopleFilter.entries.forEach {
                     CentsChip(stringResource(it.label), { filter = it }, selected = filter == it)
                 }

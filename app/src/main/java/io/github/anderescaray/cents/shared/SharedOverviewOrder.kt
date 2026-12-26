@@ -5,26 +5,17 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.CustomAccessibilityAction
-import androidx.compose.ui.semantics.customActions
-import androidx.compose.ui.semantics.semantics
 import io.github.anderescaray.cents.R
-import io.github.anderescaray.cents.ui.components.ButtonStyle
 import io.github.anderescaray.cents.ui.components.CentsActionSheet
-import io.github.anderescaray.cents.ui.components.CentsButton
 import io.github.anderescaray.cents.ui.components.CentsChip
-import io.github.anderescaray.cents.ui.components.CentsListRow
 import io.github.anderescaray.cents.ui.components.CentsSheetAction
-import io.github.anderescaray.cents.ui.components.ReorderState
 import io.github.anderescaray.cents.ui.components.RoundIconButton
-import io.github.anderescaray.cents.ui.components.reorderHandle
-import io.github.anderescaray.cents.ui.components.reorderableRow
 import io.github.anderescaray.cents.ui.components.screenMargin
 import io.github.anderescaray.cents.ui.theme.CentsDimens
 
@@ -59,7 +50,7 @@ internal data class SpaceList(
 /** How the list is ordered, and the sheet that moves its spaces about when that is by hand. */
 @Composable
 internal fun OrderChips(
-    spaces: List<Space>,
+    spaces: SpaceList,
     byActivity: Boolean,
     vm: SharedViewModel,
 ) {
@@ -87,76 +78,38 @@ internal fun OrderChips(
         }
     }
     if (ordering) {
-        OrderSheet(spaces.map { Movable(it.id, it.name) { it.Mark() } }, { ids ->
+        fun movable(list: List<Space>) = list.map { Movable(it.id, it.name) { it.Mark() } }
+        // The pinned ones always go first, so nothing can be dragged over that line.
+        val groups =
+            if (spaces.pinned.isEmpty() || spaces.others.isEmpty()) {
+                listOf(MovableGroup(null, movable(spaces.active)))
+            } else {
+                listOf(
+                    MovableGroup(R.string.sh_overview_pinned, movable(spaces.pinned)),
+                    MovableGroup(R.string.sh_overview_others, movable(spaces.others)),
+                )
+            }
+        OrderSheet(stringResource(R.string.sh_overview_order_spaces), groups, { ids ->
             // The archived ones keep their place, for when they come back.
             vm.configure { it.copy(order = ids + (it.order - ids.toSet())) }
         }) { ordering = false }
     }
 }
 
-/** The chip that opens the people to be moved about. */
+/** Opens the people to be put in order. Beside the search and not among the filters, which it is not. */
 @Composable
-internal fun PeopleOrderChip(
+internal fun PeopleOrderButton(
     lines: List<PersonLine>,
     vm: SharedViewModel,
 ) {
-    var ordering by remember { mutableStateOf(false) }
-    CentsChip(
-        stringResource(R.string.sh_contacts_order),
-        { ordering = true },
-        iconRes = R.drawable.ic_reorder_handle,
-    )
+    var ordering by rememberSaveable { mutableStateOf(false) }
+    val title = stringResource(R.string.sh_contacts_order)
+    RoundIconButton(R.drawable.ic_shared_order, title, { ordering = true })
     if (ordering) {
         val people = lines.map { (who) -> Movable(who.id, who.name) { PersonBadge(who.name, who.id) } }
-        OrderSheet(people, { ids -> vm.configure { it.copy(people = ids) } }) { ordering = false }
-    }
-}
-
-/** Something that can be put in another place of its list. */
-private class Movable(
-    val id: String,
-    val name: String,
-    val mark: @Composable () -> Unit,
-)
-
-@Composable
-private fun OrderSheet(
-    items: List<Movable>,
-    save: (List<String>) -> Unit,
-    close: () -> Unit,
-) {
-    val state = remember { ReorderState() }
-    val move = { from: Int, to: Int -> save(items.map { it.id }.toMutableList().apply { add(to, removeAt(from)) }) }
-    val up = stringResource(R.string.sh_overview_move_up)
-    val down = stringResource(R.string.sh_overview_move_down)
-    Form(stringResource(R.string.sh_overview_reorder), close) {
-        items.forEachIndexed { index, item ->
-            // Dragging is not for everybody, so a screen reader is offered the two steps instead.
-            val steps =
-                listOfNotNull(
-                    CustomAccessibilityAction(up) { move(index, index - 1).let { true } }.takeIf { index > 0 },
-                    CustomAccessibilityAction(down) { move(index, index + 1).let { true } }
-                        .takeIf { index < items.lastIndex },
-                )
-            key(item.id) {
-                CentsListRow(
-                    title = item.name,
-                    modifier = Modifier.reorderableRow(state, index, items.size),
-                    leading = item.mark,
-                    trailing = {
-                        RoundIconButton(
-                            R.drawable.ic_reorder_handle,
-                            "${stringResource(R.string.sh_overview_reorder)}, ${item.name}",
-                            {},
-                            Modifier
-                                .reorderHandle(state, index, items.size, move)
-                                .semantics { customActions = steps },
-                        )
-                    },
-                )
-            }
+        OrderSheet(title, listOf(MovableGroup(null, people)), { ids -> vm.configure { it.copy(people = ids) } }) {
+            ordering = false
         }
-        CentsButton(stringResource(R.string.sh_close), close, style = ButtonStyle.TINTED)
     }
 }
 

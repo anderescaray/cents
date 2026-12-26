@@ -23,34 +23,29 @@ Then read these, in this order, before writing any code:
 3. **§2 to §4 below**, then the backlog,
    [`docs/next-improvements.md`](docs/next-improvements.md), when choosing what to build.
 
-## 2. Where things stand (2026-12-22)
+## 2. Where things stand (2026-12-26)
 
-- **`main`** is at Room v15, with the investments rebuilt (#167). PRD phases 1 to 5 are built, and
-  phase 6 as far as it is wanted. What the app does is in [`README.md`](README.md#what-it-does).
-- **Shared finances are built on `feat/shared-finances`, draft PR #180, and not merged** (D41, Room
-  v16 and v17): split categories, savings pots, group limits, shared spaces, joint accounts with
-  capture, read-only personal sharing, and the encrypted service behind them. The map of the code is
-  in [`docs/shared-finances.md`](docs/shared-finances.md#where-it-is-built).
-- **It has never run on a phone.** The JVM tests pass, six of them with two and three installs
-  against a local Supabase; no hosted project exists yet, and Keystore, the camera, notifications
-  and background work have only been compiled.
+- **`main`** is at Room v17. PRD phases 1 to 5 are built, and phase 6 as far as it is wanted. What
+  the app does is in [`README.md`](README.md#what-it-does).
+- **Shared finances are merged** (#180, D41), and #187 rebuilt their screens with the owner trying
+  them on the phone. The map of the code is in
+  [`docs/shared-finances.md`](docs/shared-finances.md#where-it-is-built).
+- **Sharing between two phones has not been tried**, nor scanning an invitation or a joint account
+  captured from the bank on a real phone.
+- **The owner's phone has this code** (#187 and #186), installed on 2026-12-26 with its data intact.
 
 ## 3. Next, in order
 
-1. **Try #180 on two phones** with the free project: sections S1 to S8 of
-   [`docs/device-check.md`](docs/device-check.md). Fix what turns up, then take the PR out of draft.
+1. **Try sharing on two phones**: sections S1 to S8 of [`docs/device-check.md`](docs/device-check.md).
 2. **A variable bill knows who it is paid to** (D39), backlog item 22, on **Room v18**.
-3. **Whatever the owner finds on the phone** (`FEEDBACK.md`).
-4. **Regenerate the Baseline Profile** (`docs/testing.md`): Home, the movements list, the category
-   sheet, the navigation and the investments have changed since it was recorded.
-5. **Then, from the backlog's *Requested, not yet placed*:** the savings card on Reports, deleting
+3. **Regenerate the Baseline Profile** (`docs/testing.md`): Home, the movements list, the category
+   sheet, the navigation, Shared and the investments have changed since it was recorded.
+4. **Then, from the backlog's *Requested, not yet placed*:** the savings card on Reports, deleting
    one Drive backup, resizable Reports cards.
 
 ## 4. Waiting on the owner
 
-- **The Supabase project**, which only they can create: [`docs/supabase.md`](docs/supabase.md), about
-  ten minutes. No key goes through a chat.
-- **Two phones for S1 to S8**, and then the decision to merge #180 and close #173 to #178.
+- **Two phones for S1 to S8**, and then closing #173 to #178.
 - **Checks on the phone from before:** H5, H7, H8, C1, R3, G1, G2 and X2 for items 15 to 19, A4 and
   M2 for items 13 and 14 (`docs/device-check.md`), and the steps in #163, #164 and #167.
 - **One reading to confirm, on #163:** Reports has no filters button, so the button placed beside

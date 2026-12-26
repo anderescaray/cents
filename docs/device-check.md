@@ -628,7 +628,7 @@ invented. **A** makes the space and **B** joins it.
 
 ### S1 · Invite
 
-On A: Wallet › Shared › **+**, make a space, *Manage* › *Invite*. On B, scan the QR from Shared ›
+On A: Wallet › Shared › **+**, make a space, *Invite*. On B, scan the QR from Shared ›
 **+** › *Join*, or open the link. Both show two people. Tap *Revoke*, and the old code is
 refused.
 

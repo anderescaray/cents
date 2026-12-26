@@ -172,17 +172,20 @@ class SharedOverviewTest(
         composeRule.waitForIdle()
     }
 
-    private fun kept() =
-        rig.data
-            .book()
-            .peopleLines()
-            .map { it.contact.name }
+    /** What is written, which comes a moment after it is let go. */
+    private fun kept(vararg names: String) =
+        composeRule.waitUntil("${names.toList()} is kept", 5_000L) {
+            rig.data
+                .book()
+                .peopleLines()
+                .map { it.contact.name } == names.toList()
+        }
 
     @Test
     fun `a person dragged far lands where the finger let go`() {
         people("Ana", "Bea", "Cris", "Dani", "Eva", "Fran")
         drag("Ana", "Eva")
-        assertEquals(listOf("Bea", "Cris", "Dani", "Eva", "Ana", "Fran"), kept())
+        kept("Bea", "Cris", "Dani", "Eva", "Ana", "Fran")
     }
 
     @Test
@@ -192,7 +195,7 @@ class SharedOverviewTest(
         drag("Dani", "Dani")
         drag("Bea", "Ana")
         drag("Dani", "Cris")
-        assertEquals(listOf("Bea", "Ana", "Dani", "Cris"), kept())
+        kept("Bea", "Ana", "Dani", "Cris")
     }
 
     @Test
@@ -205,14 +208,14 @@ class SharedOverviewTest(
         rig.show()
         rig.tap(rig.text(R.string.sh_overview_reorder))
         drag("Cairo", "Alps")
-        assertEquals(
-            listOf("Alps", "Cairo", "Berlin"),
-            rig.data
-                .book()
-                .spaceList()
-                .active
-                .map { it.name },
-        )
+        composeRule.waitUntil("Cairo goes before Berlin and after Alps", 5_000L) {
+            val order =
+                rig.data
+                    .book()
+                    .spaceList()
+                    .active
+            order.map { it.name } == listOf("Alps", "Cairo", "Berlin")
+        }
     }
 
     @Test

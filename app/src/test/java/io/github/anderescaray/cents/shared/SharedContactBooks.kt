@@ -5,6 +5,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.hasSetTextAction
@@ -113,6 +114,7 @@ internal class SharedContactBooks(
         hidden: Boolean = false,
         content: @Composable (SharedBook) -> Unit,
     ) {
+        var drawn = false
         rule.setContent {
             val current by vm.book.collectAsStateWithLifecycle()
             CompositionLocalProvider(LocalHideAmounts provides hidden) {
@@ -120,8 +122,9 @@ internal class SharedContactBooks(
                     Column(Modifier.verticalScroll(rememberScrollState())) { current?.let { content(it) } }
                 }
             }
+            SideEffect { drawn = current != null }
         }
-        rule.waitUntil { vm.book.value != null }
+        rule.waitUntil { drawn }
         rule.waitForIdle()
     }
 

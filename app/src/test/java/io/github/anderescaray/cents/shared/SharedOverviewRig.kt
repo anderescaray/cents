@@ -24,6 +24,8 @@ internal class SharedOverviewRig(
     val data = SharedOnboardingRig()
     var movements = 0
         private set
+    var activations = 0
+        private set
 
     fun show(request: SharedRequest? = null) = show { request }
 
@@ -33,7 +35,7 @@ internal class SharedOverviewRig(
             CompositionLocalProvider(LocalSharingNavigation provides nav) {
                 CentsTheme {
                     val book by data.vm.book.collectAsStateWithLifecycle()
-                    SharedContent(book, data.vm, {}, {}, request())
+                    SharedContent(book, data.vm, { activations++ }, {}, request())
                 }
             }
         }

@@ -17,6 +17,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
 import io.github.anderescaray.cents.R
 import io.github.anderescaray.cents.household.HouseEntry
@@ -295,6 +296,33 @@ class SharedOverviewTest(
         assertEquals(0, rig.shown(rig.text(R.string.sh_overview_add_debt)))
         rig.tap(rig.text(R.string.action_cancel))
         assertEquals(0, rig.shown(rig.text(R.string.sh_overview_add_own)))
+    }
+
+    @Test
+    fun `the first space moves Shared to the tabs, also when somebody was added before`() {
+        runBlocking { rig.data.store.edit { it.withDirectPeople(mapOf("ana" to "Ana"), "Ander") } }
+        makeOslo()
+        assertEquals(1, rig.activations)
+    }
+
+    @Test
+    fun `a second space moves nothing`() {
+        rig.data.add(trip())
+        makeOslo()
+        assertEquals(0, rig.activations)
+    }
+
+    private fun makeOslo() {
+        rig.show(SharedRequest(code = ""))
+        rig.tap(rig.text(R.string.sh_createflow_trip))
+        composeRule.onAllNodes(hasSetTextAction())[0].performTextInput("Oslo")
+        composeRule.onAllNodes(hasSetTextAction())[1].performTextReplacement("Ander")
+        composeRule.onNodeWithText(rig.text(R.string.sh_createflow_create)).performClick()
+        composeRule.waitUntil(5_000) {
+            val spaces = runBlocking { rig.data.store.load() }.spaces.values
+            spaces.any { it.name == "Oslo" }
+        }
+        composeRule.waitForIdle()
     }
 
     @Test

@@ -93,7 +93,7 @@ internal fun SharedContent(
         CreateForm(vm, book, at.code, { at.creating = false }, {
             at.creating = false
             at.space = it
-            if (book.spaces.isEmpty()) onActivated()
+            if (book.spaces.values.none { space -> !space.direct }) onActivated()
         }, joining = at.joining)
     }
     Adding(book, space, at, vm) { space?.let { place.turn(it, SpacePage.ACCOUNT) } }

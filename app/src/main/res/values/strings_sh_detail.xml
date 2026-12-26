@@ -5,9 +5,8 @@
     <string name="sh_detail_have_paid">You have paid</string>
     <string name="sh_detail_your_share">Your share</string>
     <string name="sh_detail_alone_title">Start with the people</string>
-    <string name="sh_detail_alone">Add who you share expenses with. A name is enough: they do not need the app.</string>
+    <string name="sh_detail_alone">A name is enough.</string>
     <string name="sh_detail_empty_title">No expenses yet</string>
-    <string name="sh_detail_empty">Add the first one, and here you will see who paid what and who owes whom.</string>
     <string name="sh_detail_recurring">Recurring · %1$d</string>
     <string name="sh_detail_recurring_title">Recurring</string>
     <string name="sh_detail_search">Search</string>
@@ -73,5 +72,4 @@
     <string name="sh_detail_unlink">Unlink from my movement</string>
     <string name="sh_detail_unlink_note">The expense and your movement both stay as they are. They just stop being the same thing.</string>
     <string name="sh_detail_link">Link to a movement of mine</string>
-    <string name="sh_detail_link_note">These movements in your accounts look like this expense. Linking one counts it once, and nobody else sees it.</string>
 </resources>

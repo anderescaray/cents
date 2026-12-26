@@ -44,7 +44,7 @@ internal fun ReminderSheet(
     val text =
         edited ?: stringResource(R.string.sh_payments_reminder, space.members[due.other].orEmpty(), amount, space.name)
     PanelSheet(stringResource(R.string.sh_payments_remind_title), close, dirty = edited != null) {
-        CentsListSection(footer = stringResource(R.string.sh_payments_remind_note)) {
+        CentsListSection {
             if (shown) {
                 CentsTextField(
                     text,

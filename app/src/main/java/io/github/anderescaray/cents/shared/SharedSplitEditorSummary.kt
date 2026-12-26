@@ -33,9 +33,6 @@ import io.github.anderescaray.cents.ui.util.AmountEntry
 
 internal const val EDITOR_SUMMARY_TAG = "sharedEditorSummary"
 
-/** The explanation scrolls rather than push the form out of a small screen. */
-private val EXPLANATION = 132.dp
-
 /**
  * What saving does to the owner, or what is missing before it can be saved, over the button.
  * [expense] is null while something is missing, and [problem] says what.
@@ -46,10 +43,9 @@ internal fun EditorFooter(
     problem: SplitProblem?,
     people: Map<String, String>,
     self: String,
-    books: BooksNote,
+    repeats: Boolean,
     save: @Composable () -> Unit,
 ) {
-    var explained by rememberSaveable { mutableStateOf(false) }
     if (problem != null || expense == null) {
         Text(
             reason(problem ?: SplitProblem.NoTotal, people, self),
@@ -58,26 +54,10 @@ internal fun EditorFooter(
             color = CentsTheme.colors.secondaryLabel,
         )
     } else {
-        Column {
-            Summary(expense, self, books == BooksNote.REPEATS)
-            Text(
-                stringResource(if (explained) R.string.sh_editor_books_hide else R.string.sh_editor_books),
-                Modifier.tappable({ explained = !explained }),
-                style = CentsTheme.typography.footnote,
-                color = CentsTheme.colors.accentText,
-            )
-            Expanding(explained) {
-                Column(Modifier.heightIn(max = EXPLANATION).verticalScroll(rememberScrollState())) {
-                    Note(accountsNote(expense, self, books))
-                }
-            }
-        }
+        Summary(expense, self, repeats)
     }
     save()
 }
-
-/** What the owner's own books make of it. */
-internal enum class BooksNote { BOOKED, NOT_BOOKED, REPEATS }
 
 @Composable
 private fun Summary(
@@ -123,41 +103,6 @@ private fun changeWords(change: Long): String =
         change < 0L -> stringResource(R.string.sh_editor_owe, displayEuros(-change))
         else -> stringResource(R.string.sh_editor_no_effect)
     }
-
-/** What the summary means for the owner's own books, which is not what stands between people. */
-@Composable
-private fun accountsNote(
-    expense: SharedExpense,
-    self: String,
-    books: BooksNote,
-): String {
-    val change = expense.effectOn(self).change
-    return when {
-        change == 0L -> {
-            stringResource(R.string.sh_editor_books_none)
-        }
-
-        expense.refund -> {
-            stringResource(R.string.sh_editor_books_refund)
-        }
-
-        change < 0L -> {
-            stringResource(R.string.sh_editor_books_owe, displayEuros(-change))
-        }
-
-        books == BooksNote.BOOKED -> {
-            stringResource(
-                R.string.sh_editor_books_paid,
-                displayEuros(expense.cents),
-                displayEuros(expense.shares[self] ?: 0L),
-            )
-        }
-
-        else -> {
-            stringResource(R.string.sh_editor_books_not)
-        }
-    }
-}
 
 /** Why it cannot be saved, said as what to do about it. */
 @Composable

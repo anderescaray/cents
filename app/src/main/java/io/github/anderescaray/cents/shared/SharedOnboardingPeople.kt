@@ -78,7 +78,6 @@ internal fun AddByName(
             enabled = name.isNotBlank() && !busy,
         )
     }
-    Note(stringResource(R.string.sh_createflow_add_note), Modifier.screenMargin())
     data?.let { KnownPeople(space, it, vm) }
 }
 

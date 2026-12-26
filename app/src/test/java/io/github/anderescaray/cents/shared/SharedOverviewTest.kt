@@ -4,6 +4,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
 import io.github.anderescaray.cents.R
 import io.github.anderescaray.cents.household.HouseEntry
 import io.github.anderescaray.cents.household.HouseKind
@@ -97,7 +101,7 @@ class SharedOverviewTest(
             }
         }
         rig.show()
-        rig.await(rig.text(R.string.sh_overview_only_people))
+        rig.await(rig.text(R.string.sh_overview_only_people_title))
         assertTrue(rig.shown(rig.euros(20)) > 0)
         assertEquals(0, rig.shown(rig.text(R.string.sh_overview_welcome)))
     }
@@ -190,6 +194,54 @@ class SharedOverviewTest(
         rig.await(rig.text(R.string.sh_overview_add_split, "Home"))
         assertTrue(rig.shown(rig.text(R.string.sh_overview_add_split_note)) > 0)
     }
+
+    @Test
+    fun `what was spent from the joint account needs an amount and a name, and no category`() {
+        rig.data.add(house())
+        rig.show(SharedRequest(space = "home", add = true))
+        rig.tap(rig.text(R.string.sh_core_joint_expense))
+        composeRule.onNodeWithTag(EXPENSE_AMOUNT_TAG).performTextInput("25")
+        rig.await(rig.text(R.string.sh_editor_no_title))
+        composeRule.onNodeWithTag(EXPENSE_TITLE_TAG).performTextInput("Bread")
+        composeRule.onNodeWithText(rig.text(R.string.sh_save)).performClick()
+        composeRule.waitUntil(5_000L) { home().household.entries.any { it.name == "Bread" } }
+        assertEquals(81_500L, home().household.balanceCents)
+        assertEquals(
+            "",
+            home()
+                .household.entries
+                .single { it.name == "Bread" }
+                .category,
+        )
+        assertEquals("what is owed is another matter", -4_200L, home().balances()[self])
+    }
+
+    @Test
+    fun `putting money in raises the joint account and owes nobody anything`() {
+        rig.data.add(house())
+        rig.show(SharedRequest(space = "home", add = true))
+        rig.tap(rig.text(R.string.sh_as_deposit))
+        composeRule.onNodeWithTag(EXPENSE_AMOUNT_TAG).performTextInput("60")
+        composeRule.onNodeWithText(rig.text(R.string.sh_save)).performClick()
+        composeRule.waitUntil(5_000L) { home().household.balanceCents == 90_000L }
+        assertEquals(-4_200L, home().balances()[self])
+    }
+
+    @Test
+    fun `somebody in the breakdown opens as themselves`() {
+        runBlocking {
+            rig.data.store.edit { it.withDirectPeople(mapOf("ana" to "Ana"), "Ander") }
+            rig.data.store.update(DIRECT_LEDGER_ID) {
+                it.save(SharedExpense("d", "Taxi", 2_000, "ana", mapOf(self to 2_000L), date = "2026-09-10"))
+            }
+        }
+        rig.show()
+        rig.tap(rig.euros(20))
+        rig.tap(rig.text(R.string.sh_overview_with, "Ana"))
+        rig.await(rig.text(R.string.sh_contacts_individual))
+    }
+
+    private fun home() = runBlocking { rig.data.store.load() }.spaces.getValue("home")
 
     companion object {
         @JvmStatic

@@ -8,6 +8,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.anderescaray.cents.R
@@ -36,7 +38,7 @@ private data class JointDraft(
     fun missing(kind: HouseKind): Int? =
         when {
             cents <= 0L -> R.string.sh_editor_no_total
-            kind == HouseKind.EXPENSE && category.isBlank() -> R.string.sh_movement_needs_category
+            kind == HouseKind.EXPENSE && name.isBlank() -> R.string.sh_editor_no_title
             else -> null
         }
 
@@ -156,7 +158,9 @@ private fun JointDetails(
     edit: (JointDraft) -> Unit,
 ) = Column {
     if (kind == HouseKind.EXPENSE) {
-        CentsTextField(draft.name, { edit(draft.copy(name = it)) }, stringResource(R.string.sh_title))
+        CentsTextField(draft.name, {
+            edit(draft.copy(name = it))
+        }, stringResource(R.string.sh_editor_concept), Modifier.testTag(EXPENSE_TITLE_TAG))
         RowLine(Inset)
         CategoryRow(space, draft.category) { edit(draft.copy(category = it)) }
     }

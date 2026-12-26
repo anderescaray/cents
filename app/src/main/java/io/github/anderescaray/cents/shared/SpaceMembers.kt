@@ -49,15 +49,11 @@ internal fun MembersSheet(
         if (!space.direct) {
             AddByName(space, vm)
             when {
-                !vm.configured -> {
-                    Explanation(stringResource(R.string.sh_createflow_local))
-                }
-
-                space.local.lost -> {
+                space.local.lost && vm.configured -> {
                     Explanation(stringResource(R.string.sh_sync_lost))
                 }
 
-                else -> {
+                vm.configured -> {
                     InviteRow({ IconBadge(R.drawable.ic_plus, CentsTheme.colors.accent) }) { inviting = true }
                 }
             }

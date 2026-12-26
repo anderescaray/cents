@@ -52,15 +52,15 @@ internal fun MovementMenu(
         MovementHeader(meeting)
         Column {
             if (meeting.paying) {
-                Way(R.drawable.ic_shared_split, R.string.sh_movement_split, R.string.sh_movement_split_note) {
+                Way(R.drawable.ic_shared_split, R.string.sh_movement_split) {
                     // Outside a space is always possible, so any space at all makes it a choice.
                     go(if (meeting.spaces.isEmpty()) MovementStep.Split(null) else MovementStep.Where)
                 }
-                Way(R.drawable.ic_shared_pay, R.string.sh_movement_gave, R.string.sh_movement_gave_note) {
+                Way(R.drawable.ic_shared_pay, R.string.sh_movement_gave) {
                     go(MovementStep.People)
                 }
             } else {
-                Way(R.drawable.ic_shared_collect, R.string.sh_movement_received, R.string.sh_movement_received_note) {
+                Way(R.drawable.ic_shared_collect, R.string.sh_movement_received) {
                     go(MovementStep.People)
                 }
             }
@@ -68,7 +68,7 @@ internal fun MovementMenu(
             Way(
                 R.drawable.ic_shared_link,
                 R.string.sh_movement_existing,
-                if (none) R.string.sh_movement_existing_none else R.string.sh_movement_existing_note,
+                R.string.sh_movement_existing_none.takeIf { none },
                 separator = false,
                 onClick = if (none) null else ({ go(MovementStep.Existing) }),
             )
@@ -102,12 +102,12 @@ internal fun HouseKind.label(): Int =
 internal fun Way(
     icon: Int,
     title: Int,
-    note: Int,
+    note: Int? = null,
     separator: Boolean = true,
     onClick: (() -> Unit)?,
 ) = SharedRow(
     title = stringResource(title),
-    subtitle = stringResource(note),
+    subtitle = note?.let { stringResource(it) },
     leading = { IconBadge(icon, if (onClick == null) CentsTheme.colors.inactiveIcon else CentsTheme.colors.accent) },
     showChevron = onClick != null,
     showSeparator = separator,
@@ -139,7 +139,6 @@ internal fun SplitWhere(
             }
             SharedRow(
                 title = stringResource(R.string.sh_editor_individual),
-                subtitle = stringResource(R.string.sh_movement_individual_note),
                 leading = { IconBadge(R.drawable.ic_shared_person, CentsTheme.colors.accent) },
                 showChevron = true,
                 showSeparator = false,

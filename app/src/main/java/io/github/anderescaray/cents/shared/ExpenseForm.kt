@@ -70,7 +70,7 @@ internal fun ExpenseForm(
         changed = typed != first,
         close = close,
         footer = {
-            EditorFooter(now.expense(previous, self), problem, space.members, self, editor.booksNote) {
+            EditorFooter(now.expense(previous, self), problem, space.members, self, now.repeats != null) {
                 CentsButton(
                     stringResource(if (movement == null) R.string.sh_editor_save else R.string.sh_editor_save_movement),
                     { save(editor.draft(someone)) },
@@ -188,13 +188,6 @@ private class Editor(
     /** A new expense the owner paid is the only one with a movement of theirs still to be found. */
     private val books = fresh && !fixed && now.payer == self && !now.refund && now.repeats == null
 
-    val booksNote =
-        when {
-            now.repeats != null -> BooksNote.REPEATS
-            fixed || (books && now.booking != Booking.None) -> BooksNote.BOOKED
-            else -> BooksNote.NOT_BOOKED
-        }
-
     /** The owner first, because whether they are in it is the first thing to settle. */
     private val people: Map<String, String> =
         space.members
@@ -221,13 +214,51 @@ private class Editor(
         }
         Concept()
         if (!fixed) Payer()
-        Between()
+        ForWhom()
         Affected()
-        EditorDetails(space, now, fixed, fresh, edit)
-        if (books) {
-            Box(Inset) {
-                BookingPicker(vm, now.total, paying = true, now.day, now.booking, withCategory = true) {
-                    edit { booked(it) }
+        More()
+    }
+
+    /** Everybody, equally, unless it is told otherwise. Outside a space somebody has to be chosen. */
+    @Composable
+    private fun ForWhom() {
+        var open by rememberSaveable { mutableStateOf(false) }
+        if (space.direct) {
+            Column(verticalArrangement = Arrangement.spacedBy(CentsDimens.spacingS)) {
+                PartTitle(stringResource(R.string.sh_editor_between), Inset)
+                Between()
+            }
+            return
+        }
+        // What is wrong with it is never out of sight.
+        val wrong = now.total > 0L && now.split.problem(now.total) != null
+        Folded(
+            stringResource(R.string.sh_editor_for),
+            forWhom(people, self, now.split),
+            open || wrong,
+            EDITOR_PEOPLE_TAG,
+            { open = !(open || wrong) },
+        ) { Between() }
+    }
+
+    @Composable
+    private fun More() {
+        var open by rememberSaveable { mutableStateOf(false) }
+        Folded(
+            stringResource(R.string.sh_editor_more),
+            otherwise(now, categories = !space.direct, books),
+            open,
+            EDITOR_MORE_TAG,
+            { open = !open },
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(CentsDimens.spacingL)) {
+                EditorDetails(space, now, fixed, fresh, edit)
+                if (books) {
+                    Box(Inset) {
+                        BookingPicker(vm, now.total, paying = true, now.day, now.booking, withCategory = true) {
+                            edit { booked(it) }
+                        }
+                    }
                 }
             }
         }
@@ -253,7 +284,6 @@ private class Editor(
                 }
                 Note(stringResource(R.string.sh_editor_use_note_who, space.name))
             }
-            if (space.direct) Note(stringResource(R.string.sh_editor_only_here))
         }
     }
 
@@ -280,7 +310,7 @@ private class Editor(
     private fun Between() {
         SplitEditor(people, self, now.split, now.total, now.repeats != null, { edit { copy(split = it) } }) { close ->
             val you = stringResource(R.string.sh_you)
-            AddPerson(stringResource(R.string.sh_editor_add_note).takeIf { !space.direct }) { name ->
+            AddPerson(null) { name ->
                 vm.perform({ id ->
                     onAdded(id)
                     close()

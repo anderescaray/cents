@@ -9,16 +9,15 @@
     <string name="sh_payments_none_fits">No hay ningún pago pendiente que encaje con este movimiento.</string>
     <string name="sh_payments_bank">Movimiento de tu banco</string>
     <string name="sh_payments_bank_unnamed">Sin concepto</string>
-    <string name="sh_payments_bank_note">El importe y la fecha son los de tu banco. Su concepto no se comparte con nadie.</string>
     <string name="sh_payments_bank_apart">Se queda como está, sin vincular.</string>
-    <string name="sh_payments_public">El concepto lo puede leer todo el mundo en %1$s.</string>
+    <string name="sh_payments_public">Lo leerá todo el mundo en %1$s.</string>
     <string name="sh_payments_overpaid">Pagado de más</string>
     <string name="sh_payments_excess">Se saldan %1$s. Sobran %2$s.</string>
     <string name="sh_payments_excess_keep">Apuntar los %1$s como deuda nueva</string>
     <string name="sh_payments_excess_owe">Le deberás %2$s a %1$s, en vuestra cuenta individual.</string>
     <string name="sh_payments_excess_owed">%1$s te deberá %2$s, en vuestra cuenta individual.</string>
     <string name="sh_payments_excess_choose">Es más de lo que hay pendiente. Baja el importe o apunta lo que sobra como deuda nueva.</string>
-    <string name="sh_payments_excess_booked">Es más de lo que hay pendiente. Un movimiento de tus cuentas no puede ser a la vez un pago y una deuda nueva: elige «Sin apuntar» o baja el importe.</string>
+    <string name="sh_payments_excess_booked">Es más de lo pendiente. Baja el importe o elige «Sin apuntar».</string>
     <string name="sh_payments_choose">Elige qué pago es.</string>
     <string name="sh_payments_check">Revisa la nueva cifra antes de confirmar.</string>
     <string name="sh_payments_no_amount">Escribe el importe.</string>
@@ -26,15 +25,14 @@
     <string name="sh_payments_use">Poner %1$s</string>
     <string name="sh_payments_keep">Mantener %1$s</string>
     <string name="sh_payments_gone">Este pago ya no está pendiente. Puede que alguien lo haya registrado ya.</string>
-    <string name="sh_payments_too_small">El movimiento es de %1$s y solo hay %2$s pendientes. Un movimiento es un único apunte: ni se recorta ni se reparte.</string>
-    <string name="sh_payments_too_small_ways">Puedes apuntar el pago a mano, o cerrar esto y vincular el movimiento entero como otra cosa.</string>
+    <string name="sh_payments_too_small">El movimiento es de %1$s y solo hay %2$s pendientes.</string>
     <string name="sh_payments_by_hand">Apuntar a mano, sin vincular</string>
-    <string name="sh_payments_for_others">Lo verá todo el mundo en %1$s. Tus cuentas no se tocan.</string>
+    <string name="sh_payments_for_others">Lo verá todo el mundo en %1$s.</string>
     <string name="sh_payments_group_excess">Como mucho, lo que hay pendiente: %1$s.</string>
     <string name="sh_payments_yours">Tus pagos pendientes</string>
     <string name="sh_payments_others">Otros pagos del grupo</string>
     <string name="sh_payments_everybody">Saldo de cada persona</string>
-    <string name="sh_payments_simplified">Los pagos se juntan para hacer los menos posibles: puede que pagues a quien no pagó la cuenta.</string>
+    <string name="sh_payments_simplified">Pagos simplificados entre todos.</string>
     <string name="sh_payments_you">Tú</string>
     <string name="sh_payments_is_owed">Le deben</string>
     <string name="sh_payments_owes">Debe</string>
@@ -42,7 +40,6 @@
     <string name="sh_payments_copied">Copiado</string>
     <string name="sh_payments_remind">Recordar</string>
     <string name="sh_payments_remind_title">Recordatorio</string>
-    <string name="sh_payments_remind_note">Cámbialo como quieras. No se envía nada hasta que elijas una aplicación y lo mandes tú.</string>
     <string name="sh_payments_share_reminder">Compartir recordatorio</string>
     <string name="sh_payments_show_amount">Mostrar importe</string>
     <string name="sh_payments_reminder">Hola, %1$s. Te recuerdo que quedan pendientes %2$s de %3$s. ¡Gracias!</string>
@@ -54,8 +51,7 @@
     <string name="sh_payments_total">Total gastado</string>
     <string name="sh_payments_joint_budget">Presupuesto conjunto</string>
     <string name="sh_payments_no_spending">No hay gastos que mostrar</string>
-    <string name="sh_payments_no_spending_note">Cuando haya algún gasto, aquí verás en qué se va el dinero.</string>
-    <string name="sh_payments_only_refunds">De momento solo hay reembolsos: se ha devuelto más de lo gastado.</string>
+    <string name="sh_payments_only_refunds">Solo hay reembolsos por ahora.</string>
     <string name="sh_payments_see_expenses">Ver gastos</string>
     <string name="sh_payments_whole_share">Toda mi parte</string>
 </resources>

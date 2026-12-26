@@ -73,7 +73,6 @@ private fun ExistingRecord(
         changed = false,
         close = back,
         footer = {
-            Note(stringResource(R.string.sh_movement_existing_result))
             CentsButton(
                 stringResource(R.string.sh_movement_link),
                 { vm.submit(done) { attach(meeting.movement.id, match.space.id, expense.id) } },

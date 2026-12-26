@@ -127,7 +127,6 @@ internal fun MoneyWith(
             Way(
                 R.drawable.ic_plus,
                 if (meeting.paying) R.string.sh_movement_lent else R.string.sh_movement_borrowed,
-                R.string.sh_movement_loan_note,
                 separator = false,
             ) { go(MovementStep.Loan(contactId)) }
         }
@@ -260,7 +259,6 @@ internal fun NewObligation(
                     Modifier.testTag(LOAN_CONCEPT_TAG),
                 )
             }
-            Note(stringResource(R.string.sh_editor_only_here))
         }
     }
 }

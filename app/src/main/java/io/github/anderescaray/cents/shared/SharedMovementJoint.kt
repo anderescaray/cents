@@ -36,11 +36,10 @@ internal fun JointMovement(
         changed = name.isNotBlank() || category.isNotBlank(),
         close = back,
         footer = {
-            if (advance && category.isBlank()) Note(stringResource(R.string.sh_movement_needs_category))
             CentsButton(stringResource(R.string.sh_movement_link), {
                 val entry = meeting.entry(step.kind, account, name.trim(), category.trim())
                 vm.submit(done) { write(space.id, meeting.movement.id, entry) }
-            }, enabled = !saving && (!advance || category.isNotBlank()))
+            }, enabled = !saving)
         },
     ) {
         BankAmount(meeting.cents, stringResource(step.kind.label()))

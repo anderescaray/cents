@@ -208,11 +208,7 @@ private fun Breakdown(
     CentsListSection(
         header = stringResource(R.string.sh_contacts_breakdown),
         footer =
-            when {
-                grouped.any { !it.incoming } -> stringResource(R.string.sh_contacts_simplified_out)
-                grouped.isNotEmpty() -> stringResource(R.string.sh_contacts_simplified_in)
-                else -> null
-            },
+            stringResource(R.string.sh_payments_simplified).takeIf { grouped.isNotEmpty() },
     ) {
         dues.forEachIndexed { index, due ->
             val space = book.spaces.getValue(due.spaceId)

@@ -118,7 +118,6 @@ private fun Linking(
     TextLink(stringResource(R.string.sh_detail_link), { choosing = true })
     if (choosing) {
         OnboardingSheet(stringResource(R.string.sh_detail_link), { choosing = false }) {
-            Explanation(stringResource(R.string.sh_detail_link_note))
             Column {
                 alike.forEachIndexed { index, movement ->
                     SharedRow(

@@ -90,7 +90,6 @@ private fun People(
         if (!space.direct && space.members.size > 1) AgainRow(space, book, vm)
     }
     if (!space.direct) {
-        if (!vm.configured) Explanation(stringResource(R.string.sh_createflow_local))
         if (space.local.lost) Explanation(stringResource(R.string.sh_sync_lost))
     }
     if (members) MembersSheet(space, book, vm) { members = false }
@@ -166,7 +165,6 @@ private fun Endings(
         } else {
             OpenRow(
                 stringResource(R.string.sh_createflow_archive),
-                stringResource(R.string.sh_createflow_archive_note),
                 last = !space.linked && !space.admin,
             ) { choose(Ending.ARCHIVE) }
         }

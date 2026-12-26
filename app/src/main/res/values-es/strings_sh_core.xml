@@ -3,6 +3,4 @@
     <string name="sh_core_still_settled">Hay pagos ya registrados que dependen de esto. Borra o cambia primero esos pagos y después este registro.</string>
     <string name="sh_core_add">Añadir en Compartido</string>
     <string name="sh_core_joint_expense">Gasto de la cuenta conjunta</string>
-    <string name="sh_core_joint_expense_note">Pagado con el dinero común</string>
-    <string name="sh_core_joint_deposit_note">De tu dinero al de todos</string>
 </resources>

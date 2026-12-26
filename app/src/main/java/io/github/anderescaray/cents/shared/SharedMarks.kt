@@ -49,19 +49,3 @@ internal fun Space.syncState(unreachable: Boolean): Int? =
         pending -> R.string.sh_sync_pending
         else -> null
     }
-
-@Composable
-internal fun balanceLabel(cents: Long) =
-    when {
-        cents == 0L -> stringResource(R.string.sh_square)
-        cents > 0L -> stringResource(R.string.sh_owed, displayEuros(cents))
-        else -> stringResource(R.string.sh_owe, displayEuros(-cents))
-    }
-
-@Composable
-internal fun balanceColor(cents: Long) =
-    when {
-        cents == 0L -> CentsTheme.colors.secondaryLabel
-        cents > 0L -> CentsTheme.colors.positiveText
-        else -> CentsTheme.colors.destructiveText
-    }

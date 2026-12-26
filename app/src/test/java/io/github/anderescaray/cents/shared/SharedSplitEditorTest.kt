@@ -3,12 +3,14 @@ package io.github.anderescaray.cents.shared
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -62,6 +64,12 @@ class SharedSplitEditorTest(
         rule.onNodeWithTag(EXPENSE_TITLE_TAG).performTextInput(title)
     }
 
+    /** Opens a part that is folded away because what it says is usually right. */
+    private fun unfold(tag: String) {
+        rule.onNodeWithTag(tag).performSemanticsAction(SemanticsActions.OnClick)
+        rule.waitForIdle()
+    }
+
     private fun share(
         person: String,
         typed: String,
@@ -89,12 +97,28 @@ class SharedSplitEditorTest(
     }
 
     @Test
+    fun `an amount and a name are enough`() {
+        show()
+        rule.onNodeWithTag(EXPENSE_AMOUNT_TAG).performTextInput("40")
+        button().assertIsNotEnabled()
+        summary(text(R.string.sh_editor_no_title))
+        rule.onNodeWithTag(EXPENSE_TITLE_TAG).performTextInput("Petrol")
+        assertFalse("how it is split stays out of the way", shown(text(R.string.sh_editor_custom)))
+        assertFalse("and so does everything else", shown(text(R.string.sh_category)))
+        val expense = saved()
+        assertEquals("", expense.category)
+        assertEquals(self, expense.payer)
+        assertEquals(trip().members.keys, expense.shares.keys)
+    }
+
+    @Test
     fun `what somebody else paid is owed, and a shop refund turns it round`() {
         show()
         type("120")
         press("Ana")
         val share = text(R.string.sh_editor_share, euros(3_000L))
         summary("$share · ${text(R.string.sh_editor_owe, euros(3_000L))}")
+        unfold(EDITOR_MORE_TAG)
         press(R.string.sh_editor_refund)
         val down = text(R.string.sh_editor_share_down, euros(3_000L))
         summary("$down · ${text(R.string.sh_editor_back, euros(3_000L))}")
@@ -104,6 +128,7 @@ class SharedSplitEditorTest(
     fun `percentages are saved as cents`() {
         show()
         type("100")
+        unfold(EDITOR_PEOPLE_TAG)
         press(R.string.sh_editor_custom)
         press(R.string.sh_editor_percent)
         share(self, "40")
@@ -117,6 +142,7 @@ class SharedSplitEditorTest(
     fun `what is left is given to one person`() {
         show()
         type("100")
+        unfold(EDITOR_PEOPLE_TAG)
         press(R.string.sh_editor_custom)
         share("ana", "22")
         summary(text(R.string.sh_editor_missing, euros(300L)))
@@ -142,6 +168,7 @@ class SharedSplitEditorTest(
     fun `a turned phone keeps the draft`() {
         show()
         type("120")
+        unfold(EDITOR_PEOPLE_TAG)
         press(R.string.sh_editor_custom)
         share("ana", "12")
         restorer.emulateSavedInstanceStateRestore()
@@ -175,6 +202,7 @@ class SharedSplitEditorTest(
     fun `somebody added is in the split and is not who paid`() {
         show()
         type("100")
+        unfold(EDITOR_PEOPLE_TAG)
         press(R.string.sh_editor_add_person)
         rule.onNodeWithTag(NEW_PERSON_TAG).performTextInput("Marta")
         press(R.string.sh_editor_add)
@@ -195,6 +223,7 @@ class SharedSplitEditorTest(
         show()
         type("100")
         press("Bea")
+        unfold(EDITOR_MORE_TAG)
         press(R.string.sh_editor_remember)
         val payer = saved().payer
         assertEquals(trip().members.keys, book().settings.participants[TRIP])

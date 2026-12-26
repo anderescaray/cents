@@ -92,7 +92,7 @@ private fun NoSpending(refunds: Boolean) {
         verticalArrangement = Arrangement.spacedBy(CentsDimens.spacingXs),
     ) {
         Heading(stringResource(R.string.sh_payments_no_spending))
-        Note(stringResource(if (refunds) R.string.sh_payments_only_refunds else R.string.sh_payments_no_spending_note))
+        if (refunds) Note(stringResource(R.string.sh_payments_only_refunds))
     }
 }
 

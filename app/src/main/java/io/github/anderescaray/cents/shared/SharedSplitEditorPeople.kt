@@ -67,7 +67,6 @@ internal fun SplitEditor(
     adding: @Composable (close: () -> Unit) -> Unit,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(CentsDimens.spacingS)) {
-        PartTitle(stringResource(R.string.sh_editor_between), Inset)
         WayOfSplitting(split, total, repeats, onChange)
         Everybody(people, split, onChange, adding)
         PeopleRows(people, self, split, total, onChange)

@@ -178,11 +178,13 @@ private fun NoSpaces(
     CentsCard(Modifier.screenMargin()) {
         Column(verticalArrangement = Arrangement.spacedBy(CentsDimens.spacingM)) {
             Heading(stringResource(if (people) R.string.sh_overview_only_people_title else R.string.sh_start_title))
-            Text(
-                stringResource(if (people) R.string.sh_overview_only_people else R.string.sh_overview_welcome),
-                style = CentsTheme.typography.subhead,
-                color = CentsTheme.colors.secondaryLabel,
-            )
+            if (!people) {
+                Text(
+                    stringResource(R.string.sh_overview_welcome),
+                    style = CentsTheme.typography.subhead,
+                    color = CentsTheme.colors.secondaryLabel,
+                )
+            }
             if (people) {
                 CentsButton(
                     stringResource(R.string.sh_overview_see_people),

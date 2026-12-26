@@ -1,12 +1,17 @@
 package io.github.anderescaray.cents.shared
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Text
@@ -15,12 +20,15 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
@@ -36,15 +44,23 @@ import io.github.anderescaray.cents.ui.util.AmountEntry
 
 internal const val EXPENSE_AMOUNT_TAG = "sharedExpenseAmount"
 
+private val AMOUNT_BOX = RoundedCornerShape(14.dp)
+
 /** Room for the cursor after the last digit. */
 private val CURSOR = 4.dp
 
-/** The figure the form is about, on one line whatever its length and the system font. */
+/**
+ * The figure the form is about, in a box that says what it is and is all of it tappable, on one line
+ * whatever its length and the system font.
+ */
 @Composable
 internal fun BigAmountField(
     value: String,
     onChange: (String) -> Unit,
     focus: Boolean,
+    tag: String = EXPENSE_AMOUNT_TAG,
+    /** What the box is painted with, to stand out from a sheet or from a canvas. */
+    fill: Color = CentsTheme.colors.fill,
 ) {
     val typed = AmountEntry.toTypedText(value)
     val whole = AmountEntry.format("0", "EUR")
@@ -52,16 +68,40 @@ internal fun BigAmountField(
     val after = whole.substringAfter('0')
     val display = CentsTheme.typography.display.copy(color = CentsTheme.colors.label, lineHeight = TextUnit.Unspecified)
     val measurer = rememberTextMeasurer()
-    BoxWithConstraints(Inset.fillMaxWidth(), contentAlignment = Alignment.Center) {
+    val requester = remember { FocusRequester() }
+    BoxWithConstraints(
+        Inset
+            .clip(AMOUNT_BOX)
+            .background(fill)
+            .clickable(remember { MutableInteractionSource() }, null) { requester.requestFocus() }
+            .fillMaxWidth()
+            .padding(CentsDimens.spacingL),
+        contentAlignment = Alignment.Center,
+    ) {
         val room = constraints.maxWidth - with(LocalDensity.current) { CURSOR.roundToPx() }
         val wide = measurer.measure(before + typed.ifEmpty { "0" } + after, display, maxLines = 1).size.width
         val style = if (wide > room) display.copy(fontSize = display.fontSize * (room.toFloat() / wide)) else display
         val digits = measurer.measure(typed.ifEmpty { "0" }, style, maxLines = 1).size.width
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Sign(before, style)
-            val width = with(LocalDensity.current) { digits.toDp() } + CURSOR
-            Digits(typed, { onChange(AmountEntry.sanitize(it)) }, style, focus, Modifier.width(width))
-            Sign(after, style)
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(
+                stringResource(R.string.sh_amount),
+                Modifier.clearAndSetSemantics { },
+                style = CentsTheme.typography.footnote,
+                color = CentsTheme.colors.secondaryLabel,
+            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Sign(before, style)
+                val width = with(LocalDensity.current) { digits.toDp() } + CURSOR
+                Digits(
+                    typed,
+                    { onChange(AmountEntry.sanitize(it)) },
+                    style,
+                    focus,
+                    requester,
+                    Modifier.width(width).testTag(tag),
+                )
+                Sign(after, style)
+            }
         }
     }
 }
@@ -72,10 +112,10 @@ private fun Digits(
     onChange: (String) -> Unit,
     style: TextStyle,
     focus: Boolean,
+    requester: FocusRequester,
     modifier: Modifier,
 ) {
     val label = stringResource(R.string.sh_amount)
-    val requester = remember { FocusRequester() }
     LaunchedEffect(Unit) { if (focus) requester.requestFocus() }
     BasicTextField(
         value = typed,
@@ -93,7 +133,6 @@ private fun Digits(
         modifier =
             modifier
                 .focusRequester(requester)
-                .testTag(EXPENSE_AMOUNT_TAG)
                 .semantics { contentDescription = label },
     )
 }

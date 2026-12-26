@@ -70,7 +70,6 @@ internal fun EndingSheet(
         Column(verticalArrangement = Arrangement.spacedBy(CentsDimens.spacingS)) {
             Heading("$title · ${space.name}", Modifier.screenMargin())
             Explanation(stringResource(how.consequence(space)))
-            Explanation(stringResource(R.string.sh_createflow_kept))
         }
         PendingPayments(space, book, how)
         Column {

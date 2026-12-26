@@ -130,7 +130,7 @@ internal fun SpaceMenu(
     val pin = if (space.local.favorite) R.string.sh_overview_unpin else R.string.sh_overview_pin
     CentsActionSheet(
         title = space.name,
-        message = stringResource(R.string.sh_overview_pin_note),
+        message = "",
         actions =
             listOf(
                 CentsSheetAction(stringResource(R.string.sh_overview_open), {

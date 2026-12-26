@@ -66,8 +66,7 @@ internal fun Contacts(
 private fun NobodyYet(add: () -> Unit) {
     CentsCard(Modifier.screenMargin()) {
         Heading(stringResource(R.string.sh_contacts_empty_title))
-        Note(stringResource(R.string.sh_people_empty), Modifier.padding(vertical = CentsDimens.spacingM))
-        CentsButton(stringResource(R.string.sh_add_person), add)
+        CentsButton(stringResource(R.string.sh_add_person), add, Modifier.padding(top = CentsDimens.spacingM))
     }
 }
 
@@ -176,7 +175,7 @@ private fun NewPerson(
     val you = stringResource(R.string.sh_you)
     val known = remember(book, name) { book.contacts().find { it.name.searchKey() == name.searchKey() } }
     PanelSheet(stringResource(R.string.sh_contacts_new), close) {
-        CentsListSection(footer = stringResource(R.string.sh_add_person_note)) {
+        CentsListSection {
             CentsTextField(name, { name = it }, stringResource(R.string.sh_contacts_name))
         }
         // Two people can share a name, so it is said and not refused.

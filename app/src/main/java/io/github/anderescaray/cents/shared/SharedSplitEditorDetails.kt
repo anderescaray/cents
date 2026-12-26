@@ -208,7 +208,6 @@ internal fun EditorDetails(
             TickRow(
                 stringResource(R.string.sh_editor_refund),
                 now.refund,
-                stringResource(R.string.sh_editor_refund_note),
                 separator = fresh && !space.direct,
             ) { edit { copy(refund = it, repeats = null) } }
         }

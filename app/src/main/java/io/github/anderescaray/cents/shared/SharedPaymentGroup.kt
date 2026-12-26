@@ -42,7 +42,7 @@ internal fun GroupPaymentSheet(
         }
         PaymentNotice(block, now?.cents ?: 0L, null, draft)
         if (now == null) return@PanelSheet
-        CentsListSection { PaymentAmount(draft, now.cents, last = true) }
+        PaymentAmount(draft, now.cents)
         Column(Modifier.screenMargin()) { DateChip(draft.date) { draft.date = it } }
         CentsButton(
             stringResource(R.string.sh_payments_register_out),

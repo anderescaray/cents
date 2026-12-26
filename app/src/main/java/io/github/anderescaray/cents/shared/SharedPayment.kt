@@ -24,6 +24,7 @@ import io.github.anderescaray.cents.ui.components.CentsListSection
 import io.github.anderescaray.cents.ui.components.CentsTextField
 import io.github.anderescaray.cents.ui.components.screenMargin
 import io.github.anderescaray.cents.ui.theme.CentsDimens
+import io.github.anderescaray.cents.ui.theme.CentsTheme
 import io.github.anderescaray.cents.ui.util.AmountEntry
 import io.github.anderescaray.cents.ui.util.medium
 
@@ -151,11 +152,11 @@ private fun PaymentFields(
     due: Due,
     linked: Transaction?,
 ) {
+    if (linked == null) PaymentAmount(draft, due.cents)
     CentsListSection(
         // Said in the place where it is written, and not after it was sent.
         footer = if (space.direct) null else stringResource(R.string.sh_payments_public, space.name),
     ) {
-        if (linked == null) PaymentAmount(draft, due.cents)
         CentsTextField(
             draft.title,
             { draft.title = it },
@@ -172,15 +173,14 @@ private fun PaymentFields(
 internal fun PaymentAmount(
     draft: PaymentDraft,
     pending: Long,
-    last: Boolean = false,
 ) {
-    AmountRow(
+    BigAmountField(
         draft.amount,
-        stringResource(R.string.sh_amount),
-        separated = !last,
-        Modifier.testTag(PAYMENT_AMOUNT_TAG),
-        always = true,
-    ) { draft.type(it, pending) }
+        { draft.type(it, pending) },
+        focus = false,
+        PAYMENT_AMOUNT_TAG,
+        CentsTheme.colors.groupedCard,
+    )
 }
 
 /** What will be left, and the button. When it cannot be pressed, why is said under it. */
@@ -213,9 +213,7 @@ private fun ConfirmDue(
         Modifier.screenMargin().testTag(PAYMENT_CONFIRM_TAG),
         enabled = block == null && !saving,
     )
-    if (block == null) {
-        if (linked == null) Note(stringResource(R.string.sh_settle_note), Modifier.screenMargin())
-    } else {
+    if (block != null) {
         BlockReason(block)
     }
 }
@@ -315,7 +313,6 @@ internal fun PaymentNotice(
         PaymentBlock.TOO_SMALL -> {
             val whole = displayEuros(linked?.amount?.minorUnits ?: 0L)
             NoticeCard(stringResource(R.string.sh_payments_too_small, whole, displayEuros(pending))) {
-                Note(stringResource(R.string.sh_payments_too_small_ways))
                 CentsButton(
                     stringResource(R.string.sh_payments_by_hand),
                     { draft.byHand = true },

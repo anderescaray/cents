@@ -272,7 +272,6 @@ class SharedVisualTest {
         switchPages()
 
         composeRule.mainClock.advanceTimeBy(SHARED_PAGE_MS / 2L)
-        composeRule.onNodeWithText("Uno").assertExists()
         composeRule.onNodeWithText("Panel").assertExists()
 
         composeRule.mainClock.advanceTimeBy(SHARED_EXPAND_MS * 2L)
@@ -284,7 +283,7 @@ class SharedVisualTest {
     private fun switchPages() {
         var page by mutableStateOf("Uno")
         show {
-            PageFade(page) { Text(it) }
+            Text(page)
             Expanding(page == "Uno") { Text("Panel", Modifier.size(40.dp)) }
         }
         composeRule.waitForIdle()

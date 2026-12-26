@@ -1,8 +1,7 @@
 <resources>
     <string name="sh_editor_title">Nuevo gasto</string>
-    <string name="sh_editor_concept">¿Qué fue?</string>
-    <string name="sh_editor_concept_optional">¿Qué fue? (opcional)</string>
-    <string name="sh_editor_only_here">Solo lo ves tú. Se queda en este móvil.</string>
+    <string name="sh_editor_concept">Nombre del gasto</string>
+    <string name="sh_editor_concept_optional">Nombre (opcional)</string>
     <string name="sh_editor_payer">Quién pagó</string>
     <string name="sh_editor_between">Repartir entre</string>
     <string name="sh_editor_equal">Igual</string>
@@ -11,13 +10,12 @@
     <string name="sh_editor_percent">Porcentajes</string>
     <string name="sh_editor_weights">Pesos</string>
     <string name="sh_editor_weights_note">Quien tiene un 2 paga el doble que quien tiene un 1.</string>
-    <string name="sh_editor_repeat_ways">Un gasto que se repite guarda importes fijos, así que solo se reparte igual o por importes.</string>
+    <string name="sh_editor_repeat_ways">Si se repite, solo se reparte igual o por importes.</string>
     <string name="sh_editor_all">Todos</string>
     <string name="sh_editor_none">Ninguno</string>
     <string name="sh_editor_add_person">Añadir persona</string>
     <string name="sh_editor_add">Añadir</string>
     <string name="sh_editor_person_name">Su nombre</string>
-    <string name="sh_editor_add_note">También entra en el espacio.</string>
     <string name="sh_editor_search">Buscar personas</string>
     <string name="sh_editor_no_match">No hay nadie con ese nombre.</string>
     <string name="sh_editor_include_me">Incluirme</string>
@@ -30,7 +28,7 @@
     <string name="sh_editor_missing">Faltan %1$s</string>
     <string name="sh_editor_over">Sobran %1$s</string>
     <string name="sh_editor_no_total">Escribe el importe</string>
-    <string name="sh_editor_no_title">Escribe qué fue</string>
+    <string name="sh_editor_no_title">Ponle un nombre</string>
     <string name="sh_editor_nobody">Elige entre quién se reparte</string>
     <string name="sh_editor_no_others">Elige con quién lo repartes</string>
     <string name="sh_editor_blank">Escribe lo que pone %1$s, aunque sea 0</string>
@@ -43,9 +41,8 @@
     <string name="sh_editor_category_none">Sin categoría</string>
     <string name="sh_editor_use">Usar</string>
     <string name="sh_editor_refund">Es una devolución de una tienda</string>
-    <string name="sh_editor_refund_note">Baja la parte de cada persona.</string>
     <string name="sh_editor_remember">Recordar participantes</string>
-    <string name="sh_editor_left_out">Las mismas personas que la última vez. Sin marcar: %1$s.</string>
+    <string name="sh_editor_left_out">Sin marcar: %1$s.</string>
     <string name="sh_editor_affects">Esto cambia las cuentas con %1$s.</string>
     <string name="sh_editor_moved">Alguien ha cambiado este gasto mientras lo editabas. Si guardas, se pierde ese cambio.</string>
     <string name="sh_editor_reload">Ver la versión nueva</string>
@@ -54,7 +51,7 @@
     <string name="sh_editor_destination">Destino</string>
     <string name="sh_editor_from_bank">De tu banco · %1$s</string>
     <string name="sh_editor_use_note">Usar “%1$s”</string>
-    <string name="sh_editor_use_note_who">Es lo que dice tu banco. Si lo usas, lo leerán todas las personas de %1$s.</string>
+    <string name="sh_editor_use_note_who">Lo leerá todo el mundo en %1$s.</string>
     <string name="sh_editor_discard">Descartar cambios</string>
     <string name="sh_editor_discard_note">Se pierde lo que has escrito.</string>
     <string name="sh_editor_discard_yes">Descartar</string>
@@ -65,14 +62,17 @@
     <string name="sh_editor_back">Te devolverán %1$s</string>
     <string name="sh_editor_owe">Deberás %1$s</string>
     <string name="sh_editor_no_effect">Sin efecto en tu saldo</string>
-    <string name="sh_editor_books">Cómo se contabiliza</string>
-    <string name="sh_editor_books_hide">Ocultar la explicación</string>
-    <string name="sh_editor_books_none">No cambia lo que debes ni lo que te deben.</string>
-    <string name="sh_editor_books_refund">Baja la parte de cada persona y cambia quién debe a quién. En tus cuentas no cambia nada.</string>
-    <string name="sh_editor_books_owe">Tu gasto se apunta cuando pagues los %1$s, no ahora. Hasta entonces solo es una deuda.</string>
-    <string name="sh_editor_books_paid">En tus cuentas cuenta entero al principio: %1$s. A medida que te devuelvan su parte, ese mismo gasto baja, aunque sea en otro mes, hasta quedar en %2$s. Las devoluciones nunca cuentan como ingresos.</string>
-    <string name="sh_editor_books_not">No se apunta en tus cuentas. Aquí solo consta quién debe a quién.</string>
     <string name="sh_editor_individual">Individual</string>
     <string name="sh_editor_individual_with">Individual con %1$s</string>
     <string name="sh_editor_elsewhere_note">Al cambiar el destino se empieza el reparto de nuevo.</string>
+    <string name="sh_editor_for">Para quién</string>
+    <string name="sh_editor_for_all">Todos, a partes iguales</string>
+    <string name="sh_editor_for_some">%1$s, a partes iguales</string>
+    <string name="sh_editor_for_one">Solo %1$s</string>
+    <string name="sh_editor_for_custom">%1$s, cada parte distinta</string>
+    <string name="sh_editor_you">tú</string>
+    <string name="sh_editor_change">Cambiar</string>
+    <string name="sh_editor_fold">Ocultar</string>
+    <string name="sh_editor_more">Más opciones</string>
+    <string name="sh_editor_not_booked">Sin apuntar</string>
 </resources>

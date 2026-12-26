@@ -171,8 +171,6 @@ private fun NewSpace(
     Column(verticalArrangement = Arrangement.spacedBy(CentsDimens.spacingXs)) {
         Heading(stringResource(R.string.sh_createflow_seen_title), Modifier.screenMargin())
         Explanation(stringResource(R.string.sh_createflow_seen))
-        Explanation(stringResource(R.string.sh_createflow_unseen))
-        if (house) Explanation(stringResource(R.string.sh_createflow_house_later))
     }
     CentsButton(stringResource(R.string.sh_createflow_create), {
         val people = like?.members.orEmpty() - book.selfId
@@ -215,7 +213,6 @@ private fun SamePeople(
         }
         if (like != null) {
             val names = (like.members - book.selfId).values.joinToString()
-            Note(stringResource(R.string.sh_createflow_same_note, names))
         }
     }
 }

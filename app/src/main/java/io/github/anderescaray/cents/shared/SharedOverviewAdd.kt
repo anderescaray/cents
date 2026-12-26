@@ -30,10 +30,10 @@ internal fun AddSheet(
                 if (account && space.household.accounts.isNotEmpty()) {
                     AddRow(
                         R.string.sh_core_joint_expense,
-                        R.string.sh_core_joint_expense_note,
+                        null,
                         R.drawable.ic_shared_home,
                     ) { actions.joint(HouseKind.EXPENSE) }
-                    AddRow(R.string.sh_as_deposit, R.string.sh_core_joint_deposit_note, R.drawable.ic_shared_pay) {
+                    AddRow(R.string.sh_as_deposit, null, R.drawable.ic_shared_pay) {
                         actions.joint(HouseKind.DEPOSIT)
                     }
                 }
@@ -41,7 +41,7 @@ internal fun AddSheet(
             }
 
             people -> {
-                AddRow(R.string.sh_overview_add_debt, R.string.sh_overview_add_debt_note, R.drawable.ic_shared_person) {
+                AddRow(R.string.sh_overview_add_debt, null, R.drawable.ic_shared_person) {
                     actions.debt()
                 }
             }
@@ -61,7 +61,7 @@ internal fun AddSheet(
         }
         AddRow(
             R.string.sh_overview_add_own,
-            R.string.sh_overview_add_own_note,
+            null,
             R.drawable.ic_wallet,
             last = true,
             open = actions::movement,

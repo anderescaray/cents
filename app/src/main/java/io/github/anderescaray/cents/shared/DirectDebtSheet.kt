@@ -22,6 +22,7 @@ import io.github.anderescaray.cents.ui.components.CentsListSection
 import io.github.anderescaray.cents.ui.components.CentsTextField
 import io.github.anderescaray.cents.ui.components.screenMargin
 import io.github.anderescaray.cents.ui.theme.CentsDimens
+import io.github.anderescaray.cents.ui.theme.CentsTheme
 import io.github.anderescaray.cents.ui.util.AmountEntry
 import java.time.LocalDate
 
@@ -90,15 +91,8 @@ private fun DebtFields(
     concept: String,
     onConcept: (String) -> Unit,
 ) {
+    BigAmountField(amount, onAmount, focus = false, DIRECT_DEBT_AMOUNT_TAG, CentsTheme.colors.groupedCard)
     CentsListSection {
-        AmountRow(
-            amount,
-            stringResource(R.string.sh_amount),
-            separated = true,
-            Modifier.testTag(DIRECT_DEBT_AMOUNT_TAG),
-            always = true,
-            onChange = onAmount,
-        )
         CentsTextField(
             value = concept,
             onValueChange = onConcept,

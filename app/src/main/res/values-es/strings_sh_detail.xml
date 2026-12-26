@@ -5,9 +5,8 @@
     <string name="sh_detail_have_paid">Has pagado</string>
     <string name="sh_detail_your_share">Tu parte</string>
     <string name="sh_detail_alone_title">Empieza por las personas</string>
-    <string name="sh_detail_alone">Añade con quién compartes gastos. Basta con un nombre: no necesitan la aplicación.</string>
+    <string name="sh_detail_alone">Basta con un nombre.</string>
     <string name="sh_detail_empty_title">Aún no hay gastos</string>
-    <string name="sh_detail_empty">Añade el primero y aquí verás quién ha pagado qué y quién debe a quién.</string>
     <string name="sh_detail_recurring">Recurrentes · %1$d</string>
     <string name="sh_detail_recurring_title">Recurrentes</string>
     <string name="sh_detail_search">Buscar</string>
@@ -73,5 +72,4 @@
     <string name="sh_detail_unlink">Desvincular de mi movimiento</string>
     <string name="sh_detail_unlink_note">El gasto y tu movimiento se quedan como están. Solo dejan de ser lo mismo.</string>
     <string name="sh_detail_link">Vincular a un movimiento mío</string>
-    <string name="sh_detail_link_note">Estos movimientos de tus cuentas se parecen a este gasto. Al vincular uno se cuenta una sola vez, y nadie más lo ve.</string>
 </resources>

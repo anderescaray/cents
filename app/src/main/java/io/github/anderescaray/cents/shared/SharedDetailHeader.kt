@@ -128,11 +128,13 @@ internal fun EmptySpace(
     CentsCard(Modifier.screenMargin()) {
         Column(verticalArrangement = Arrangement.spacedBy(CentsDimens.spacingM)) {
             Heading(stringResource(if (alone) R.string.sh_detail_alone_title else R.string.sh_detail_empty_title))
-            Text(
-                stringResource(if (alone) R.string.sh_detail_alone else R.string.sh_detail_empty),
-                style = CentsTheme.typography.subhead,
-                color = CentsTheme.colors.secondaryLabel,
-            )
+            if (alone) {
+                Text(
+                    stringResource(R.string.sh_detail_alone),
+                    style = CentsTheme.typography.subhead,
+                    color = CentsTheme.colors.secondaryLabel,
+                )
+            }
             if (alone) {
                 CentsButton(stringResource(R.string.sh_detail_add_people), { members = true })
                 if (space.invites(vm)) {

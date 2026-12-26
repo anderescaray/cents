@@ -1,7 +1,6 @@
 package io.github.anderescaray.cents.shared
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
@@ -54,19 +53,6 @@ internal fun Expanding(
                 fadeIn(tween(SHARED_EXPAND_MS, easing = EaseOutQuint)),
         exit = shrinkVertically(tween(SHARED_COLLAPSE_MS)) + fadeOut(tween(SHARED_COLLAPSE_MS)),
     ) { content() }
-}
-
-/** One page giving way to another on the spot: nothing slides, so what is around it stays still. */
-@Composable
-internal fun <T> PageFade(
-    page: T,
-    content: @Composable (T) -> Unit,
-) {
-    if (rememberReduceMotion()) {
-        content(page)
-    } else {
-        Crossfade(page, animationSpec = tween(SHARED_PAGE_MS), label = "sharedPage") { content(it) }
-    }
 }
 
 /**

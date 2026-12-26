@@ -61,8 +61,7 @@ internal fun NoticeCard(
 }
 
 /**
- * An amount to type, with what it is still said over it once there is a figure. With [always] the
- * words are there from the start, for the one amount a form is about.
+ * An amount to type, with what it is still said over it once there is a figure.
  */
 @Composable
 internal fun AmountRow(
@@ -70,10 +69,9 @@ internal fun AmountRow(
     label: String,
     separated: Boolean,
     modifier: Modifier = Modifier,
-    always: Boolean = false,
     onChange: (String) -> Unit,
 ) {
-    if (always || value.isNotEmpty()) {
+    if (value.isNotEmpty()) {
         Note(
             label,
             Modifier.padding(
@@ -86,16 +84,13 @@ internal fun AmountRow(
     CentsTextField(
         AmountEntry.toTypedText(value),
         { onChange(AmountEntry.sanitize(it)) },
-        if (always) AmountEntry.toTypedText(NO_AMOUNT) else label,
+        label,
         // The label over it is a text of its own, so the field says what it is too.
         modifier.semantics { contentDescription = label },
         numeric = true,
         showSeparator = separated,
     )
 }
-
-/** As it is typed, so that it is written with this phone's own separator. */
-private const val NO_AMOUNT = "0.00"
 
 /** Why the button is grey. What already has a notice of its own is not said twice. */
 @Composable
@@ -120,7 +115,7 @@ internal fun BankMovement(
 ) {
     CentsListSection(
         header = stringResource(R.string.sh_payments_bank),
-        footer = stringResource(if (apart) R.string.sh_payments_bank_apart else R.string.sh_payments_bank_note),
+        footer = if (apart) stringResource(R.string.sh_payments_bank_apart) else null,
     ) {
         SharedRow(
             title = movement.note?.ifBlank { null } ?: stringResource(R.string.sh_payments_bank_unnamed),

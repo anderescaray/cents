@@ -64,7 +64,6 @@ internal fun PendingSheet(
                 TextLink(stringResource(R.string.sh_overview_pending_archived), { showing = true })
             }
         }
-        Explanation(stringResource(R.string.sh_people_note))
     }
 }
 

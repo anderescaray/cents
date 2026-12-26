@@ -20,6 +20,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.anderescaray.cents.R
 import io.github.anderescaray.cents.domain.model.Transaction
+import io.github.anderescaray.cents.ui.components.CentsAlert
 import io.github.anderescaray.cents.ui.components.CentsButton
 import io.github.anderescaray.cents.ui.components.CentsChip
 import io.github.anderescaray.cents.ui.components.CentsTextField
@@ -31,15 +32,11 @@ import java.time.LocalDate
 
 internal const val EXPENSE_TITLE_TAG = "sharedExpenseTitle"
 
-/** Where what is being split goes, which is chosen and never supposed. */
-internal class Destination(
-    val name: String,
-    val change: (() -> Unit)?,
-)
-
 /**
  * A purchase and how it is shared out. [previous] is one to change. With [paid] or a [movement] of
  * the owner's bank, the bank says what was paid, when and by whom, and none of it can be typed over.
+ *
+ * A movement says where it goes, and [elsewhere] opens the choice when there is one.
  *
  * [save] is asked to write it and to call [close] once it is written: the form never closes itself
  * on saving, so that nothing typed is lost when it fails.
@@ -53,7 +50,7 @@ internal fun ExpenseForm(
     previous: SharedExpense? = null,
     paid: Boolean = false,
     movement: Transaction? = null,
-    destination: Destination? = null,
+    elsewhere: (() -> Unit)? = null,
     save: (ExpenseDraft) -> Unit,
 ) {
     val book by vm.book.collectAsStateWithLifecycle()
@@ -88,9 +85,7 @@ internal fun ExpenseForm(
                 typed = it
             }
         }
-        if (destination != null) {
-            DetailRow(stringResource(R.string.sh_editor_destination), destination.name, onClick = destination.change)
-        }
+        if (movement != null) Destination(space, now.split.people - self, typed != first, elsewhere)
         editor.Content()
     }
 }
@@ -116,6 +111,43 @@ private fun EditorState.from(
     // What the bank calls it is the owner's. It is only copied where nobody else reads it.
     title = if (private) movement.note.orEmpty() else "",
 )
+
+/** Where it is written, always in sight, because everybody in a space reads what goes there. */
+@Composable
+private fun Destination(
+    space: Space,
+    others: Set<String>,
+    changed: Boolean,
+    elsewhere: (() -> Unit)?,
+) {
+    var leaving by rememberSaveable { mutableStateOf(false) }
+    val names = others.mapNotNull(space.members::get)
+    val name =
+        when {
+            !space.direct -> space.name
+            names.isEmpty() -> stringResource(R.string.sh_editor_individual)
+            else -> stringResource(R.string.sh_editor_individual_with, joined(names))
+        }
+    DetailRow(
+        stringResource(R.string.sh_editor_destination),
+        name,
+        onClick = elsewhere?.let { go -> { if (changed) leaving = true else go() } },
+    )
+    if (leaving && elsewhere != null) {
+        CentsAlert(
+            title = stringResource(R.string.sh_editor_discard),
+            message = stringResource(R.string.sh_editor_elsewhere_note),
+            confirmLabel = stringResource(R.string.sh_editor_discard_yes),
+            onConfirm = {
+                leaving = false
+                elsewhere()
+            },
+            onDismiss = { leaving = false },
+            dismissLabel = stringResource(R.string.sh_editor_discard_no),
+            destructive = true,
+        )
+    }
+}
 
 /** Somebody else changed it while it was open: what they wrote is shown before it is written over. */
 @Composable

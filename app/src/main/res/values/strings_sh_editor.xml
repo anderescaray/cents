@@ -75,4 +75,7 @@
     <string name="sh_editor_unit_euro" translatable="false">€</string>
     <string name="sh_editor_unit_percent" translatable="false">%</string>
     <string name="sh_editor_unit_weight" translatable="false">×</string>
+    <string name="sh_editor_individual">Individual</string>
+    <string name="sh_editor_individual_with">Individual with %1$s</string>
+    <string name="sh_editor_elsewhere_note">Splitting it somewhere else starts over.</string>
 </resources>

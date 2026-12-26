@@ -72,4 +72,7 @@
     <string name="sh_editor_books_owe">Tu gasto se apunta cuando pagues los %1$s, no ahora. Hasta entonces solo es una deuda.</string>
     <string name="sh_editor_books_paid">En tus cuentas cuenta entero al principio: %1$s. A medida que te devuelvan su parte, ese mismo gasto baja, aunque sea en otro mes, hasta quedar en %2$s. Las devoluciones nunca cuentan como ingresos.</string>
     <string name="sh_editor_books_not">No se apunta en tus cuentas. Aquí solo consta quién debe a quién.</string>
+    <string name="sh_editor_individual">Individual</string>
+    <string name="sh_editor_individual_with">Individual con %1$s</string>
+    <string name="sh_editor_elsewhere_note">Al cambiar el destino se empieza el reparto de nuevo.</string>
 </resources>

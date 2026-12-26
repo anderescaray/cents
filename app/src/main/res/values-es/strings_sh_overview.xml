@@ -35,7 +35,6 @@
     <string name="sh_overview_add_split_note">Entre vosotros, sin tocar la cuenta común</string>
     <string name="sh_overview_add_debt">Apuntar deuda</string>
     <string name="sh_overview_add_debt_note">Con una persona, fuera de los espacios</string>
-    <string name="sh_overview_create_or_join">O únete a uno con un código</string>
     <string name="sh_overview_add_own">Movimiento personal</string>
     <string name="sh_overview_add_own_note">En tus cuentas. No lo ve nadie más.</string>
 </resources>

@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -35,9 +36,11 @@ internal fun Contacts(
     vm: SharedViewModel,
     adding: Boolean = false,
     onAdding: (Boolean) -> Unit = {},
+    /** Whose sheet is open, when something outside the list opens it too. */
+    person: MutableState<String?> = rememberSaveable { mutableStateOf(null) },
     open: (String) -> Unit,
 ) {
-    var selected by rememberSaveable { mutableStateOf<String?>(null) }
+    var selected by person
     val lines = remember(book) { book.peopleLines() }
     if (lines.isEmpty()) {
         NobodyYet { onAdding(true) }
@@ -50,8 +53,8 @@ internal fun Contacts(
             selected = personId
         }
     }
-    val person = remember(lines, selected) { lines.find { it.contact.id == selected } }
-    person?.let {
+    val shown = remember(lines, selected) { lines.find { it.contact.id == selected } }
+    shown?.let {
         PersonSheet(book, it, vm, { selected = null }) { spaceId ->
             selected = null
             open(spaceId)

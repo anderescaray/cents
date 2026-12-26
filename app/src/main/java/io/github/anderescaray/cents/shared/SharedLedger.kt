@@ -358,6 +358,15 @@ class SharedLedger
             store.update(spaceId) { it.saveNamed(entry) }
         }
 
+        /** Something spent from the joint account. It is nobody's own money, so no book of theirs moves. */
+        suspend fun spendJointly(
+            spaceId: String,
+            entry: HouseEntry,
+        ) {
+            require(entry.kind == HouseKind.EXPENSE)
+            store.update(spaceId) { it.saveNamed(entry) }
+        }
+
         /** Money the owner put into a joint account. */
         suspend fun contribute(
             spaceId: String,

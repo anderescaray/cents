@@ -26,6 +26,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import io.github.anderescaray.cents.R
+import io.github.anderescaray.cents.household.HouseKind
 import io.github.anderescaray.cents.ui.LocalSharingNavigation
 import io.github.anderescaray.cents.ui.components.CentsAlert
 import io.github.anderescaray.cents.ui.components.CentsLargeTitleScaffold
@@ -87,11 +88,11 @@ internal fun SharedContent(
         SharedUndo(vm, Modifier.align(Alignment.BottomCenter))
     }
     if (at.creating) {
-        CreateForm(vm, book, at.code, { at.creating = false }) {
+        CreateForm(vm, book, at.code, { at.creating = false }, {
             at.creating = false
             at.space = it
             if (book.spaces.isEmpty()) onActivated()
-        }
+        }, joining = at.joining)
     }
     Adding(book, space, space?.let(place::page), at, vm)
 }
@@ -105,6 +106,10 @@ internal class SharedPlace(
     creating: MutableState<Boolean>,
     expenseIn: MutableState<String?>,
     debt: MutableState<Boolean>,
+    joint: MutableState<String?>,
+    joining: MutableState<Boolean>,
+    /** Whose sheet is open among the people. */
+    val person: MutableState<String?>,
     val list: LazyListState,
 ) {
     var space by space
@@ -116,13 +121,31 @@ internal class SharedPlace(
     var expenseIn by expenseIn
     var debt by debt
 
+    /** What is being written on the joint account of the space on screen. */
+    var joint by joint
+
+    /** Creating starts at the code of an invitation. */
+    var joining by joining
+        private set
+
     /** An invitation is a secret, so it is never written down with the rest of the screen's state. */
     var code by mutableStateOf("")
         private set
 
     fun create(code: String = "") {
         this.code = code
+        joining = false
         creating = true
+    }
+
+    fun join() {
+        create()
+        joining = true
+    }
+
+    fun show(someone: String) {
+        people = true
+        person.value = someone
     }
 }
 
@@ -134,8 +157,11 @@ private fun rememberSharedPlace(): SharedPlace {
     val creating = rememberSaveable { mutableStateOf(false) }
     val expenseIn = rememberSaveable { mutableStateOf<String?>(null) }
     val debt = rememberSaveable { mutableStateOf(false) }
+    val joint = rememberSaveable { mutableStateOf<String?>(null) }
+    val joining = rememberSaveable { mutableStateOf(false) }
+    val person = rememberSaveable { mutableStateOf<String?>(null) }
     val list = rememberLazyListState()
-    return remember { SharedPlace(space, people, adding, creating, expenseIn, debt, list) }
+    return remember { SharedPlace(space, people, adding, creating, expenseIn, debt, joint, joining, person, list) }
 }
 
 /** The capsule's add button, asked while Shared is on screen, and the form it ends in. */
@@ -154,6 +180,10 @@ private fun Adding(
                 object : AddActions {
                     override fun expense(space: Space) = leaving { at.expenseIn = space.id }
 
+                    override fun joint(kind: HouseKind) = leaving { at.joint = kind.name }
+
+                    override fun join() = leaving(at::join)
+
                     override fun createSpace() = leaving { at.create() }
 
                     override fun debt() = leaving { at.debt = true }
@@ -170,6 +200,10 @@ private fun Adding(
         AddSheet(space, page, at.people, spaces, vm.configured, actions) { at.adding = false }
     }
     book.spaces[at.expenseIn]?.let { NewExpense(it, book, vm) { at.expenseIn = null } }
+    val joint = at.joint?.let(HouseKind::valueOf)
+    if (joint != null && space != null && space.household.accounts.isNotEmpty()) {
+        JointEntry(space, book.selfId, joint, vm) { at.joint = null }
+    }
     if (at.debt) DebtForSomeone(book, vm) { at.debt = false }
 }
 

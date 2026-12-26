@@ -8,6 +8,7 @@ import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onLast
@@ -176,9 +177,9 @@ class SharedScreensTest(
 
         assertEquals(mapOf(self to 2_000L, "bea" to -2_000L), space().balances())
         composeRule.waitUntil(TIMEOUT) {
-            composeRule.onAllNodesWithText("Dinner", substring = true).fetchSemanticsNodes().isNotEmpty()
+            composeRule.onAllNodesWithContentDescription("Dinner", substring = true).fetchSemanticsNodes().isNotEmpty()
         }
-        composeRule.onNodeWithText(text(R.string.sh_balances)).performClick()
+        composeRule.onNodeWithText(text(R.string.sh_detail_page_balances)).performClick()
         val debt = text(R.string.sh_payments_pays_you, "Bea")
         composeRule.onAllNodesWithText(debt, substring = true).onFirst().assertExists()
     }

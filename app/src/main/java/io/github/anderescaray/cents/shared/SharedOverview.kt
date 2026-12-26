@@ -91,7 +91,7 @@ internal fun SharedHome(
         val faded = Modifier.graphicsLayer { alpha = fade.value }
         if (at.people) {
             item("contacts") {
-                Column(faded) { Contacts(book, vm, addingPerson, { addingPerson = it }, open) }
+                Column(faded) { Contacts(book, vm, addingPerson, { addingPerson = it }, at.person, open) }
             }
         } else {
             if (spaces.all.isEmpty()) {
@@ -103,7 +103,7 @@ internal fun SharedHome(
             organising(book, spaces, vm, faded) { archived = true }
         }
     }
-    if (breakdown) PendingSheet(book, open, { at.people = true }) { breakdown = false }
+    if (breakdown) PendingSheet(book, open, { at.show(it) }) { breakdown = false }
     if (archived) ArchivedSheet(book, spaces.archived, open) { archived = false }
     book.spaces[menu]?.let { SpaceMenu(it, vm, { open(it.id) }) { menu = null } }
 }
@@ -192,7 +192,7 @@ private fun NoSpaces(
             } else {
                 CentsButton(stringResource(R.string.sh_createflow_create), { at.create() })
                 // Without a service there is nobody to be invited by.
-                if (invites) TextLink(stringResource(R.string.sh_overview_join), { at.create() })
+                if (invites) TextLink(stringResource(R.string.sh_overview_join), { at.join() })
             }
         }
     }

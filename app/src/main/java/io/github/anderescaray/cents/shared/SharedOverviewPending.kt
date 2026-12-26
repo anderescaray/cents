@@ -44,7 +44,7 @@ internal data class PendingOrigin(
 internal fun PendingSheet(
     book: SharedBook,
     openSpace: (String) -> Unit,
-    openPeople: () -> Unit,
+    openPerson: (String) -> Unit,
     close: () -> Unit,
 ) {
     val origins = remember(book) { book.origins() }
@@ -53,7 +53,7 @@ internal fun PendingSheet(
     var showing by rememberSaveable { mutableStateOf(active.isEmpty()) }
     val go: (PendingOrigin) -> Unit = {
         close()
-        if (it.space == null) openPeople() else openSpace(it.space.id)
+        if (it.space == null) openPerson(it.person) else openSpace(it.space.id)
     }
     OnboardingSheet(stringResource(R.string.sh_overview_pending), close) {
         if (active.isNotEmpty()) Column { OriginRows(active, go) }

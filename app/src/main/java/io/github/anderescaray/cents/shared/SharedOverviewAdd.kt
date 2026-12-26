@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
 import io.github.anderescaray.cents.R
+import io.github.anderescaray.cents.household.HouseKind
 import io.github.anderescaray.cents.ui.components.IconBadge
 import io.github.anderescaray.cents.ui.theme.CentsTheme
 
@@ -25,7 +26,18 @@ internal fun AddSheet(
     Column {
         when {
             space != null -> {
-                ExpenseTo(space, page == SpacePage.ACCOUNT) { actions.expense(space) }
+                val account = page == SpacePage.ACCOUNT
+                if (account && space.household.accounts.isNotEmpty()) {
+                    AddRow(
+                        R.string.sh_core_joint_expense,
+                        R.string.sh_core_joint_expense_note,
+                        R.drawable.ic_shared_home,
+                    ) { actions.joint(HouseKind.EXPENSE) }
+                    AddRow(R.string.sh_as_deposit, R.string.sh_core_joint_deposit_note, R.drawable.ic_shared_pay) {
+                        actions.joint(HouseKind.DEPOSIT)
+                    }
+                }
+                ExpenseTo(space, account) { actions.expense(space) }
             }
 
             people -> {
@@ -35,8 +47,11 @@ internal fun AddSheet(
             }
 
             spaces.isEmpty() -> {
-                val note = R.string.sh_overview_create_or_join.takeIf { invites }
-                AddRow(R.string.sh_createflow_create, note, R.drawable.ic_shared_trip, open = actions::createSpace)
+                AddRow(R.string.sh_createflow_create, null, R.drawable.ic_shared_trip, open = actions::createSpace)
+                // Without a service there is nobody to be invited by.
+                if (invites) {
+                    AddRow(R.string.sh_overview_join, null, R.drawable.ic_shared_link, open = actions::join)
+                }
             }
 
             else -> {
@@ -57,6 +72,11 @@ internal fun AddSheet(
 /** What the capsule's add button can lead to from Shared. */
 internal interface AddActions {
     fun expense(space: Space)
+
+    /** Something on the joint account of the space on screen. */
+    fun joint(kind: HouseKind)
+
+    fun join()
 
     fun createSpace()
 

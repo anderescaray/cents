@@ -35,7 +35,6 @@
     <string name="sh_overview_add_split_note">Between you, without touching the joint account</string>
     <string name="sh_overview_add_debt">Write down a debt</string>
     <string name="sh_overview_add_debt_note">With one person, outside every space</string>
-    <string name="sh_overview_create_or_join">Or join one with a code</string>
     <string name="sh_overview_add_own">Movement of my own</string>
     <string name="sh_overview_add_own_note">In your accounts. Nobody else sees it.</string>
 </resources>

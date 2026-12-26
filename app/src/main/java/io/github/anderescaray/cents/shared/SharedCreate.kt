@@ -48,7 +48,7 @@ internal fun CreateForm(
 
 /**
  * A new space, one somebody else made, or the ones a lost phone had. [code] opens it on joining.
- * [like] is a space whose people the new one starts with.
+ * [like] is a space whose people the new one starts with, and [joining] asks for a code first.
  */
 @Composable
 internal fun CreateForm(
@@ -58,8 +58,9 @@ internal fun CreateForm(
     close: () -> Unit,
     open: (String) -> Unit,
     like: Space? = null,
+    joining: Boolean = false,
 ) {
-    val first = if (code.isBlank()) CreateStep.START else CreateStep.JOIN
+    val first = if (code.isBlank() && !joining) CreateStep.START else CreateStep.JOIN
     var step by rememberSaveable(first) { mutableStateOf(first) }
     val draft = rememberSpaceDraft(book, like)
     OnboardingSheet(

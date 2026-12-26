@@ -3,22 +3,9 @@
     <string name="people_owes_me">Me debe</string>
     <string name="people_i_owe">Le debo</string>
     <string name="people_debt_concept_optional">Concepto (opcional)</string>
-    <string name="people_outside_spaces">Fuera de espacios</string>
-    <string name="people_outside_balance">Balance individual</string>
-    <string name="people_outside_empty">Aún no hay movimientos individuales.</string>
     <string name="people_received_chip">Me lo dio alguien</string>
     <string name="people_from_label">De %1$s</string>
     <string name="people_to_label">A %1$s</string>
-    <string name="people_split_mode">Dividir entre personas</string>
-    <string name="people_gave_mode">Se lo di a una persona</string>
-    <string name="people_include_me">Incluirme a mí</string>
-    <string name="people_custom_split">Personalizar reparto</string>
-    <string name="people_add_inline">+ Añadir persona</string>
-    <string name="people_who_gave_money">¿Quién te dio este dinero?</string>
-    <string name="people_who_received_money">¿A quién le diste este dinero?</string>
     <string name="people_shared_expense_default">Gasto compartido</string>
-    <string name="people_gave_default">Entregado a %1$s</string>
     <string name="people_remove_direct">Quitar de deudas individuales</string>
-    <string name="people_no_spaces_yet">Aún no hay espacios compartidos.</string>
-    <string name="people_no_space_matches">No hay opciones disponibles en tus espacios compartidos.</string>
 </resources>

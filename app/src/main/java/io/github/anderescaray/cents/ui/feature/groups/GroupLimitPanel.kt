@@ -124,7 +124,7 @@ private fun LimitEditor(
             modifier = Modifier.verticalScroll(rememberScrollState()).padding(vertical = CentsDimens.spacingL),
             verticalArrangement = Arrangement.spacedBy(CentsDimens.spacingL),
         ) {
-            CentsListSection(footer = stringResource(R.string.group_limit_info)) {
+            CentsListSection {
                 CentsTextField(
                     value = AmountEntry.toTypedText(text),
                     onValueChange = { text = AmountEntry.sanitize(it) },

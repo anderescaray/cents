@@ -31,14 +31,23 @@ internal fun BookingPicker(
     date: LocalDate,
     value: Booking,
     withCategory: Boolean = false,
-    onChange: (Booking) -> Unit,
+    /** What it goes back to when the movement picked is not the one any more. */
+    otherwise: Booking = Booking.None,
+    /** Nothing was chosen yet: a new movement is only written when none there already looks like it. */
+    untouched: Boolean = false,
+    /** What it is now, and whether the owner chose it. */
+    onChange: (Booking, Boolean) -> Unit,
 ) {
+    val choose = { booking: Booking -> onChange(booking, true) }
     val accounts by vm.accounts.collectAsStateWithLifecycle()
     var alike by remember { mutableStateOf(emptyList<Alike>()) }
     LaunchedEffect(cents, paying, date) {
         alike = vm.alike(cents, paying, date)
         // The amount or the day changed under it: it is not that movement any more.
-        if (value is Booking.Existing && alike.none { it.id == value.transactionId }) onChange(Booking.None)
+        when {
+            untouched -> onChange(if (alike.isEmpty()) otherwise else Booking.None, false)
+            value is Booking.Existing && alike.none { it.id == value.transactionId } -> onChange(otherwise, false)
+        }
     }
     if (accounts.isEmpty() && alike.isEmpty()) return
     Column(verticalArrangement = Arrangement.spacedBy(CentsDimens.spacingS)) {
@@ -46,14 +55,14 @@ internal fun BookingPicker(
         Choices {
             CentsChip(
                 stringResource(R.string.sh_book_none),
-                { onChange(Booking.None) },
+                { choose(Booking.None) },
                 selected =
                     value == Booking.None,
             )
             alike.forEach { movement ->
                 CentsChip(
                     listOf(movement.note, movement.date.medium()).filter { it.isNotBlank() }.joinToString(" · "),
-                    { onChange(Booking.Existing(movement.id)) },
+                    { choose(Booking.Existing(movement.id)) },
                     selected = (value as? Booking.Existing)?.transactionId == movement.id,
                     iconRes = R.drawable.ic_tab_transactions,
                 )
@@ -61,13 +70,13 @@ internal fun BookingPicker(
             accounts.forEach { account ->
                 CentsChip(
                     account.name,
-                    { onChange(Booking.Record(account.id, (value as? Booking.Record)?.categoryId)) },
+                    { choose(Booking.Record(account.id, (value as? Booking.Record)?.categoryId)) },
                     selected = (value as? Booking.Record)?.accountId == account.id,
                     iconRes = R.drawable.ic_wallet,
                 )
             }
         }
-        if (withCategory && value is Booking.Record) PersonalCategory(vm, value, onChange)
+        if (withCategory && value is Booking.Record) PersonalCategory(vm, value, choose)
     }
 }
 

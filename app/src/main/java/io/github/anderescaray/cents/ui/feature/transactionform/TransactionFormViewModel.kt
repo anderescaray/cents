@@ -107,7 +107,14 @@ data class TransactionFormUiState(
     val saving: Boolean = false,
     val writeFailed: Boolean = false,
     val finished: Boolean = false,
+    /** Once saved, it goes on to what it is to a shared space. */
+    val sharing: Boolean = false,
+    /** The movement just saved that is to be shared, for whoever closes the form. */
+    val toShare: Long? = null,
 ) {
+    /** Only a new expense in euros: an existing one is shared from its own row, and a space is in euros. */
+    val canShare: Boolean get() = !isEditing && kind == TransactionKind.EXPENSE && currency == DEFAULT_CURRENCY
+
     val selectedAccount: Account? get() = accounts.firstOrNull { it.id == selectedAccountId }
 
     val amount: Money get() = Money(AmountEntry.toMinorUnits(amountInput), currency)
@@ -512,6 +519,9 @@ class TransactionFormViewModel
 
         fun setDate(date: LocalDate) = form.update { it.copy(date = date, pickingDate = false).withOfferedGroups() }
 
+        /** Whether saving goes on to share it. Tapping it again leaves it as the owner's alone. */
+        fun toggleSharing() = form.update { it.copy(sharing = !it.sharing) }
+
         fun setNote(note: String) = form.update { it.copy(note = note, writeFailed = false) }
 
         fun save() {
@@ -548,6 +558,7 @@ class TransactionFormViewModel
                             transactionRepository.addTransaction(movement)
                         } else {
                             transactionRepository.updateTransaction(movement)
+                            transactionId
                         }
                     }
                 // Only a new one moves the default: correcting an old movement is not choosing
@@ -565,6 +576,7 @@ class TransactionFormViewModel
                         saving = false,
                         writeFailed = written.isFailure,
                         finished = written.isSuccess,
+                        toShare = written.getOrNull()?.takeIf { state.sharing && state.canShare },
                     )
                 }
             }

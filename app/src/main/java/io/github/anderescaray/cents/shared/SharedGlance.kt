@@ -24,7 +24,6 @@ import io.github.anderescaray.cents.ui.LocalSharingNavigation
 import io.github.anderescaray.cents.ui.components.CentsChip
 import io.github.anderescaray.cents.ui.components.CentsListRow
 import io.github.anderescaray.cents.ui.components.CentsListSection
-import io.github.anderescaray.cents.ui.components.UndoBanner
 import io.github.anderescaray.cents.ui.theme.CentsDimens
 import io.github.anderescaray.cents.ui.theme.CentsTheme
 import io.github.anderescaray.cents.ui.util.relativeLabel
@@ -94,17 +93,10 @@ internal fun SharedBook.jointRows(): List<JointRow> =
 @Composable
 internal fun WithShared(screen: @Composable (SharedGlance) -> Unit) {
     val vm: SharedViewModel = hiltViewModel()
-    val erased by vm.erased.collectAsStateWithLifecycle()
     SharedProblem(vm)
     Box {
         screen(rememberSharedGlance(vm))
-        if (erased != null) {
-            UndoBanner(
-                stringResource(R.string.sh_removed),
-                vm::undo,
-                Modifier.align(Alignment.BottomCenter).padding(CentsDimens.screenMargin),
-            )
-        }
+        SharedUndo(vm, Modifier.align(Alignment.BottomCenter))
     }
 }
 

@@ -3,7 +3,6 @@ package io.github.anderescaray.cents
 import android.app.Application
 import android.content.res.Configuration
 import android.os.Build
-import androidx.work.WorkManager
 import dagger.hilt.android.HiltAndroidApp
 import io.github.anderescaray.cents.shared.SharedStore
 import io.github.anderescaray.cents.shared.scheduleSharedWork
@@ -34,12 +33,9 @@ class CentsApplication : Application() {
         // The language chosen in Settings, and the phone's, which amounts and dates are written in.
         AppLanguages.onAppStart(this)
         PhoneLocale.onAppStart(this)
-        // Under Robolectric, launching a background collector over the on-disk Room database from
-        // Application.onCreate races sandbox teardown whenever local.properties configures Supabase.
-        if (BuildConfig.SYNC_PROJECT.isNotBlank() &&
-            Build.FINGERPRINT != ROBOLECTRIC_FINGERPRINT &&
-            WorkManager.isInitialized()
-        ) {
+        // Not under Robolectric: a collector over the database on disk would outlive each test, and
+        // fail the ones after it on any machine whose local.properties has the Supabase keys.
+        if (BuildConfig.SYNC_PROJECT.isNotBlank() && Build.FINGERPRINT != ROBOLECTRIC) {
             appScope.launch {
                 scheduleSharedWork(this@CentsApplication, sharedStore.get())
             }
@@ -53,6 +49,6 @@ class CentsApplication : Application() {
     }
 
     private companion object {
-        const val ROBOLECTRIC_FINGERPRINT = "robolectric"
+        const val ROBOLECTRIC = "robolectric"
     }
 }

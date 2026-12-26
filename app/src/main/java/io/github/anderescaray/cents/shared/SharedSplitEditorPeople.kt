@@ -54,7 +54,8 @@ internal fun shareTag(person: String) = "sharedShare-$person"
 
 /**
  * Who a total is shared between and how. [people] are all who could be, the owner first; [adding]
- * is how somebody new comes in, already ticked.
+ * is how somebody new comes in, already ticked. Outside a space, [direct], that is everybody the
+ * owner knows, so once parts are typed only the ones in it are listed.
  */
 @Composable
 internal fun SplitEditor(
@@ -63,13 +64,28 @@ internal fun SplitEditor(
     split: SplitDraft,
     total: Long,
     repeats: Boolean,
+    direct: Boolean,
     onChange: (SplitDraft) -> Unit,
     adding: @Composable (close: () -> Unit) -> Unit,
 ) {
+    // Who it is between is settled, and what is left is how much each: two names and two amounts.
+    val custom = split.mode != SplitMode.EQUAL
+    var choosing by rememberSaveable(custom) { mutableStateOf(split.people.size < 2) }
+    val settled = custom && !choosing && split.people.size > 1 && (direct || people.size == 2)
+    val listed = if (settled) people.filterKeys { it in split.people } else people
     Column(verticalArrangement = Arrangement.spacedBy(CentsDimens.spacingS)) {
         WayOfSplitting(split, total, repeats, onChange)
-        Everybody(people, split, onChange, adding)
-        PeopleRows(people, self, split, total, onChange)
+        if (!settled) Everybody(people, split, direct, onChange, adding)
+        PeopleRows(listed, self, split, total, settled, onChange)
+        if (settled) {
+            WideChoices {
+                CentsChip(
+                    stringResource(R.string.sh_editor_add_person),
+                    { choosing = true },
+                    iconRes = R.drawable.ic_plus,
+                )
+            }
+        }
         SplitRemarks(people, self, split, total, onChange)
     }
 }
@@ -106,7 +122,10 @@ private fun WayOfSplitting(
                 Note(stringResource(R.string.sh_editor_repeat_ways), Inset.padding(vertical = CentsDimens.spacingXs))
             } else {
                 WideChoices {
-                    ways.forEach { (way, label) ->
+                    // Shares are for families of different sizes. Between two they only confuse.
+                    val two = split.people.size == 2 && split.mode != SplitMode.WEIGHTS
+                    val offered = if (two) ways.filter { it.first != SplitMode.WEIGHTS } else ways
+                    offered.forEach { (way, label) ->
                         CentsChip(stringResource(label), { onChange(split.by(way)) }, selected = split.mode == way)
                     }
                 }
@@ -126,14 +145,17 @@ private val ways =
 private fun Everybody(
     people: Map<String, String>,
     split: SplitDraft,
+    direct: Boolean,
     onChange: (SplitDraft) -> Unit,
     adding: @Composable (close: () -> Unit) -> Unit,
 ) {
     var open by rememberSaveable { mutableStateOf(false) }
     Column {
         WideChoices {
-            CentsChip(stringResource(R.string.sh_editor_all), { onChange(split.copy(people = people.keys)) })
-            CentsChip(stringResource(R.string.sh_editor_none), { onChange(split.copy(people = emptySet())) })
+            if (!direct) {
+                CentsChip(stringResource(R.string.sh_editor_all), { onChange(split.copy(people = people.keys)) })
+                CentsChip(stringResource(R.string.sh_editor_none), { onChange(split.copy(people = emptySet())) })
+            }
             CentsChip(
                 stringResource(R.string.sh_editor_add_person),
                 { open = !open },
@@ -151,6 +173,7 @@ private fun PeopleRows(
     self: String,
     split: SplitDraft,
     total: Long,
+    settled: Boolean,
     onChange: (SplitDraft) -> Unit,
 ) {
     var query by rememberSaveable { mutableStateOf("") }
@@ -169,8 +192,9 @@ private fun PeopleRows(
                 if (split.mode == SplitMode.EQUAL || !person.chosen) {
                     ChoiceRow(person) { onChange(split.toggle(id)) }
                 } else {
-                    TypedRow(person, split.mode, values[id].orEmpty(), { onChange(split.toggle(id)) }) {
-                        onChange(split.type(id, it, total))
+                    val toggle = { onChange(split.toggle(id)) }.takeUnless { settled }
+                    TypedRow(person, split.mode, values[id].orEmpty(), toggle) {
+                        onChange(split.type(id, it))
                     }
                 }
             }
@@ -189,6 +213,9 @@ private class Participant(
 ) {
     /** The owner is asked rather than named, because being in it or not is theirs to say. */
     val title @Composable get() = if (owner) stringResource(R.string.sh_editor_include_me) else name
+
+    /** Beside an amount it is whose amount that is. */
+    val whose @Composable get() = if (owner) stringResource(R.string.sh_you) else name
 }
 
 @Composable
@@ -213,7 +240,8 @@ private fun TypedRow(
     person: Participant,
     mode: SplitMode,
     value: String,
-    onToggle: () -> Unit,
+    /** Null when who is in it is not asked here. */
+    onToggle: (() -> Unit)?,
     onType: (String) -> Unit,
 ) {
     val stacked = LocalDensity.current.fontScale > LARGE_FONT
@@ -226,21 +254,21 @@ private fun TypedRow(
             Row(
                 Modifier
                     .weight(1f)
-                    .toggleable(true, role = Role.Checkbox) { onToggle() }
+                    .then(onToggle?.let { Modifier.toggleable(true, role = Role.Checkbox) { _ -> it() } } ?: Modifier)
                     .padding(vertical = CentsDimens.spacingS),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(CentsDimens.spacingM),
             ) {
                 PersonBadge(person.name, person.id)
                 Column(Modifier.weight(1f)) {
-                    Text(person.title, style = CentsTheme.typography.headline, color = CentsTheme.colors.label)
+                    Text(person.whose, style = CentsTheme.typography.headline, color = CentsTheme.colors.label)
                     if (mode != SplitMode.AMOUNTS) person.share?.let { Note(displayEuros(it)) }
                 }
-                if (stacked) Tick()
+                if (stacked && onToggle != null) Tick()
             }
             if (!stacked) {
                 ShareField(person, mode, value, onType)
-                Tick()
+                if (onToggle != null) Tick()
             }
         }
         if (stacked) {
@@ -280,8 +308,7 @@ private fun ShareField(
     onType: (String) -> Unit,
     modifier: Modifier = Modifier.width(FIELD_WIDTH),
 ) {
-    val label =
-        stringResource(R.string.sh_editor_part_of, if (person.owner) stringResource(R.string.sh_you) else person.name)
+    val label = stringResource(R.string.sh_editor_part_of, person.whose)
     val style = CentsTheme.typography.headline.copy(color = CentsTheme.colors.label, textAlign = TextAlign.End)
     Row(
         modifier

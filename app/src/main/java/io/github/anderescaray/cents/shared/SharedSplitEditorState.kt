@@ -47,7 +47,8 @@ internal sealed interface SplitProblem {
  * outside any space and a movement of the bank all go through it.
  *
  * Each way of splitting keeps what was typed in it, so going to another and back loses nothing.
- * Until something is typed in one it follows an even split, whoever comes or goes.
+ * Whoever has nothing typed takes an even part of what the others leave: say what one of two pays
+ * and the rest is the other's.
  */
 @Serializable
 internal data class SplitDraft(
@@ -65,14 +66,56 @@ internal data class SplitDraft(
 
     /** What stands in each person's field. */
     fun values(total: Long): Map<String, String> {
-        val own = typed[mode] ?: return even(total)
-        return people.associateWith { own[it] ?: if (mode == SplitMode.WEIGHTS) ONE else "" }
+        val own = typed[mode]?.filterKeys { it in people }
+        return when {
+            own == null -> even(total)
+            mode == SplitMode.WEIGHTS -> people.associateWith { own[it] ?: ONE }
+            else -> people.associateWith { own[it].orEmpty() } + left(own, total)
+        }
+    }
+
+    /** What is left once [said] is taken away, between whoever has said nothing. */
+    private fun left(
+        said: Map<String, String>,
+        total: Long,
+    ): Map<String, String> {
+        val others = people - said.keys
+        if (others.isEmpty() || total <= 0L) return emptyMap()
+        val percent = mode == SplitMode.PERCENT
+        val taken =
+            said.values.sumOf {
+                if (percent) {
+                    (
+                        parsePercent(
+                            it,
+                        ) ?: 0
+                    ).toLong()
+                } else {
+                    AmountEntry.toMinorUnits(it)
+                }
+            }
+        val rest = (if (percent) WHOLE_POINTS.toLong() else total) - taken
+        return when {
+            rest > 0L -> {
+                equalShares(rest, others).mapValues { (_, part) ->
+                    if (percent) formatPercent(part.toInt(), AmountEntry.SEPARATOR) else typedCents(part)
+                }
+            }
+
+            // All of it for one of two is plain. Among more, nothing for somebody has to be meant.
+            people.size == 2 -> {
+                others.associateWith { "0" }
+            }
+
+            else -> {
+                emptyMap()
+            }
+        }
     }
 
     fun type(
         id: String,
         text: String,
-        total: Long,
     ): SplitDraft {
         val clean =
             when (mode) {
@@ -80,7 +123,8 @@ internal data class SplitDraft(
                 SplitMode.WEIGHTS -> text.filter { it in '0'..'9' }.take(TYPED_DIGITS)
                 else -> AmountEntry.sanitize(text)
             }
-        val kept = typed[mode].orEmpty() + values(total)
+        // Between two, the one typed last decides, and the other always has the rest.
+        val kept = if (mode != SplitMode.WEIGHTS && people.size == 2) emptyMap() else typed[mode].orEmpty()
         return copy(typed = typed + (mode to kept + (id to clean)))
     }
 

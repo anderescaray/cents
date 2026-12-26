@@ -30,7 +30,7 @@ internal fun SplitDraft.giveRest(
         } else {
             typedCents(next)
         }
-    return type(id, text, total)
+    return type(id, text)
 }
 
 private fun SplitDraft.part(

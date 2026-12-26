@@ -73,6 +73,7 @@ internal fun ExpenseForm(
         title = stringResource(if (previous == null) R.string.sh_editor_title else R.string.sh_edit_expense),
         changed = typed != first,
         close = close,
+        tall = true,
         footer = {
             EditorFooter(now.expense(previous, self), problem, space.members, self, now.repeats != null) {
                 CentsButton(
@@ -315,7 +316,9 @@ private class Editor(
 
     @Composable
     private fun Between() {
-        SplitEditor(people, self, now.split, now.total, now.repeats != null, { edit { copy(split = it) } }) { close ->
+        val repeats = now.repeats != null
+        val change = { split: SplitDraft -> edit { copy(split = split) } }
+        SplitEditor(people, self, now.split, now.total, repeats, space.direct, change) { close ->
             val you = stringResource(R.string.sh_you)
             AddPerson(null) { name ->
                 vm.perform({ id ->

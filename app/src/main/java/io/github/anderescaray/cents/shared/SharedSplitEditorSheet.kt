@@ -33,7 +33,8 @@ import io.github.anderescaray.cents.ui.theme.CentsTheme
 internal val Inset = Modifier.padding(horizontal = CentsDimens.screenMargin)
 
 /**
- * A sheet that scrolls over a [footer] always in view, above the keyboard and the system bars.
+ * A sheet that scrolls over a [footer] always in view, above the keyboard and the system bars. A
+ * [tall] one takes all the height there is, so that it does not jump as its parts open and close.
  * With something [changed] in it, closing it any way at all asks first.
  */
 @Composable
@@ -41,6 +42,7 @@ internal fun EditorSheet(
     title: String,
     changed: Boolean,
     close: () -> Unit,
+    tall: Boolean = false,
     footer: @Composable ColumnScope.() -> Unit,
     content: @Composable ColumnScope.() -> Unit,
 ) {
@@ -50,7 +52,7 @@ internal fun EditorSheet(
     // A sheet dragged down to close stays down. Opened again it is back up, with what it held.
     key(opened) {
         SharedSheet(title, { if (changed) leaving = true else close() }) {
-            PinnedFooter(scroll, footer, content)
+            PinnedFooter(scroll, tall, footer, content)
         }
     }
     if (leaving) {
@@ -75,6 +77,7 @@ internal fun EditorSheet(
 @Composable
 internal fun PinnedFooter(
     scroll: ScrollState,
+    tall: Boolean,
     footer: @Composable ColumnScope.() -> Unit,
     content: @Composable ColumnScope.() -> Unit,
 ) {
@@ -82,7 +85,7 @@ internal fun PinnedFooter(
         Column(
             modifier =
                 Modifier
-                    .weight(1f, fill = false)
+                    .weight(1f, fill = tall)
                     .verticalScroll(scroll)
                     .padding(vertical = CentsDimens.spacingM),
             verticalArrangement = Arrangement.spacedBy(CentsDimens.spacingL),

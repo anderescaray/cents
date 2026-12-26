@@ -1,0 +1,25 @@
+name: Compartido preview
+on:
+  push:
+    branches: [feat/compartido-simple]
+permissions:
+  contents: read
+concurrency:
+  group: compartido-preview
+  cancel-in-progress: true
+jobs:
+  preview:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '25'
+      - uses: gradle/actions/setup-gradle@v5
+      - run: ./gradlew assembleDebug -PsharedPreview=true
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cents-compartido
+          path: app/build/outputs/apk/debug/*.apk
+      - run: ./gradlew testDebugUnitTest --tests '*.shared.*' --tests '*.household.*' spotlessCheck detekt --continue

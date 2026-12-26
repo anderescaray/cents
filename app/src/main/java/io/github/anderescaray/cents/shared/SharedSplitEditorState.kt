@@ -235,6 +235,8 @@ internal data class EditorState(
     val movementId: Long? = null,
     val accountId: Long? = null,
     val categoryId: Long? = null,
+    /** Whether the owner said so. Until then it is the account they use, unless the bank told of it already. */
+    val booked: Boolean = false,
     val remember: Boolean = false,
     /** The joint account that pays it. It is then nobody's debt, and nobody's own money. */
     val joint: String? = null,
@@ -258,14 +260,26 @@ internal data class EditorState(
     fun costing(
         raw: String,
         usual: Long?,
-    ) = costing(raw).let { if (movementId != null && it.movementId == null) it.copy(accountId = usual) else it }
+    ) = costing(raw).let {
+        if (movementId != null &&
+            it.movementId == null
+        ) {
+            it.copy(accountId = usual, booked = false)
+        } else {
+            it
+        }
+    }
 
     fun booked(booking: Booking) =
         copy(
             movementId = (booking as? Booking.Existing)?.transactionId,
             accountId = (booking as? Booking.Record)?.accountId,
             categoryId = (booking as? Booking.Record)?.categoryId,
+            booked = true,
         )
+
+    /** Paid by the joint account [id], which is given nothing back. */
+    fun paidFrom(id: String) = copy(joint = id, refund = false)
 
     /** A charge that comes round keeps amounts, and is not something a shop gave back. */
     fun repeating(frequency: Frequency?) =

@@ -204,6 +204,7 @@ class SharedViewModel
             joint: String?,
         ) {
             store.update(spaceId) { current ->
+                if (joint != null) current.holding(joint)
                 val (filed, category) = current.withCategory(expense.category)
                 val rule =
                     SharedRule(

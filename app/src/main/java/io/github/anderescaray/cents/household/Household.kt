@@ -140,17 +140,8 @@ data class Household(
 
     val categories: List<String> get() = ledger.map { it.category }.filter { it.isNotBlank() }.distinct()
 
-    /** A transfer counts only for the accounts still here: one of its two can have been deleted. */
-    val balanceCents: Long by lazy {
-        val open = accounts.mapTo(mutableSetOf()) { it.id }
-        ledger.sumOf { entry ->
-            if (entry.kind == HouseKind.TRANSFER) {
-                setOf(entry.accountId, entry.destination).filter { it in open }.sumOf(entry::cashChange)
-            } else {
-                entry.cashChange(entry.accountId)
-            }
-        }
-    }
+    /** Only of the accounts still here: something can arrive about one that was deleted meanwhile. */
+    val balanceCents: Long by lazy { accounts.map { it.id }.distinct().sumOf(::balance) }
 
     fun balance(accountId: String): Long = ledger.sumOf { it.cashChange(accountId) }
 

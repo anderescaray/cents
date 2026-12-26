@@ -16,7 +16,10 @@ import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.anderescaray.cents.R
+import io.github.anderescaray.cents.data.local.entity.TransactionEntity
+import io.github.anderescaray.cents.domain.model.TransactionKind
 import io.github.anderescaray.cents.ui.theme.CentsTheme
+import io.github.anderescaray.cents.ui.util.medium
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -26,6 +29,8 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.ParameterizedRobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
+import java.time.Instant
+import java.time.LocalDate
 
 /** The one split editor over a real store, once in each language the app speaks. */
 @RunWith(ParameterizedRobolectricTestRunner::class)
@@ -131,6 +136,33 @@ class SharedSplitEditorTest(
         press(R.string.sh_book_none)
         saved()
         assertTrue(runBlocking { db.transactionDao().observeAll().first() }.isEmpty())
+    }
+
+    @Test
+    fun `what the bank already told of is not written a second time`() {
+        val before =
+            runBlocking {
+                val now = Instant.now()
+                db.transactionDao().insert(
+                    TransactionEntity(
+                        accountId = accountId,
+                        categoryId = null,
+                        kind = TransactionKind.EXPENSE,
+                        amountMinor = 12_000L,
+                        currency = "EUR",
+                        date = LocalDate.now(),
+                        note = "Card",
+                        createdAt = now,
+                        updatedAt = now,
+                    ),
+                )
+                db.transactionDao().observeAll().first()
+            }
+        show()
+        type("120")
+        await { shown("Card · " + LocalDate.now().medium()) }
+        saved()
+        assertEquals(before.size, runBlocking { db.transactionDao().observeAll().first() }.size)
     }
 
     @Test

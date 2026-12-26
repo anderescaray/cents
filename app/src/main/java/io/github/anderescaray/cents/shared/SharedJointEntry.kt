@@ -145,8 +145,8 @@ internal fun JointEntry(
         JointDetails(space, draft, kind) { draft = it }
         if (kind == HouseKind.DEPOSIT) {
             Column(Inset) {
-                BookingPicker(vm, draft.cents, paying = true, LocalDate.parse(draft.date), draft.booking) {
-                    draft = draft.booked(it)
+                BookingPicker(vm, draft.cents, paying = true, LocalDate.parse(draft.date), draft.booking) { picked, _ ->
+                    draft = draft.booked(picked)
                 }
             }
         }

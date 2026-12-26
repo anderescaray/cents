@@ -2,6 +2,7 @@ package io.github.anderescaray.cents.shared
 
 import io.github.anderescaray.cents.domain.model.Frequency
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -167,6 +168,13 @@ class SharedSplitEditorStateTest {
     }
 
     /** Three parts typed that come three short of a hundred. */
+    @Test
+    fun `what the joint account pays is no refund, whoever pays it afterwards`() {
+        val refund = state(SplitDraft(setOf("me"))).copy(refund = true)
+        val monthly = refund.paidFrom("j").repeating(Frequency.MONTHLY)
+        assertFalse(monthly.copy(joint = null).refund)
+    }
+
     private fun said(mode: SplitMode) =
         three
             .by(mode)

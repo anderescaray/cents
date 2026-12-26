@@ -7,15 +7,19 @@ import io.github.anderescaray.cents.household.HouseKind
 private fun HouseEntry.touches(id: String) = accountId == id || (kind == HouseKind.TRANSFER && destination == id)
 
 /**
- * The space without its joint account [id] and everything written on it. A transfer with another
- * account that stays is kept, because the money did move in that one.
+ * The space without its joint account [id] and everything written on it. While another one stays, so
+ * do a transfer with it, because the money did move there, and the limits, which are for every account.
  */
 internal fun Space.withoutAccount(id: String): Space {
     val others = household.accounts.mapTo(mutableSetOf()) { it.id } - id
     val entries =
-        household.entries.filter { entry ->
-            !entry.touches(id) ||
-                (entry.kind == HouseKind.TRANSFER && (entry.accountId in others || entry.destination in others))
+        household.entries.mapNotNull { entry ->
+            when {
+                !entry.touches(id) -> entry
+                entry.kind == HouseKind.TRANSFER -> entry.takeIf { it.accountId in others || it.destination in others }
+                entry.kind == HouseKind.BUDGET -> others.firstOrNull()?.let { entry.copy(accountId = it) }
+                else -> null
+            }
         }
     return copy(
         household = household.copy(entries = entries),
@@ -27,9 +31,13 @@ internal fun Space.withoutAccount(id: String): Space {
 internal val Space.canOpenAccount: Boolean
     get() = !direct && household.accounts.isEmpty()
 
-/** With its first joint account, or one more. What the space is belongs to an administrator. */
-internal fun Space.withAccount(opened: HouseEntry): Space = copy(isHouse = isHouse || admin).save(opened)
+/** The space, if its joint account [id] is still there: somebody may have deleted it while a form was open. */
+internal fun Space.holding(id: String): Space = if (household.accounts.any { it.id == id }) this else throw Stale()
 
 /** An administrator can delete any account. Anybody else, one that nothing has been written on yet. */
 internal fun Space.canDeleteAccount(id: String): Boolean =
-    admin || household.entries.none { it.kind != HouseKind.OPEN && it.touches(id) }
+    admin ||
+        (
+            household.entries.none { it.kind != HouseKind.OPEN && it.touches(id) } &&
+                rules.values.none { it.accountId == id }
+        )

@@ -357,7 +357,7 @@ class SharedLedger
             val movement = checkNotNull(transactions.findById(transactionId))
             link(movement, spaceId, entry.id, LinkRole.ADVANCE)
             contribution(movement, spaceId)
-            store.update(spaceId) { it.saveNamed(entry) }
+            store.update(spaceId) { it.holding(entry.accountId).saveNamed(entry) }
         }
 
         /** Something spent from the joint account. It is nobody's own money, so no book of theirs moves. */
@@ -367,9 +367,7 @@ class SharedLedger
         ) {
             require(entry.kind == HouseKind.EXPENSE)
             store.update(spaceId) { space ->
-                // Somebody may have deleted the account while the form was open.
-                if (space.household.accounts.none { it.id == entry.accountId }) throw Stale()
-                space.saveNamed(entry)
+                space.holding(entry.accountId).saveNamed(entry)
             }
         }
 
@@ -380,7 +378,7 @@ class SharedLedger
             booking: Booking,
         ) = database.withTransaction {
             require(entry.kind == HouseKind.DEPOSIT)
-            store.update(spaceId) { it.save(entry) }
+            store.update(spaceId) { it.holding(entry.accountId).save(entry) }
             book(booking, TransactionKind.EXPENSE, entry.cents, entry.date)?.let { movement ->
                 link(movement, spaceId, entry.id, LinkRole.CONTRIBUTION)
                 contribution(movement, spaceId)
@@ -410,7 +408,7 @@ class SharedLedger
             booking: Booking,
         ) = database.withTransaction {
             require(entry.kind == HouseKind.REFUND || entry.kind == HouseKind.REPAY)
-            store.update(spaceId) { it.save(entry) }
+            store.update(spaceId) { it.holding(entry.accountId).save(entry) }
             repay(spaceId, entry.id, entry.kind == HouseKind.REPAY, entry.cents, entry.date, booking)
         }
 
@@ -435,13 +433,7 @@ class SharedLedger
             erase: Boolean,
         ) = database.withTransaction {
             val link = dao.link(transactionId) ?: return@withTransaction
-            dao.unlink(transactionId)
-            dao.forgetRefunds(transactionId)
-            val movement = transactions.findById(transactionId)
-            if (movement != null && link.role in putIn) {
-                val before = link.categoryId?.takeIf { database.categoryDao().findById(it) != null }
-                transactions.update(movement.copy(categoryId = before, updatedAt = clock.instant()))
-            }
+            database.letGo(transactionId, clock)
             if (erase && link.spaceId in store.load().spaces) {
                 store.update(link.spaceId) { space ->
                     space.without(link.recordId)
@@ -597,7 +589,6 @@ class SharedLedger
 
         private companion object {
             const val DAYS_NEAR = 7L
-            val putIn = setOf(LinkRole.ADVANCE, LinkRole.CONTRIBUTION)
         }
     }
 

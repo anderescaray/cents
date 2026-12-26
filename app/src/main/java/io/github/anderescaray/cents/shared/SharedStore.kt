@@ -125,6 +125,12 @@ class SharedStore
             val (gone, kept) = changed.entries.partition { it.value == DELETED }
             dao.save(kept.map { SpaceRecordEntity(space.id, it.key, it.value) })
             gone.forEach { dao.deleteRecord(space.id, it.key) }
+            // Deleted on another phone: the owner's movement stays, and is no longer that record.
+            if (!queue && previous != null) {
+                (previous.recordNames - space.recordNames)
+                    .flatMap { dao.linksTo(space.id, it) }
+                    .forEach { database.letGo(it.transactionId, clock) }
+            }
             return next
         }
 

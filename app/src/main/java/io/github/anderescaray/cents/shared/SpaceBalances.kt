@@ -258,4 +258,4 @@ private fun EverybodysBalance(
 }
 
 /** A home goes on after a month is settled. A trip that is even is usually over. */
-private val Space.mayBeOver: Boolean get() = !isHouse && !archived && expenses.isNotEmpty()
+private val Space.mayBeOver: Boolean get() = !joint && !archived && expenses.isNotEmpty()

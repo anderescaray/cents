@@ -442,4 +442,63 @@ class SharedLedgerTest {
         assertTrue(space.canDeleteAccount("j"))
         assertFalse(space.save(HouseEntry(HouseKind.EXPENSE, "j", 100, "2026-08-15")).canDeleteAccount("j"))
     }
+
+    @Test
+    fun `limits outlive the account they were typed on while another one stays`() {
+        val limit = HouseEntry(HouseKind.BUDGET, "j", 30_000, "2026-08-15", category = "Food", id = "limit")
+        val both = Space("s", "Home", mapOf("m" to "M")).save(opened("j")).save(limit).save(opened("k"))
+        val one = both.withoutAccount("j")
+        assertEquals(listOf(limit.copy(accountId = "k")), one.household.entries.filter { it.id == "limit" })
+        assertTrue(
+            one
+                .withoutAccount("k")
+                .household.entries
+                .isEmpty(),
+        )
+    }
+
+    @Test
+    fun `the joint total is what its accounts add up to, whatever arrives late`() {
+        val late = HouseEntry(HouseKind.EXPENSE, "gone", 5_000, "2026-08-15")
+        val space = Space("s", "Home", mapOf("m" to "M")).save(opened("k").copy(cents = 10_000)).save(late)
+        assertEquals(10_000L, space.household.balanceCents)
+    }
+
+    @Test
+    fun `an account with a charge to come is an administrator's to delete`() {
+        val rule = SharedRule("r", "Rent", 100, "", emptyMap(), Frequency.MONTHLY, "2030-01-01", accountId = "j")
+        val local = LocalState(linked = true, admin = false)
+        val space = Space("s", "Home", mapOf("m" to "M"), local = local).save(opened("j"))
+        assertFalse(space.copy(rules = mapOf("r" to rule)).canDeleteAccount("j"))
+    }
+
+    @Test
+    fun `nothing is put into an account somebody deleted meanwhile`() =
+        runTest {
+            val space = trip()
+            val deposit = HouseEntry(HouseKind.DEPOSIT, "j", 100, "2026-08-15", memberId = self())
+            val refused = runCatching { ledger.contribute(space.id, deposit, Booking.None) }
+            assertTrue(refused.exceptionOrNull() is Stale)
+        }
+
+    @Test
+    fun `what another phone deletes lets go of the owner's movement`() =
+        runTest {
+            val space = trip()
+            store.update(space.id) { it.save(opened("j")) }
+            val put = pay(20_000, "2026-08-16")
+            val deposit = HouseEntry(HouseKind.DEPOSIT, "j", 20_000, "2026-08-16", memberId = self(), id = "dep")
+            ledger.contribute(space.id, deposit, Booking.Existing(put))
+            assertEquals(mapOf("dep" to put), ledger.links.first())
+
+            store.edit(queue = false) { book ->
+                val known = book.spaces.getValue(space.id)
+                book.copy(spaces = book.spaces + (space.id to known.withoutAccount("j")))
+            }
+            assertTrue(ledger.links.first().isEmpty())
+            assertEquals(food, db.transactionDao().findById(put)?.categoryId)
+        }
+
+    private fun opened(account: String) =
+        HouseEntry(HouseKind.OPEN, account, 0, "2026-08-15", name = account, id = "open$account")
 }

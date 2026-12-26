@@ -59,6 +59,23 @@ internal suspend fun CentsDatabase.reconcile(
     }
 }
 
+/** What was put into a joint account, which is filed under the household's own category meanwhile. */
+internal val putIn = setOf(LinkRole.ADVANCE, LinkRole.CONTRIBUTION)
+
+/** Unties a movement of the owner's from its record, back under the category it had. */
+internal suspend fun CentsDatabase.letGo(
+    transactionId: Long,
+    clock: Clock,
+) {
+    val dao = sharedDao()
+    val link = dao.link(transactionId) ?: return
+    dao.unlink(transactionId)
+    dao.forgetRefunds(transactionId)
+    val movement = transactionDao().findById(transactionId)?.takeIf { link.role in putIn } ?: return
+    val before = link.categoryId?.takeIf { categoryDao().findById(it) != null }
+    transactionDao().update(movement.copy(categoryId = before, updatedAt = clock.instant()))
+}
+
 /** The household with its personal contribution category, made once and called what the space is. */
 internal suspend fun Space.withContributions(
     database: CentsDatabase,

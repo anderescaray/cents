@@ -95,8 +95,8 @@ internal fun PaymentSheet(
         if (movement == null) {
             Column(Modifier.screenMargin()) {
                 val paying = !due.incoming
-                BookingPicker(vm, draft.cents, paying, draft.date, draft.booking, withCategory = paying) {
-                    draft.booking = it
+                BookingPicker(vm, draft.cents, paying, draft.date, draft.booking, withCategory = paying) { picked, _ ->
+                    draft.booking = picked
                 }
             }
         }

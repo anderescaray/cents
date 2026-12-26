@@ -50,7 +50,8 @@ abstract class SharedSplitEditorHarness {
     internal lateinit var ledger: SharedLedger
     internal lateinit var vm: SharedViewModel
     internal lateinit var self: String
-    private var accountId = 0L
+    protected var accountId = 0L
+        private set
     protected val today: LocalDate = LocalDate.now()
 
     @Before

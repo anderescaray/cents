@@ -31,6 +31,7 @@ import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -385,7 +386,7 @@ class SharedOverviewTest(
                 .getValue("rome")
         }
         composeRule.waitUntil(5_000L) { rome().household.accounts.any { it.name == "Joint" } }
-        assertTrue(rome().isHouse)
+        assertFalse("it is still a trip", rome().isHouse)
         rig.await(rig.text(R.string.hh_total).uppercase())
     }
 

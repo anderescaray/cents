@@ -206,7 +206,7 @@ private fun Adding(
     val joint = at.joint?.let(HouseKind::valueOf)
     if (joint == HouseKind.OPEN && space != null) {
         OpeningForm(LocalDate.now(), { at.joint = null }) { opened ->
-            vm.change(space) { it.withAccount(opened) }
+            vm.change(space) { it.save(opened) }
             onJoint()
         }
     } else if (joint != null && space != null && space.household.accounts.isNotEmpty()) {

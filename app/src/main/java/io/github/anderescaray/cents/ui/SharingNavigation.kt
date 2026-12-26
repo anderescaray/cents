@@ -41,6 +41,7 @@ import io.github.anderescaray.cents.shared.SharedScreen
 import io.github.anderescaray.cents.shared.SharedStore
 import io.github.anderescaray.cents.shared.Space
 import io.github.anderescaray.cents.shared.WithShared
+import io.github.anderescaray.cents.shared.joint
 import io.github.anderescaray.cents.ui.components.CentsAlert
 import io.github.anderescaray.cents.ui.components.CentsListRow
 import io.github.anderescaray.cents.ui.components.CentsListSection
@@ -159,7 +160,7 @@ internal class SharedWalletModel
         /** What the owner owes everywhere, as Shared says it. What they are owed never hides it. */
         val owed = store.data.map { it.totals.pending.outgoing }
 
-        val households = store.data.map { book -> book.spaces.values.filter { !it.archived && it.isHouse } }
+        val households = store.data.map { book -> book.spaces.values.filter { !it.archived && it.joint } }
     }
 
 internal data class SharedWalletState(

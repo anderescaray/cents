@@ -294,7 +294,8 @@ private class Editor(
                 now.booking,
                 withCategory = true,
                 otherwise = usual?.let { Booking.Record(it) } ?: Booking.None,
-            ) { edit { booked(it) } }
+                untouched = !now.booked,
+            ) { booking, chosen -> edit { booked(booking).copy(booked = chosen) } }
         }
     }
 
@@ -368,7 +369,7 @@ private class Editor(
                 funds.forEach {
                     CentsChip(
                         it.name,
-                        { edit { copy(joint = it.id) } },
+                        { edit { paidFrom(it.id) } },
                         selected = it == fund,
                         iconRes = R.drawable.ic_shared_home.takeIf { _ -> it.emoji.isBlank() },
                         emoji = it.emoji.ifBlank { null },

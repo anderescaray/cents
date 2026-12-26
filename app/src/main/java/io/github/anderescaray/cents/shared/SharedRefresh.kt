@@ -38,7 +38,7 @@ class SharedRefresh
             val before = store.data.first()
             val failed = store.refreshAll().toMutableSet()
             val after = store.data.first()
-            after.spaces.values.filter { it.linked && it.isHouse }.forEach { space ->
+            after.spaces.values.filter { it.linked && it.joint }.forEach { space ->
                 if (space.local.lost) {
                     family.forget(space.id)
                 } else {

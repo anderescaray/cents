@@ -173,7 +173,13 @@ private fun OperationForm(
     val own = kind in booked && entry.memberId == scope.selfId
     if (own) {
         val day = LocalDate.parse(entry.date)
-        BookingPicker(vm, entry.cents, paying = kind != HouseKind.REFUND, day, booking) { booking = it }
+        BookingPicker(
+            vm,
+            entry.cents,
+            paying = kind != HouseKind.REFUND,
+            day,
+            booking,
+        ) { picked, _ -> booking = picked }
     }
     val label = stringResource(kind.label)
     val note = "$label · ${scope.space.name}"

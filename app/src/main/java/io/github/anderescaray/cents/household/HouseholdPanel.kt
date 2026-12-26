@@ -28,7 +28,6 @@ import io.github.anderescaray.cents.shared.canDeleteAccount
 import io.github.anderescaray.cents.shared.colorOf
 import io.github.anderescaray.cents.shared.displayEuros
 import io.github.anderescaray.cents.shared.unfiled
-import io.github.anderescaray.cents.shared.withAccount
 import io.github.anderescaray.cents.ui.components.CategoryBadge
 import io.github.anderescaray.cents.ui.components.CentsActionRow
 import io.github.anderescaray.cents.ui.components.CentsChip
@@ -78,7 +77,7 @@ internal fun HouseholdPanel(
     if (opening) {
         OpeningForm(today, { opening = false }) { entry ->
             selected = entry.accountId
-            vm.change(space) { it.withAccount(entry) }
+            vm.change(space) { it.save(entry) }
         }
     }
 }

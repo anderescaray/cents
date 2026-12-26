@@ -501,6 +501,8 @@ internal fun SharedExpense.impactWith(personIds: Set<String>): Long {
     return sign * (personShare - paidByPerson)
 }
 
+private val spending = setOf(HouseKind.EXPENSE, HouseKind.ADVANCE)
+
 /** Joint movements nobody has filed yet. */
 val Space.unfiled: List<HouseEntry>
-    get() = household.ledger.filter { it.kind == HouseKind.EXPENSE && it.category.isBlank() }
+    get() = household.ledger.filter { it.kind in spending && it.category.isBlank() }

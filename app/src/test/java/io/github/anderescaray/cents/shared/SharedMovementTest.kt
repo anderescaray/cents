@@ -183,6 +183,8 @@ class SharedMovementTest(
         press(R.string.sh_editor_individual)
         rule.onNodeWithTag(EXPENSE_TITLE_TAG).assertTextEquals("BANK 1234")
         rule.onNodeWithText(text(R.string.sh_editor_save_movement)).assertIsNotEnabled()
+        // The bank said the day and there is no category, so there is nothing more to choose.
+        rule.onNodeWithTag(EDITOR_MORE_TAG).assertDoesNotExist()
         pressLast("Ana")
         pressLast("Luis")
         press(R.string.sh_editor_save_movement)
@@ -213,7 +215,8 @@ class SharedMovementTest(
         inTrip(SharedExpense("r", "Shoes", 3_000L, self, shares, date = "$today", refund = true))
         inTrip(SharedExpense("p", "Lunch", 3_000L, self, shares, date = "$today"))
         open(movement(3_000L, TransactionKind.INCOME))
-        assertTrue(shown(text(R.string.sh_movement_existing_none)))
+        assertTrue(shown(text(R.string.sh_movement_received)))
+        assertFalse(shown(text(R.string.sh_movement_existing)))
     }
 
     @Test

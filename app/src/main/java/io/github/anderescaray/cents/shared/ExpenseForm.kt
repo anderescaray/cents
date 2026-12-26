@@ -222,7 +222,8 @@ private class Editor(
         if (!fixed) Payer()
         ForWhom()
         Affected()
-        More()
+        // Outside a space the bank has already said the day, and there is no category: nothing is left to open.
+        if (!fixed || !space.direct) More()
     }
 
     /** Everybody, equally, unless it is told otherwise. Outside a space somebody has to be chosen. */

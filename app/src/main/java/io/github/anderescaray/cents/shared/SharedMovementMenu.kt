@@ -48,6 +48,8 @@ internal fun MovementMenu(
     close: () -> Unit,
 ) {
     val joint = remember(meeting) { meeting.joint() }
+    // Only there when something written by hand could be this one.
+    val existing = meeting.matches.isNotEmpty()
     MovementSheet(stringResource(R.string.sh_movement_title), close) {
         MovementHeader(meeting)
         Column {
@@ -56,22 +58,19 @@ internal fun MovementMenu(
                     // Outside a space is always possible, so any space at all makes it a choice.
                     go(if (meeting.spaces.isEmpty()) MovementStep.Split(null) else MovementStep.Where)
                 }
-                Way(R.drawable.ic_shared_pay, R.string.sh_movement_gave) {
+                Way(R.drawable.ic_shared_pay, R.string.sh_movement_gave, separator = existing) {
                     go(MovementStep.People)
                 }
             } else {
-                Way(R.drawable.ic_shared_collect, R.string.sh_movement_received) {
+                Way(R.drawable.ic_shared_collect, R.string.sh_movement_received, separator = existing) {
                     go(MovementStep.People)
                 }
             }
-            val none = meeting.matches.isEmpty()
-            Way(
-                R.drawable.ic_shared_link,
-                R.string.sh_movement_existing,
-                R.string.sh_movement_existing_none.takeIf { none },
-                separator = false,
-                onClick = if (none) null else ({ go(MovementStep.Existing) }),
-            )
+            if (existing) {
+                Way(R.drawable.ic_shared_link, R.string.sh_movement_existing, separator = false) {
+                    go(MovementStep.Existing)
+                }
+            }
         }
         joint.groupBy { it.space }.forEach { (space, options) ->
             Column {
@@ -102,14 +101,12 @@ internal fun HouseKind.label(): Int =
 internal fun Way(
     icon: Int,
     title: Int,
-    note: Int? = null,
     separator: Boolean = true,
-    onClick: (() -> Unit)?,
+    onClick: () -> Unit,
 ) = SharedRow(
     title = stringResource(title),
-    subtitle = note?.let { stringResource(it) },
-    leading = { IconBadge(icon, if (onClick == null) CentsTheme.colors.inactiveIcon else CentsTheme.colors.accent) },
-    showChevron = onClick != null,
+    leading = { IconBadge(icon, CentsTheme.colors.accent) },
+    showChevron = true,
     showSeparator = separator,
     onClick = onClick,
 )

@@ -3,8 +3,7 @@
     <string name="sh_movement_split">Repartir gasto</string>
     <string name="sh_movement_gave">Entregué dinero</string>
     <string name="sh_movement_received">Recibí dinero</string>
-    <string name="sh_movement_existing">Vincular a uno existente</string>
-    <string name="sh_movement_existing_none">Nada por este importe.</string>
+    <string name="sh_movement_existing">Ya está apuntado en Compartido</string>
     <string name="sh_movement_existing_title">Vincular</string>
     <string name="sh_movement_existing_which">¿Cuál de estos es?</string>
     <string name="sh_movement_pending">Pendiente %1$s</string>

@@ -17,6 +17,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -59,6 +60,8 @@ class SharedStore
             combine(dao.observeSpaces(), dao.observeSettings()) { _, _ -> }
                 .map { load() }
                 .map { book -> book.copy(spaces = book.spaces.mapValues { it.value.resolved }) }
+                // Worked out here, off the main thread, and kept with the book.
+                .onEach { it.totals }
                 .flowOn(Dispatchers.IO)
 
         /** The book as it is stored, which is what an edit has to start from. */
@@ -183,15 +186,37 @@ class SharedStore
             edit { book -> if (other == null) book.unlink(person) else book.link(person, other) }
         }
 
-        /** Takes [space] off this phone, and this phone, or everyone when [destroy], out of it. */
+        /** Whether [spaceId] has its group among the personal ones. */
+        suspend fun hasGroup(spaceId: String): Boolean = database.groupDao().ofSpace(spaceId) != null
+
+        /**
+         * Takes [space] off this phone, and this phone, or everyone when [destroy], out of it. The
+         * group it made goes with it, or stays archived as one of the owner's own with [keepGroup].
+         * Its movements stay either way. The id of a group that was deleted is returned.
+         */
         suspend fun remove(
             space: Space,
             destroy: Boolean = false,
-        ) = network.withLock {
-            if (space.linked && !space.local.lost) transport.depart(space.id, destroy)
-            edit { it.copy(spaces = it.spaces - space.id) }
-            if (configured) refreshRecovery()
-        }
+            keepGroup: Boolean = false,
+        ): Long? =
+            network.withLock {
+                if (space.linked && !space.local.lost) transport.depart(space.id, destroy)
+                var deleted: Long? = null
+                edit { book ->
+                    val groups = database.groupDao()
+                    groups.ofSpace(space.id)?.let {
+                        if (keepGroup) {
+                            groups.update(it.copy(archived = true, spaceId = null))
+                        } else {
+                            groups.deleteById(it.id)
+                            deleted = it.id
+                        }
+                    }
+                    book.copy(spaces = book.spaces - space.id)
+                }
+                if (configured) refreshRecovery()
+                deleted
+            }
 
         /** Shares the space for the first time if it is not shared yet, and gives a code for it. */
         suspend fun invite(id: String): String =
@@ -263,7 +288,13 @@ class SharedStore
                     val here = book.spaces.mapValues { it.value.asPerson(book.selfId, recovered.person) }
                     val shared =
                         recovered.spaces.associateWith { id ->
-                            (here[id] ?: Space(id, "", emptyMap())).local { LocalState(linked = true, pinned = pinned) }
+                            (
+                                here[id] ?: Space(
+                                    id,
+                                    "",
+                                    emptyMap(),
+                                )
+                            ).local { LocalState(linked = true, pinned = pinned, favorite = favorite) }
                         }
                     book.copy(selfId = recovered.person, spaces = here + shared)
                 }

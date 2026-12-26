@@ -3,22 +3,9 @@
     <string name="people_owes_me">Owes me</string>
     <string name="people_i_owe">I owe them</string>
     <string name="people_debt_concept_optional">Description (optional)</string>
-    <string name="people_outside_spaces">Outside spaces</string>
-    <string name="people_outside_balance">Individual balance</string>
-    <string name="people_outside_empty">No individual entries yet.</string>
     <string name="people_received_chip">Received from someone</string>
     <string name="people_from_label">From %1$s</string>
     <string name="people_to_label">To %1$s</string>
-    <string name="people_split_mode">Split with people</string>
-    <string name="people_gave_mode">Gave to a person</string>
-    <string name="people_include_me">Include me</string>
-    <string name="people_custom_split">Custom split</string>
-    <string name="people_add_inline">+ Add person</string>
-    <string name="people_who_gave_money">Who gave you this money?</string>
-    <string name="people_who_received_money">Who did you give this money to?</string>
     <string name="people_shared_expense_default">Shared expense</string>
-    <string name="people_gave_default">Given to %1$s</string>
     <string name="people_remove_direct">Remove from individual debts</string>
-    <string name="people_no_spaces_yet">No shared spaces yet.</string>
-    <string name="people_no_space_matches">Nothing matching in your shared spaces.</string>
 </resources>

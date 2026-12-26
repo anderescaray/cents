@@ -25,12 +25,6 @@ data class ContactEntry(
     val memberIds: Set<String>,
 )
 
-/** One individual entry outside shared spaces, paired with the direct space that holds it. */
-internal data class DirectItem(
-    val space: Space,
-    val expense: SharedExpense,
-)
-
 /** Every space on this phone, and what this phone alone knows about them. */
 data class SharedBook(
     /** Who the owner is in every space. Never derived from a name. */
@@ -39,6 +33,9 @@ data class SharedBook(
     val settings: BookSettings = BookSettings(),
 ) {
     val aliases get() = settings.aliases
+
+    /** What is pending for the owner, everywhere. The one place every screen takes its figures from. */
+    val totals: SharedTotals by lazy { computeTotals() }
 
     fun people(): Map<String, String> =
         spaces.values
@@ -54,8 +51,12 @@ data class SharedBook(
             .map { (canonical, ids) ->
                 val name = all[canonical] ?: all.getValue(ids.first())
                 ContactEntry(canonical, name, ids.toSet())
-            }.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.name })
+            }.sortedWith(compareBy<ContactEntry> { placeOf(it.id) }.thenBy(String.CASE_INSENSITIVE_ORDER) { it.name })
     }
+
+    /** Where the owner put [person] among the people, under any of their entries, and last if nowhere. */
+    fun placeOf(person: String): Int =
+        settings.people.indexOfFirst { contact(it) == contact(person) }.takeIf { it >= 0 } ?: Int.MAX_VALUE
 
     fun contact(id: String) = aliases[id] ?: id
 
@@ -90,17 +91,6 @@ data class SharedBook(
             .filterKeys { spaces[it]?.direct == true }
             .values
             .sum()
-
-    /** Individual items involving any of [personIds] across all direct ledgers, newest first. */
-    internal fun directItemsFor(personIds: Set<String>): List<DirectItem> =
-        spaces.values
-            .filter { it.direct }
-            .flatMap { space ->
-                space.expenses.values
-                    .filter { expense ->
-                        expense.payer in personIds || expense.shares.keys.any { it in personIds }
-                    }.map { DirectItem(space, it) }
-            }.sortedWith(compareByDescending<DirectItem> { it.expense.date }.thenByDescending { it.expense.id })
 
     /** Ensures the local bilateral direct ledger exists and includes every entry in [people]. */
     internal fun withDirectPeople(
@@ -148,6 +138,14 @@ data class BookSettings(
     val categories: Map<String, Long> = emptyMap(),
     /** The name typed for the last space, to offer it for the next. */
     val name: String = "",
+    /** Spaces listed by what happened last in them rather than in [order]. */
+    val byActivity: Boolean = false,
+    /** Who the owner last split with in a space, by space, when they asked for it to be remembered. */
+    val participants: Map<String, Set<String>> = emptyMap(),
+    /** Movements the owner said are not the repayment they looked like. */
+    val dismissed: Set<Long> = emptySet(),
+    /** People in the order the owner put them, first the one they are with most. */
+    val people: List<String> = emptyList(),
 )
 
 enum class SpaceAlert { EXPENSE, PAYMENT, MEMBER }
@@ -156,7 +154,10 @@ enum class SpaceAlert { EXPENSE, PAYMENT, MEMBER }
 @Serializable
 data class LocalState(
     val archived: Boolean = false,
+    /** Shown on Home. */
     val pinned: Boolean = false,
+    /** Kept at the top of Shared, which says nothing about Home. */
+    val favorite: Boolean = false,
     /** Two people's debts, listed under the person rather than as a space. */
     val direct: Boolean = false,
     /** Owner id for a bilateral direct-people ledger; non-owner members never owe each other. */
@@ -319,7 +320,10 @@ data class Space(
         return if (missing.isEmpty()) this else copy(members = members + missing.associateWith { "?" })
     }
 
-    fun balances(): Map<String, Long> {
+    fun balances(): Map<String, Long> = standing
+
+    /** Kept with the space, which never changes: a list asks for it once a row. */
+    private val standing: Map<String, Long> by lazy {
         val result = members.mapValues { 0L }.toMutableMap()
         expenses.values.forEach { expense ->
             val sign = if (expense.refund) -1 else 1
@@ -328,12 +332,14 @@ data class Space(
                 result[id] = Math.subtractExact(result.getValue(id), sign * amount)
             }
         }
-        return result
+        result
     }
 
-    fun payments(): List<Payment> {
+    fun payments(): List<Payment> = proposed
+
+    private val proposed: List<Payment> by lazy {
         val amounts = balances()
-        return if (direct && local.owner.isNotBlank()) {
+        if (direct && local.owner.isNotBlank()) {
             directPayments(amounts, local.owner)
         } else {
             simplifiedPayments(amounts)

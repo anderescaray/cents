@@ -1,0 +1,6 @@
+<resources>
+    <string name="sh_core_changed">Something changed while you were confirming, so nothing was saved. Check the updated figures and confirm again.</string>
+    <string name="sh_core_still_settled">Payments already made rest on this. Delete or change those payments first, and then this one.</string>
+    <string name="sh_core_add">Add to Shared</string>
+    <string name="sh_core_joint_expense">Expense from the joint account</string>
+</resources>

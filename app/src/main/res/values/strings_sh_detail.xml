@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="sh_detail_page_balances">Balances</string>
+    <string name="sh_detail_add_people">Add people</string>
+    <string name="sh_detail_have_paid">You have paid</string>
+    <string name="sh_detail_your_share">Your share</string>
+    <string name="sh_detail_alone_title">Start with the people</string>
+    <string name="sh_detail_alone">A name is enough.</string>
+    <string name="sh_detail_empty_title">No expenses yet</string>
+    <string name="sh_detail_recurring">Recurring · %1$d</string>
+    <string name="sh_detail_recurring_title">Recurring</string>
+    <string name="sh_detail_search">Search</string>
+    <string name="sh_detail_filters">Filters</string>
+    <string name="sh_detail_filters_on">Filters · %1$d</string>
+    <plurals name="sh_detail_filters_spoken">
+        <item quantity="one">Filters, %1$d active</item>
+        <item quantity="other">Filters, %1$d active</item>
+    </plurals>
+    <string name="sh_detail_clear">Clear filters</string>
+    <string name="sh_detail_filtered">Filtered expenses %1$s</string>
+    <string name="sh_detail_none_title">Nothing matches</string>
+    <string name="sh_detail_none">No expense or payment fits what you are looking for.</string>
+    <plurals name="sh_detail_see">
+        <item quantity="one">See %1$d result</item>
+        <item quantity="other">See %1$d results</item>
+    </plurals>
+    <string name="sh_detail_type">Type</string>
+    <string name="sh_detail_refunds">Refunds</string>
+    <string name="sh_detail_payments">Payments</string>
+    <string name="sh_detail_participant">Who is in it</string>
+    <string name="sh_detail_dates">Dates</string>
+    <string name="sh_detail_any_date">Any date</string>
+    <string name="sh_detail_from">From</string>
+    <string name="sh_detail_from_day">From %1$s</string>
+    <string name="sh_detail_to">To</string>
+    <string name="sh_detail_to_day">To %1$s</string>
+    <string name="sh_detail_no_category">No category</string>
+    <string name="sh_detail_you">You</string>
+    <string name="sh_detail_you_lower">you</string>
+    <string name="sh_detail_you_to">You → %1$s</string>
+    <string name="sh_detail_to_you">%1$s → you</string>
+    <string name="sh_detail_paid_you">You paid</string>
+    <string name="sh_detail_paid">%1$s paid</string>
+    <string name="sh_detail_got_back_you">You got it back</string>
+    <string name="sh_detail_got_back">%1$s got it back</string>
+    <plurals name="sh_detail_people">
+        <item quantity="one">%1$d person</item>
+        <item quantity="other">split %1$d ways</item>
+    </plurals>
+    <string name="sh_detail_share">Your share %1$s</string>
+    <string name="sh_detail_absent">You are not in it</string>
+    <string name="sh_detail_advanced">You paid it for the others</string>
+    <string name="sh_detail_expense">Expense</string>
+    <string name="sh_detail_refund">Refund from the shop</string>
+    <string name="sh_detail_payment">Payment between people</string>
+    <string name="sh_detail_effect_in">You will be paid back %1$s</string>
+    <string name="sh_detail_effect_out">You will owe %1$s</string>
+    <string name="sh_detail_effect_less">%1$s in your favour</string>
+    <string name="sh_detail_effect_share">You will pass on %1$s to the others</string>
+    <string name="sh_detail_effect_none">No effect on your balance</string>
+    <string name="sh_detail_split">Split</string>
+    <string name="sh_detail_linked">Linked to a movement of yours</string>
+    <string name="sh_detail_linked_note">Nobody else sees it</string>
+    <string name="sh_detail_resting">It cannot be deleted yet</string>
+    <string name="sh_detail_resting_note">These payments rest on this expense. Delete them first, or edit the expense instead.</string>
+    <string name="sh_detail_delete_title">Delete the expense?</string>
+    <string name="sh_detail_delete_payment">Delete the payment?</string>
+    <string name="sh_detail_delete_note">“%1$s” will be deleted, and what is pending changes for %2$s.</string>
+    <string name="sh_detail_delete_note_all">“%1$s” will be deleted for everyone, and what is pending changes for %2$s.</string>
+    <string name="sh_detail_delete_payment_note">%1$s will no longer count as paid (%2$s).</string>
+    <string name="sh_detail_delete_linked">Your own movement stays.</string>
+    <string name="sh_detail_unlink">Unlink from my movement</string>
+    <string name="sh_detail_unlink_note">The expense and your movement both stay as they are. They just stop being the same thing.</string>
+    <string name="sh_detail_link">Link to a movement of mine</string>
+</resources>

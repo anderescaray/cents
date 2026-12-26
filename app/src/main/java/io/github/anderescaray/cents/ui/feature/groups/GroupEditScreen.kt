@@ -90,12 +90,7 @@ private fun LazyListScope.groupActions(
     viewModel: GroupEditViewModel,
 ) {
     item(key = "archive") {
-        CentsListSection(
-            footer =
-                stringResource(
-                    if (state.archived) R.string.group_archived_footer else R.string.group_archive_footer,
-                ),
-        ) {
+        CentsListSection {
             CentsActionRow(
                 label =
                     stringResource(
@@ -174,10 +169,7 @@ private fun LazyListScope.datesSection(
     item(key = "dates") {
         CentsListSection(
             header = stringResource(R.string.group_dates_header),
-            footer =
-                stringResource(
-                    if (state.datesInverted) R.string.group_dates_inverted else R.string.group_dates_footer,
-                ),
+            footer = if (state.datesInverted) stringResource(R.string.group_dates_inverted) else null,
         ) {
             val none = stringResource(R.string.group_date_none)
             CentsListRow(

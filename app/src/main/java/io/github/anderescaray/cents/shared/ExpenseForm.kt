@@ -1,221 +1,360 @@
 package io.github.anderescaray.cents.shared
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.anderescaray.cents.R
-import io.github.anderescaray.cents.domain.model.Frequency
+import io.github.anderescaray.cents.domain.model.Transaction
+import io.github.anderescaray.cents.ui.components.CentsAlert
 import io.github.anderescaray.cents.ui.components.CentsButton
 import io.github.anderescaray.cents.ui.components.CentsChip
-import io.github.anderescaray.cents.ui.components.CentsPickerSheet
 import io.github.anderescaray.cents.ui.components.CentsTextField
-import io.github.anderescaray.cents.ui.components.PickerChoice
-import io.github.anderescaray.cents.ui.feature.recurring.frequencyLabel
+import io.github.anderescaray.cents.ui.theme.CentsDimens
+import io.github.anderescaray.cents.ui.theme.CentsTheme
 import io.github.anderescaray.cents.ui.util.AmountEntry
+import io.github.anderescaray.cents.ui.util.relativeLabel
 import java.time.LocalDate
 
-/** Everything the form holds while it is being typed. */
-private data class Typing(
-    val title: String,
-    val amount: String,
-    val category: String,
-    val payer: String,
-    val date: LocalDate,
-    val refund: Boolean,
-    val split: Split,
-    val repeats: Frequency? = null,
-    val booking: Booking = Booking.None,
-) {
-    val total: Long get() = AmountEntry.toMinorUnits(amount)
-    val shares: Map<String, Long> get() = split.shares(total)
-    val complete: Boolean get() = total > 0 && shares.values.sum() == total && title.isNotBlank()
-
-    fun expense(
-        previous: SharedExpense?,
-        self: String,
-    ) = (previous ?: SharedExpense(newId(), title, total, payer, shares, by = self)).copy(
-        title = title.trim(),
-        cents = total,
-        payer = payer,
-        shares = shares,
-        category = category.trim(),
-        date = date.toString(),
-        refund = refund,
-    )
-}
-
-private fun Space.typing(self: String) =
-    Typing("", "", "", self, LocalDate.now(), refund = false, Split(members.keys, exact = false, emptyMap()))
-
-private fun Space.typing(expense: SharedExpense) =
-    Typing(
-        title = expense.title,
-        amount = AmountEntry.fromMinorUnits(expense.cents),
-        category = categoryName(expense.category),
-        payer = expense.payer,
-        date = expense.day,
-        refund = expense.refund,
-        split =
-            Split(
-                people = expense.shares.keys,
-                exact = expense.usesExactShares(),
-                typed = expense.shares.mapValues { AmountEntry.fromMinorUnits(it.value) },
-            ),
-    )
+internal const val EXPENSE_TITLE_TAG = "sharedExpenseTitle"
 
 /**
- * A purchase and how it is shared out. [previous] is one to change, or a draft made from a movement;
- * with [paid] the owner's own bank says what was paid and by whom, and neither can be typed over.
+ * A purchase and how it is shared out. [previous] is one to change. With [paid] or a [movement] of
+ * the owner's bank, the bank says what was paid, when and by whom, and none of it can be typed over.
+ *
+ * A movement says where it goes, and [elsewhere] opens the choice when there is one.
+ *
+ * [save] is asked to write it and to call [close] once it is written: the form never closes itself
+ * on saving, so that nothing typed is lost when it fails.
  */
 @Composable
 internal fun ExpenseForm(
     space: Space,
     self: String,
-    vm: SharedViewModel?,
+    vm: SharedViewModel,
     close: () -> Unit,
     previous: SharedExpense? = null,
     paid: Boolean = false,
+    movement: Transaction? = null,
+    elsewhere: (() -> Unit)? = null,
+    /** What somebody else wrote meanwhile is what the form starts from now. */
+    onLatest: () -> Unit = {},
     save: (ExpenseDraft) -> Unit,
 ) {
-    var now by remember { mutableStateOf(previous?.let(space::typing) ?: space.typing(self)) }
-    // A new expense the owner paid is the only one with a movement of theirs still to be found.
-    val books = vm?.takeIf { previous == null && now.payer == self && !now.refund && now.repeats == null }
-    Form(stringResource(if (previous == null || paid) R.string.sh_expense else R.string.sh_edit_expense), close) {
-        if (paid) {
-            Heading(euros(now.total))
-        } else {
-            AmountField(now.amount, { now = now.copy(amount = it) }, stringResource(R.string.sh_amount))
-        }
-        CentsTextField(
-            now.title,
-            { now = now.copy(title = it) },
-            stringResource(R.string.sh_title),
-            Modifier.testTag(EXPENSE_TITLE_TAG),
-        )
-        CategoryField(space, now.category) { now = now.copy(category = it) }
-        if (!paid) Circumstances(space, now, previous == null) { now = it }
-        SplitEditor(space, now.split, now.total) { now = now.copy(split = it) }
-        Note(stringResource(R.string.sh_share, euros(now.shares[self] ?: 0L)))
-        if (books != null) {
-            BookingPicker(books, now.total, paying = true, now.date, now.booking, withCategory = true) {
-                now = now.copy(booking = it)
+    val book by vm.book.collectAsStateWithLifecycle()
+    val saving by vm.saving.collectAsStateWithLifecycle()
+    val remembered = book?.settings?.participants?.get(space.id)
+    val opening = remember { opening(space, self, previous, movement, remembered) }
+    var first by rememberSaveable(stateSaver = EditorState.Saver) { mutableStateOf(opening) }
+    var typed by rememberSaveable(stateSaver = EditorState.Saver) { mutableStateOf(opening) }
+    // Whoever left the space while this was open is not in the split any more either.
+    // What the bank paid is the record's to say, and not the form's, even once somebody changes it.
+    val cost = if (paid && previous != null) AmountEntry.fromMinorUnits(previous.cents) else typed.amount
+    val now = typed.copy(amount = cost, split = typed.split.among(space.members.keys))
+    val problem = remember(now, space.direct) { now.problem(self, space.direct) }
+    val editor =
+        Editor(space, self, vm, previous, paid || movement != null, movement, now, remembered) { typed = typed.it() }
+    val someone = stringResource(R.string.people_shared_expense_default)
+    EditorSheet(
+        title = stringResource(if (previous == null) R.string.sh_editor_title else R.string.sh_edit_expense),
+        changed = typed != first,
+        close = close,
+        footer = {
+            EditorFooter(now.expense(previous, self), problem, space.members, self, now.repeats != null) {
+                CentsButton(
+                    stringResource(if (movement == null) R.string.sh_editor_save else R.string.sh_editor_save_movement),
+                    { save(editor.draft(someone)) },
+                    enabled = problem == null && !saving,
+                )
+            }
+        },
+    ) {
+        if (previous != null) {
+            Moved(space.editing(previous), first, typed != first, saving) {
+                first = it
+                typed = it
+                onLatest()
             }
         }
-        CentsButton(
-            text = stringResource(R.string.sh_save),
-            enabled = now.complete,
-            onClick = {
-                val expense = now.expense(previous, self)
-                val booking = if (books == null) Booking.None else now.booking.named(expense.title)
-                save(ExpenseDraft(expense, booking, now.repeats.takeIf { !now.refund }))
-                close()
+        if (movement != null) Destination(space, now.split.people - self, typed != first, elsewhere)
+        editor.Content()
+    }
+}
+
+private fun opening(
+    space: Space,
+    self: String,
+    previous: SharedExpense?,
+    movement: Transaction?,
+    remembered: Set<String>?,
+): EditorState {
+    if (previous != null) return space.editing(previous)
+    val fresh = space.newEditor(self, LocalDate.now(), remembered)
+    return if (movement == null) fresh else fresh.from(movement, private = space.direct)
+}
+
+private fun EditorState.from(
+    movement: Transaction,
+    private: Boolean,
+) = copy(
+    amount = AmountEntry.fromMinorUnits(movement.amount.minorUnits),
+    date = movement.date.toString(),
+    // What the bank calls it is the owner's. It is only copied where nobody else reads it.
+    title = if (private) movement.note.orEmpty() else "",
+)
+
+/** Where it is written, always in sight, because everybody in a space reads what goes there. */
+@Composable
+private fun Destination(
+    space: Space,
+    others: Set<String>,
+    changed: Boolean,
+    elsewhere: (() -> Unit)?,
+) {
+    var leaving by rememberSaveable { mutableStateOf(false) }
+    val names = others.mapNotNull(space.members::get)
+    val name =
+        when {
+            !space.direct -> space.name
+            names.isEmpty() -> stringResource(R.string.sh_editor_individual)
+            else -> stringResource(R.string.sh_editor_individual_with, joined(names))
+        }
+    DetailRow(
+        stringResource(R.string.sh_editor_destination),
+        name,
+        onClick = elsewhere?.let { go -> { if (changed) leaving = true else go() } },
+    )
+    if (leaving && elsewhere != null) {
+        CentsAlert(
+            title = stringResource(R.string.sh_editor_discard),
+            message = stringResource(R.string.sh_editor_elsewhere_note),
+            confirmLabel = stringResource(R.string.sh_editor_discard_yes),
+            onConfirm = {
+                leaving = false
+                elsewhere()
             },
+            onDismiss = { leaving = false },
+            dismissLabel = stringResource(R.string.sh_editor_discard_no),
+            destructive = true,
         )
     }
 }
 
-private fun Booking.named(title: String) = if (this is Booking.Record) copy(note = title) else this
-
-/** Who paid and when, and whether it is a refund or comes round again. */
+/** Somebody else changed it while it was open: what they wrote is shown before it is written over. */
 @Composable
-private fun Circumstances(
-    space: Space,
-    now: Typing,
-    fresh: Boolean,
-    onChange: (Typing) -> Unit,
+private fun Moved(
+    latest: EditorState,
+    first: EditorState,
+    changed: Boolean,
+    saving: Boolean,
+    load: (EditorState) -> Unit,
 ) {
-    Payer(space, now.payer) { onChange(now.copy(payer = it)) }
-    Choices {
-        DateChip(now.date) { onChange(now.copy(date = it)) }
-        CentsChip(
-            stringResource(R.string.sh_refund),
-            { onChange(now.copy(refund = !now.refund, repeats = null)) },
-            selected = now.refund,
+    if (latest == first || saving) return
+    if (!changed) {
+        LaunchedEffect(latest) { load(latest) }
+        return
+    }
+    Column(Inset) {
+        Note(stringResource(R.string.sh_editor_moved))
+        Choices { CentsChip(stringResource(R.string.sh_editor_reload), { load(latest) }) }
+    }
+}
+
+/** The form's parts, and what they come to. */
+private class Editor(
+    val space: Space,
+    val self: String,
+    val vm: SharedViewModel,
+    val previous: SharedExpense?,
+    /** The bank gave the amount and the day. */
+    val fixed: Boolean,
+    val movement: Transaction?,
+    val now: EditorState,
+    val remembered: Set<String>?,
+    /** Given what to do to the latest state, because some of it comes back after a write. */
+    val edit: (EditorState.() -> EditorState) -> Unit,
+) {
+    private val fresh = previous == null
+
+    /** A new expense the owner paid is the only one with a movement of theirs still to be found. */
+    private val books = fresh && !fixed && now.payer == self && !now.refund && now.repeats == null
+
+    /** The owner first, because whether they are in it is the first thing to settle. */
+    private val people: Map<String, String> =
+        space.members
+            .filterKeys { !space.direct || now.payer == self || it == self || it == now.payer }
+            .entries
+            .sortedWith(compareBy({ it.key != self }, { vm.book.value?.placeOf(it.key) }))
+            .associate { it.toPair() }
+
+    fun draft(someone: String) =
+        ExpenseDraft(
+            checkNotNull(now.expense(previous, self)).let { if (it.title.isBlank()) it.copy(title = someone) else it },
+            if (books) now.booking else Booking.None,
+            now.repeats.takeIf { !now.refund },
+            now.remember.takeIf { fresh && !space.direct && (it || remembered != null) },
         )
-        if (fresh && !now.refund) RepeatChip(now.repeats) { onChange(now.copy(repeats = it)) }
-    }
-}
 
-@Composable
-private fun Payer(
-    space: Space,
-    payer: String,
-    onChange: (String) -> Unit,
-) {
-    Note(stringResource(R.string.sh_payer))
-    Choices {
-        space.members.forEach { (id, name) ->
-            CentsChip(name, { onChange(id) }, selected = id == payer, colorArgb = colorOf(id))
+    @Composable
+    fun Content() {
+        if (fixed) {
+            val day = now.day.relativeLabel(LocalDate.now())
+            BankAmount(now.total, stringResource(R.string.sh_editor_from_bank, day))
+        } else {
+            BigAmountField(now.amount, { edit { costing(it) } }, focus = fresh)
+        }
+        Concept()
+        if (!fixed) Payer()
+        ForWhom()
+        Affected()
+        More()
+    }
+
+    /** Everybody, equally, unless it is told otherwise. Outside a space somebody has to be chosen. */
+    @Composable
+    private fun ForWhom() {
+        var open by rememberSaveable { mutableStateOf(false) }
+        if (space.direct) {
+            Column(verticalArrangement = Arrangement.spacedBy(CentsDimens.spacingS)) {
+                PartTitle(stringResource(R.string.sh_editor_between), Inset)
+                Between()
+            }
+            return
+        }
+        // What is wrong with it opens by itself, and only the owner folds it back: putting it right
+        // must not take away the field it was put right in.
+        val wrong = now.total > 0L && now.split.problem(now.total) != null
+        LaunchedEffect(wrong) { if (wrong) open = true }
+        Folded(
+            stringResource(R.string.sh_editor_for),
+            forWhom(people, self, now.split),
+            open,
+            EDITOR_PEOPLE_TAG,
+            { open = !open },
+        ) { Between() }
+    }
+
+    @Composable
+    private fun More() {
+        var open by rememberSaveable { mutableStateOf(false) }
+        Folded(
+            stringResource(R.string.sh_editor_more),
+            otherwise(now, categories = !space.direct, books),
+            open,
+            EDITOR_MORE_TAG,
+            { open = !open },
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(CentsDimens.spacingL)) {
+                EditorDetails(space, now, fixed, fresh, edit)
+                if (books) {
+                    Box(Inset) {
+                        BookingPicker(vm, now.total, paying = true, now.day, now.booking, withCategory = true) {
+                            edit { booked(it) }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    @Composable
+    private fun Concept() {
+        Column(Inset, verticalArrangement = Arrangement.spacedBy(CentsDimens.spacingS)) {
+            Box(Modifier.clip(FIELD).background(CentsTheme.colors.fill)) {
+                CentsTextField(
+                    now.title,
+                    { edit { copy(title = it) } },
+                    stringResource(
+                        if (space.direct) R.string.sh_editor_concept_optional else R.string.sh_editor_concept,
+                    ),
+                    Modifier.testTag(EXPENSE_TITLE_TAG),
+                )
+            }
+            val bank = movement?.note?.trim().orEmpty()
+            if (bank.isNotEmpty() && !space.direct && now.title.isBlank()) {
+                Choices {
+                    CentsChip(stringResource(R.string.sh_editor_use_note, bank), { edit { copy(title = bank) } })
+                }
+                Note(stringResource(R.string.sh_editor_use_note_who, space.name))
+            }
+        }
+    }
+
+    @Composable
+    private fun Payer() {
+        Column(verticalArrangement = Arrangement.spacedBy(CentsDimens.spacingXs)) {
+            PartTitle(stringResource(R.string.sh_editor_payer), Inset)
+            WideChoices {
+                space.members.entries.sortedByDescending { it.key == self }.forEach { (id, name) ->
+                    val label = if (id == self) stringResource(R.string.sh_you) else name
+                    CentsChip(label, { paidBy(id) }, selected = id == now.payer)
+                }
+            }
+        }
+    }
+
+    /** Outside a space there are only the owner and each person, so what one paid is between those two. */
+    private fun paidBy(id: String) {
+        val split = if (space.direct && id != self) now.split.among(setOf(id, self)) else now.split
+        edit { copy(payer = id, split = split) }
+    }
+
+    @Composable
+    private fun Between() {
+        SplitEditor(people, self, now.split, now.total, now.repeats != null, { edit { copy(split = it) } }) { close ->
+            val you = stringResource(R.string.sh_you)
+            AddPerson(null) { name ->
+                vm.perform({ id ->
+                    onAdded(id)
+                    close()
+                }) { if (space.direct) addDirectPerson(name, you) else addMember(space.id, name) }
+            }
+        }
+    }
+
+    /** Ticked, and nothing else: being new makes nobody the one who paid. */
+    private fun onAdded(id: String) = edit { copy(split = split.copy(people = split.people + id)) }
+
+    @Composable
+    private fun Affected() {
+        val left = if (fresh && now.remember && remembered != null) people - remembered else emptyMap()
+        if (left.isNotEmpty() && now.split.people == remembered.orEmpty() intersect people.keys) {
+            Note(stringResource(R.string.sh_editor_left_out, joined(left.values.toList())), Inset)
+        }
+        if (previous == null) return
+        val others =
+            people.filterKeys {
+                it != self &&
+                    (it in previous.shares || it == previous.payer || it in now.split.people)
+            }
+        if (others.isNotEmpty()) {
+            Note(stringResource(R.string.sh_editor_affects, joined(others.values.toList())), Inset)
         }
     }
 }
 
-@Composable
-internal fun RepeatChip(
-    value: Frequency?,
-    onChange: (Frequency?) -> Unit,
-) {
-    var choosing by remember { mutableStateOf(false) }
-    val label = value?.let { frequencyLabel(it, null) } ?: stringResource(R.string.sh_repeat)
-    CentsChip(label, { choosing = true }, selected = value != null)
-    if (choosing) {
-        val once = stringResource(R.string.sh_repeat_never)
-        CentsPickerSheet(
-            title = stringResource(R.string.sh_repeat),
-            choices =
-                listOf(PickerChoice(-1L, once)) +
-                    calendar.map { PickerChoice(it.ordinal.toLong(), frequencyLabel(it, null)) },
-            selectedId = value?.ordinal?.toLong() ?: -1L,
-            onChoose = { id ->
-                onChange(calendar.find { it.ordinal.toLong() == id })
-                choosing = false
-            },
-            onDismiss = { choosing = false },
-        )
-    }
+private val FIELD = RoundedCornerShape(14.dp)
+
+/** Adds [name] to the space and hands back who they are in it. */
+private suspend fun SharedStore.addMember(
+    spaceId: String,
+    name: String,
+): String {
+    val id = newId()
+    update(spaceId) { it.copy(members = it.members + (id to name)) }
+    return id
 }
-
-/** Every rhythm but the one that needs a number of days typed. */
-private val calendar = Frequency.entries - Frequency.EVERY_N_DAYS
-
-@Composable
-private fun SplitEditor(
-    space: Space,
-    split: Split,
-    total: Long,
-    onChange: (Split) -> Unit,
-) {
-    val shares = split.shares(total)
-    Options(listOf(R.string.sh_equal, R.string.sh_exact), if (split.exact) 1 else 0) {
-        onChange(split.copy(exact = it == 1))
-    }
-    Choices {
-        space.members.forEach { (id, name) ->
-            val active = id in split.people
-            val share = shares[id]?.takeIf { active && !split.exact && total > 0 }
-            CentsChip(
-                label = if (share == null) name else stringResource(R.string.sh_person_amount, name, euros(share)),
-                onClick = { onChange(split.copy(people = if (active) split.people - id else split.people + id)) },
-                selected = active,
-                colorArgb = colorOf(id),
-            )
-        }
-    }
-    if (split.exact) {
-        split.people.forEach { id ->
-            AmountField(
-                split.typed[id].orEmpty(),
-                { onChange(split.copy(typed = split.typed + (id to it))) },
-                space.members[id].orEmpty(),
-            )
-        }
-        Note(stringResource(R.string.sh_remaining, euros(total - shares.values.sum())))
-    }
-}
-
-internal const val EXPENSE_TITLE_TAG = "sharedExpenseTitle"

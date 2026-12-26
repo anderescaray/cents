@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="sh_overview_space">Espacio</string>
+    <string name="sh_overview_person">Persona</string>
+    <string name="sh_overview_paid">Pago registrado</string>
+    <string name="sh_overview_welcome">Apunta quién paga qué y Cents calcula quién debe a quién.</string>
+    <string name="sh_overview_join">Unirme con código</string>
+    <string name="sh_overview_only_people_title">De momento, solo con personas</string>
+    <string name="sh_overview_see_people">Ver personas</string>
+    <string name="sh_overview_pinned">Fijados</string>
+    <string name="sh_overview_others">Otros espacios</string>
+    <string name="sh_overview_archived">Archivados · %1$d</string>
+    <string name="sh_overview_fund">Fondo común</string>
+    <string name="sh_overview_quiet">Aún no hay gastos</string>
+    <string name="sh_overview_did_expense">Gasto</string>
+    <string name="sh_overview_did_refund">Devolución</string>
+    <string name="sh_overview_did_payment">Pago</string>
+    <string name="sh_overview_did_joint">Cuenta común</string>
+    <string name="sh_overview_more">Opciones de %1$s</string>
+    <string name="sh_overview_open">Abrir</string>
+    <string name="sh_overview_pin">Fijar arriba</string>
+    <string name="sh_overview_unpin">Dejar de fijar</string>
+    <string name="sh_overview_order">Ordenar por</string>
+    <string name="sh_overview_order_activity">Actividad reciente</string>
+    <string name="sh_overview_order_manual">Orden manual</string>
+    <string name="sh_overview_reorder">Mover</string>
+    <string name="sh_overview_pending">Pendiente</string>
+    <string name="sh_overview_pending_archived">Pendientes en archivados</string>
+    <string name="sh_overview_with">Individual con %1$s</string>
+    <string name="sh_overview_add">Añadir</string>
+    <string name="sh_overview_add_expense">Añadir gasto a %1$s</string>
+    <string name="sh_overview_add_split">Gasto repartido en %1$s</string>
+    <string name="sh_overview_add_split_note">Entre vosotros, sin tocar la cuenta común</string>
+    <string name="sh_overview_add_debt">Apuntar deuda</string>
+    <string name="sh_overview_add_own">Movimiento personal</string>
+    <string name="sh_overview_move_up">Subir</string>
+    <string name="sh_overview_move_down">Bajar</string>
+</resources>

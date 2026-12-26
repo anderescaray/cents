@@ -1,10 +1,15 @@
 package io.github.anderescaray.cents.shared
 
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -13,60 +18,44 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.anderescaray.cents.R
-import io.github.anderescaray.cents.ui.components.CategoryBadge
-import io.github.anderescaray.cents.ui.components.CentsAlert
+import io.github.anderescaray.cents.domain.model.searchKey
+import io.github.anderescaray.cents.ui.components.ButtonStyle
 import io.github.anderescaray.cents.ui.components.CentsButton
+import io.github.anderescaray.cents.ui.components.CentsCard
 import io.github.anderescaray.cents.ui.components.CentsChip
-import io.github.anderescaray.cents.ui.components.CentsListRow
 import io.github.anderescaray.cents.ui.components.CentsListSection
+import io.github.anderescaray.cents.ui.components.CentsSearchField
 import io.github.anderescaray.cents.ui.components.CentsTextField
-import io.github.anderescaray.cents.ui.components.UndoBanner
+import io.github.anderescaray.cents.ui.components.screenMargin
 import io.github.anderescaray.cents.ui.theme.CentsDimens
-import io.github.anderescaray.cents.ui.util.medium
 
-/** Everybody the owner shares anything with, and what stands between them, combined and space by space. */
+/** Everybody the owner shares anything with, and what is still to be paid between them. */
 @Composable
 internal fun Contacts(
     book: SharedBook,
     vm: SharedViewModel,
+    adding: Boolean = false,
+    onAdding: (Boolean) -> Unit = {},
+    /** Whose sheet is open, when something outside the list opens it too. */
+    person: MutableState<String?> = rememberSaveable { mutableStateOf(null) },
     open: (String) -> Unit,
 ) {
-    var selected by rememberSaveable { mutableStateOf<String?>(null) }
-    var adding by rememberSaveable { mutableStateOf(false) }
-    val contacts = remember(book) { book.contacts() }
-    val byId = remember(contacts) { contacts.associateBy { it.id } }
-    Column(verticalArrangement = Arrangement.spacedBy(CentsDimens.sectionSpacing)) {
-        if (contacts.isEmpty()) {
-            Note(stringResource(R.string.sh_people_empty), Modifier.padding(horizontal = CentsDimens.screenMargin))
-        } else {
-            CentsListSection {
-                contacts.forEachIndexed { index, contact ->
-                    val total = book.balancesWith(contact.id).values.sum()
-                    CentsListRow(
-                        title = contact.name,
-                        subtitle = balanceLabel(total),
-                        leading = { CategoryBadge(contact.name, colorOf(contact.id)) },
-                        showChevron = true,
-                        showSeparator = index != contacts.lastIndex,
-                        onClick = { selected = contact.id },
-                    )
-                }
-            }
-        }
-        CentsButton(
-            stringResource(R.string.sh_add_person),
-            { adding = true },
-            Modifier.padding(horizontal = CentsDimens.screenMargin),
-        )
+    var selected by person
+    val lines = remember(book) { book.peopleLines() }
+    if (lines.isEmpty()) {
+        NobodyYet { onAdding(true) }
+    } else {
+        People(lines, vm, { onAdding(true) }) { selected = it }
     }
     if (adding) {
-        NewPerson(vm, { adding = false }) { personId ->
-            adding = false
+        NewPerson(book, vm, { onAdding(false) }) { personId ->
+            onAdding(false)
             selected = personId
         }
     }
-    selected?.let(byId::get)?.let { contact ->
-        Person(book, vm, contact, { selected = null }) { spaceId ->
+    val shown = remember(lines, selected) { lines.find { it.contact.id == selected } }
+    shown?.let {
+        PersonSheet(book, it, vm, { selected = null }) { spaceId ->
             selected = null
             open(spaceId)
         }
@@ -74,167 +63,127 @@ internal fun Contacts(
 }
 
 @Composable
+private fun NobodyYet(add: () -> Unit) {
+    CentsCard(Modifier.screenMargin()) {
+        Heading(stringResource(R.string.sh_contacts_empty_title))
+        CentsButton(stringResource(R.string.sh_add_person), add, Modifier.padding(top = CentsDimens.spacingM))
+    }
+}
+
+@Composable
+private fun People(
+    lines: List<PersonLine>,
+    vm: SharedViewModel,
+    add: () -> Unit,
+    choose: (String) -> Unit,
+) {
+    var query by rememberSaveable { mutableStateOf("") }
+    var filter by rememberSaveable { mutableStateOf(PeopleFilter.ALL) }
+    val shown = remember(lines, query, filter) { lines.narrowed(query, filter) }
+    Column(verticalArrangement = Arrangement.spacedBy(CentsDimens.sectionSpacing)) {
+        Column(verticalArrangement = Arrangement.spacedBy(CentsDimens.spacingS)) {
+            CentsSearchField(
+                query,
+                { query = it },
+                stringResource(R.string.sh_contacts_search),
+                Modifier.screenMargin(),
+            )
+            // Scrolls from edge to edge, and rests on the margin like everything else.
+            Row(
+                Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = CentsDimens.screenMargin),
+                horizontalArrangement = Arrangement.spacedBy(CentsDimens.spacingS),
+            ) {
+                if (lines.size > 1) PeopleOrderChip(lines, vm)
+                PeopleFilter.entries.forEach {
+                    CentsChip(stringResource(it.label), { filter = it }, selected = filter == it)
+                }
+            }
+        }
+        if (shown.isEmpty()) {
+            CentsCard(Modifier.screenMargin()) {
+                val typed = query.trim()
+                Note(
+                    if (typed.isEmpty()) {
+                        stringResource(filter.nobody)
+                    } else {
+                        stringResource(R.string.sh_contacts_no_match, typed)
+                    },
+                )
+            }
+        } else {
+            CentsListSection {
+                shown.forEachIndexed { index, line ->
+                    key(line.contact.id) {
+                        PersonRow(line, separated = index != shown.lastIndex) { choose(line.contact.id) }
+                    }
+                }
+            }
+        }
+        CentsButton(stringResource(R.string.sh_add_person), add, Modifier.screenMargin(), style = ButtonStyle.TINTED)
+    }
+}
+
+/** One side has its amount at the end. Both sides are both said, and what they net to is not. */
+@Composable
+internal fun PersonRow(
+    line: PersonLine,
+    separated: Boolean,
+    selected: Boolean? = null,
+    onClick: () -> Unit,
+) {
+    val (contact, pending) = line
+    val oneWay = !pending.settled && !pending.bothWays
+    SharedRow(
+        title = contact.name,
+        subtitle =
+            when {
+                pending.settled -> {
+                    stringResource(R.string.sh_visual_settled)
+                }
+
+                pending.bothWays -> {
+                    listOf(duePhrase(pending.incoming), duePhrase(-pending.outgoing)).joinToString("\n")
+                }
+
+                else -> {
+                    null
+                }
+            },
+        amount = if (oneWay) displayEuros(maxOf(pending.incoming, pending.outgoing)) else null,
+        amountLabel = if (oneWay) sideLabel(pending.net) else null,
+        amountColor = pendingColor(pending.net),
+        leading = { PersonBadge(contact.name, contact.id) },
+        showChevron = selected == null,
+        showSeparator = separated,
+        selected = selected,
+        onClick = onClick,
+    )
+}
+
+/** Which way it goes with one person, without the figure. */
+@Composable
+internal fun sideLabel(signed: Long): String =
+    stringResource(if (signed < 0L) R.string.sh_contacts_you_owe else R.string.sh_contacts_owes_you)
+
+@Composable
 private fun NewPerson(
+    book: SharedBook,
     vm: SharedViewModel,
     close: () -> Unit,
     added: (String) -> Unit,
 ) {
-    var name by remember { mutableStateOf("") }
+    var name by rememberSaveable { mutableStateOf("") }
+    val busy by vm.busy.collectAsStateWithLifecycle()
     val you = stringResource(R.string.sh_you)
-    Form(stringResource(R.string.sh_add_person), close) {
-        Note(stringResource(R.string.sh_add_person_note))
-        CentsTextField(name, { name = it }, stringResource(R.string.sh_member_name))
+    val known = remember(book, name) { book.contacts().find { it.name.searchKey() == name.searchKey() } }
+    PanelSheet(stringResource(R.string.sh_contacts_new), close) {
+        CentsListSection {
+            CentsTextField(name, { name = it }, stringResource(R.string.sh_contacts_name))
+        }
+        // Two people can share a name, so it is said and not refused.
+        known?.let { Note(stringResource(R.string.sh_contacts_known, it.name), Modifier.screenMargin()) }
         CentsButton(stringResource(R.string.sh_add_person), {
             vm.perform(added) { addDirectPerson(name, you) }
-        }, enabled = name.isNotBlank())
-    }
-}
-
-@Composable
-private fun Person(
-    book: SharedBook,
-    vm: SharedViewModel,
-    contact: ContactEntry,
-    close: () -> Unit,
-    open: (String) -> Unit,
-) {
-    var addingDebt by rememberSaveable { mutableStateOf(false) }
-    var deleting by remember { mutableStateOf<DirectItem?>(null) }
-    val balances = book.balancesWith(contact.id)
-    val total = balances.values.sum()
-    val sharedSpaces =
-        book.ordered.filter { space -> !space.direct && contact.memberIds.any { it in space.members } }
-    val directTotal = book.directBalanceWith(contact.id)
-    val directItems = book.directItemsFor(contact.memberIds)
-    val erased by vm.erased.collectAsStateWithLifecycle()
-
-    Form(contact.name, close) {
-        Heading(balanceLabel(total))
-        CentsButton(stringResource(R.string.people_add_debt), { addingDebt = true })
-        if (erased != null && book.spaces[erased?.spaceId]?.direct == true) {
-            UndoBanner(stringResource(R.string.sh_removed), vm::undo)
-        }
-        if (sharedSpaces.isNotEmpty()) {
-            PersonSpacesSection(sharedSpaces, balances, open)
-        }
-        PersonDirectSection(directTotal, directItems, contact.memberIds) { deleting = it }
-        SamePerson(book, vm, contact.id, contact.memberIds.toList())
-    }
-    if (addingDebt) {
-        DirectDebtSheet(contact.id, contact.name, vm) { addingDebt = false }
-    }
-    deleting?.let { item -> DeleteDirectItemAlert(item, vm) { deleting = null } }
-}
-
-@Composable
-private fun PersonSpacesSection(
-    spaces: List<Space>,
-    balances: Map<String, Long>,
-    open: (String) -> Unit,
-) {
-    CentsListSection(
-        header = stringResource(R.string.sh_spaces),
-        footer = stringResource(R.string.sh_people_note),
-    ) {
-        spaces.forEachIndexed { index, space ->
-            CentsListRow(
-                title = space.name,
-                subtitle = balanceLabel(balances[space.id] ?: 0L),
-                leading = { space.Mark() },
-                showChevron = true,
-                showSeparator = index != spaces.lastIndex,
-                onClick = { open(space.id) },
-            )
-        }
-    }
-}
-
-@Composable
-private fun PersonDirectSection(
-    directTotal: Long,
-    items: List<DirectItem>,
-    memberIds: Set<String>,
-    onDelete: (DirectItem) -> Unit,
-) {
-    CentsListSection(
-        header = stringResource(R.string.people_outside_spaces),
-        footer = stringResource(R.string.people_outside_empty).takeIf { items.isEmpty() },
-    ) {
-        CentsListRow(
-            title = stringResource(R.string.people_outside_balance),
-            subtitle = balanceLabel(directTotal),
-            value = displayEuros(directTotal, signed = directTotal != 0L),
-            valueColor = balanceColor(directTotal),
-            showSeparator = items.isNotEmpty(),
-        )
-        items.forEachIndexed { index, item ->
-            val impact = item.expense.impactWith(memberIds)
-            val title = item.expense.title.ifBlank { stringResource(R.string.sh_paid) }
-            val totalNote =
-                stringResource(R.string.sh_total, displayEuros(item.expense.cents))
-                    .takeIf { item.expense.shares.size > 1 }
-            CentsListRow(
-                title = title,
-                subtitle = listOfNotNull(item.expense.day.medium(), totalNote).joinToString(" · "),
-                value = displayEuros(impact, signed = impact != 0L),
-                valueColor = balanceColor(impact),
-                showSeparator = index != items.lastIndex,
-                onClick = { onDelete(item) },
-            )
-        }
-    }
-}
-
-@Composable
-private fun DeleteDirectItemAlert(
-    item: DirectItem,
-    vm: SharedViewModel,
-    close: () -> Unit,
-) {
-    val title = item.expense.title.ifBlank { stringResource(R.string.sh_paid) }
-    CentsAlert(
-        title = stringResource(R.string.sh_delete),
-        message = "$title · ${displayEuros(item.expense.cents)}",
-        confirmLabel = stringResource(R.string.sh_delete),
-        onConfirm = {
-            close()
-            vm.erase(item.space, item.expense.id)
-        },
-        onDismiss = close,
-        dismissLabel = stringResource(R.string.sh_close),
-        destructive = true,
-    )
-}
-
-/** Two entries that are one person, on this phone only. It settles nothing and tells nobody. */
-@Composable
-private fun SamePerson(
-    book: SharedBook,
-    vm: SharedViewModel,
-    id: String,
-    ids: List<String>,
-) {
-    val people = book.people()
-    val linked = ids.filter { it != id }
-    val others = people.keys.filter { it != id && it !in ids && book.contact(it) == it }
-    if (linked.isEmpty() && others.isEmpty()) return
-    Note(stringResource(R.string.sh_same_person))
-    Choices {
-        linked.forEach { alias ->
-            CentsChip(people.getValue(alias), {
-                vm.perform {
-                    associate(alias, null)
-                    alias
-                }
-            }, selected = true)
-        }
-        others.forEach { other ->
-            CentsChip(people.getValue(other), {
-                vm.perform {
-                    associate(other, id)
-                    other
-                }
-            }, colorArgb = colorOf(other))
-        }
+        }, Modifier.screenMargin(), enabled = name.isNotBlank() && !busy)
     }
 }

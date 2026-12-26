@@ -59,4 +59,7 @@ data class GroupSummary(
     val net: Money get() = income - expenses
 
     val isEmpty: Boolean get() = movementCount == 0
+
+    /** The day it is filed under: its last movement's, or else the last one the owner gave it. */
+    val day: LocalDate? get() = lastDate ?: group.endDate ?: group.startDate
 }

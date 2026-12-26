@@ -1,72 +1,99 @@
 package io.github.anderescaray.cents.shared
 
+import androidx.compose.foundation.layout.Column
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.anderescaray.cents.R
 import io.github.anderescaray.cents.ui.components.CategoryBadge
 import io.github.anderescaray.cents.ui.components.CentsActionSheet
 import io.github.anderescaray.cents.ui.components.CentsButton
-import io.github.anderescaray.cents.ui.components.CentsChip
 import io.github.anderescaray.cents.ui.components.CentsListRow
-import io.github.anderescaray.cents.ui.components.CentsListSection
 import io.github.anderescaray.cents.ui.components.CentsSheetAction
-import io.github.anderescaray.cents.ui.components.CentsTextField
+import io.github.anderescaray.cents.ui.components.IconBadge
+import io.github.anderescaray.cents.ui.components.screenMargin
+import io.github.anderescaray.cents.ui.theme.CentsTheme
 
+/** Who is in the space, what each of them can do, and the two ways to bring in one more. */
 @Composable
-internal fun Members(
+internal fun MembersSheet(
     space: Space,
     book: SharedBook,
     vm: SharedViewModel,
+    close: () -> Unit,
 ) {
-    var selected by remember { mutableStateOf<String?>(null) }
-    var adding by remember { mutableStateOf("") }
-    CentsListSection(header = stringResource(R.string.sh_members)) {
-        space.members.entries.forEachIndexed { index, (id, name) ->
-            val asks =
-                space.claims.entries
-                    .filter { it.value == id }
-                    .mapNotNull { space.members[it.key] }
-            CentsListRow(
-                title = name,
-                subtitle =
-                    when {
-                        asks.isNotEmpty() -> stringResource(R.string.sh_claimed_by, asks.joinToString())
-                        id == book.selfId -> stringResource(R.string.sh_you)
-                        space.local.peers.any { it.person == id && it.admin } -> stringResource(R.string.sh_admin)
-                        space.linked && id !in space.connected -> stringResource(R.string.sh_no_phone)
-                        else -> null
-                    },
-                leading = { CategoryBadge(name, colorOf(id)) },
-                showChevron = true,
-                showSeparator = index != space.members.size - 1,
-                onClick = { selected = id },
-            )
-        }
-    }
-    if (!space.direct) {
-        CentsTextField(adding, { adding = it }, stringResource(R.string.sh_member_name))
-        Choices {
-            if (adding.isNotBlank()) {
-                CentsChip(stringResource(R.string.sh_add_member), {
-                    val name = adding.trim()
-                    vm.change(space) { it.copy(members = it.members + (newId() to name)) }
-                    adding = ""
-                }, selected = true)
-            }
-            book.people().filterKeys { it !in space.members && it !in space.merges }.forEach { (id, name) ->
-                CentsChip(
-                    name,
-                    { vm.change(space) { it.copy(members = it.members + (id to name)) } },
-                    colorArgb = colorOf(id),
+    var selected by rememberSaveable { mutableStateOf<String?>(null) }
+    var inviting by rememberSaveable { mutableStateOf(false) }
+    val people = remember(space, book.selfId) { space.listed(book.selfId) }
+    OnboardingSheet(stringResource(R.string.sh_members), close) {
+        Column {
+            people.forEachIndexed { index, (id, name) ->
+                val chosen = Chosen(space, id, book.selfId, vm) {}
+                CentsListRow(
+                    title = name,
+                    subtitle = space.status(id, book.selfId),
+                    leading = { CategoryBadge(name, colorOf(id), Modifier.clearAndSetSemantics {}) },
+                    showChevron = chosen.any,
+                    showSeparator = index != people.lastIndex,
+                    onClick = { selected = id }.takeIf { chosen.any },
                 )
             }
         }
+        if (!space.direct) {
+            AddByName(space, vm)
+            when {
+                space.local.lost && vm.configured -> {
+                    Explanation(stringResource(R.string.sh_sync_lost))
+                }
+
+                vm.configured -> {
+                    InviteRow({ IconBadge(R.drawable.ic_plus, CentsTheme.colors.accent) }) { inviting = true }
+                }
+            }
+        }
     }
-    selected?.let { id -> MemberActions(space, id, book.selfId, vm) { selected = null } }
+    selected?.takeIf { it in space.members }?.let { id ->
+        MemberActions(space, id, book.selfId, vm) { selected = null }
+    }
+    if (inviting) InviteSheet(space, vm) { inviting = false }
+}
+
+@Composable
+internal fun InviteRow(
+    leading: (@Composable () -> Unit)? = null,
+    last: Boolean = true,
+    onClick: () -> Unit,
+) = OpenRow(
+    stringResource(R.string.sh_createflow_invite_row),
+    stringResource(R.string.sh_createflow_invite_row_note),
+    leading = leading,
+    last = last,
+    onClick = onClick,
+)
+
+/** What somebody is here. Nothing is said in a space nobody has a phone in: they are all names. */
+@Composable
+private fun Space.status(
+    id: String,
+    self: String,
+): String? {
+    val asks = claims.entries.filter { it.value == id }.mapNotNull { members[it.key] }
+    val leads = if (id == self) linked && admin else local.peers.any { it.person == id && it.admin }
+    return when {
+        asks.isNotEmpty() -> stringResource(R.string.sh_claimed_by, asks.joinToString())
+        id == self -> stringResource(if (leads) R.string.sh_createflow_you_admin else R.string.sh_you)
+        leads -> stringResource(R.string.sh_admin)
+        !linked -> null
+        id in connected -> stringResource(R.string.sh_createflow_connected)
+        else -> stringResource(R.string.sh_no_phone)
+    }
 }
 
 @Composable
@@ -77,7 +104,7 @@ private fun MemberActions(
     vm: SharedViewModel,
     close: () -> Unit,
 ) {
-    var renaming by remember { mutableStateOf(false) }
+    var renaming by rememberSaveable { mutableStateOf(false) }
     if (renaming) {
         RenameForm(space, person, vm, close)
         return
@@ -99,13 +126,16 @@ private fun RenameForm(
     vm: SharedViewModel,
     close: () -> Unit,
 ) {
-    var name by remember { mutableStateOf(space.members[person].orEmpty()) }
-    Form(stringResource(R.string.sh_rename), close) {
-        CentsTextField(name, { name = it }, stringResource(R.string.sh_member_name))
+    var name by rememberSaveable { mutableStateOf(space.members[person].orEmpty()) }
+    val busy by vm.busy.collectAsStateWithLifecycle()
+    OnboardingSheet(stringResource(R.string.sh_rename), close, stringResource(R.string.action_cancel)) {
+        LabelledField(stringResource(R.string.sh_member_name), name, { name = it }, Modifier.screenMargin())
         CentsButton(stringResource(R.string.sh_save), {
-            vm.change(space) { it.copy(members = it.members + (person to name.trim())) }
-            close()
-        }, enabled = name.isNotBlank())
+            vm.perform({ close() }) {
+                update(space.id) { it.copy(members = it.members + (person to name.trim())) }
+                space.id
+            }
+        }, Modifier.screenMargin(), enabled = name.isNotBlank() && !busy)
     }
 }
 
@@ -124,6 +154,10 @@ private class Chosen(
 
     /** Somebody else's phone, which an administrator may let in, promote or turn away. */
     val managed = space.admin && space.linked && other && !typed
+
+    /** False for somebody with a phone of their own, to anybody who is not an administrator. */
+    val any =
+        !other || typed || managed || (space.admin && (person in space.claims.values || person in space.merges.values))
 
     @Composable
     fun actions(rename: () -> Unit): List<CentsSheetAction> =

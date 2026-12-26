@@ -1,0 +1,286 @@
+package io.github.anderescaray.cents.shared
+
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
+import io.github.anderescaray.cents.R
+import io.github.anderescaray.cents.household.HouseEntry
+import io.github.anderescaray.cents.household.HouseKind
+import io.github.anderescaray.cents.household.Household
+import io.github.anderescaray.cents.ui.theme.CentsTheme
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.setMain
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.ParameterizedRobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+
+@OptIn(ExperimentalCoroutinesApi::class)
+@RunWith(ParameterizedRobolectricTestRunner::class)
+class SharedOverviewTest(
+    private val language: String,
+) {
+    @get:Rule
+    val composeRule = createComposeRule()
+
+    private lateinit var rig: SharedOverviewRig
+    private val self get() = rig.data.self
+
+    @Before
+    fun setUp() {
+        Dispatchers.setMain(UnconfinedTestDispatcher())
+        RuntimeEnvironment.setQualifiers("$language-w411dp-h2000dp")
+        rig = SharedOverviewRig(composeRule, language)
+    }
+
+    @After
+    fun tearDown() {
+        try {
+            rig.data.close()
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
+    private fun trip(vararg expenses: SharedExpense) =
+        Space(
+            "rome",
+            "Rome",
+            mapOf(self to "Ander", "ana" to "Ana", "bea" to "Bea"),
+            expenses = expenses.associateBy { it.id },
+        )
+
+    private fun house(): Space {
+        val opening = HouseEntry(HouseKind.OPEN, "j", 84_000, "2026-09-01", name = "Joint", memberId = self, by = self)
+        return Space(
+            "home",
+            "Home",
+            mapOf(self to "Ander", "ana" to "Ana"),
+            isHouse = true,
+            household = Household(listOf(opening)),
+            expenses =
+                mapOf("c" to SharedExpense("c", "Power", 4_200, "ana", mapOf(self to 4_200L), date = "2026-09-10")),
+        )
+    }
+
+    @Test
+    fun `a book not read yet invents nothing`() {
+        composeRule.setContent { CentsTheme { SharedContent(null, rig.data.vm, {}, {}) } }
+        rig.await(rig.text(R.string.sh_shared))
+        assertEquals(0, rig.shown("€"))
+        assertEquals(0, rig.shown(rig.text(R.string.sh_overview_welcome)))
+    }
+
+    @Test
+    fun `with nothing shared the only thing on offer is to begin`() {
+        rig.show()
+        rig.await(rig.text(R.string.sh_overview_welcome))
+        assertEquals(0, rig.shown("€"))
+    }
+
+    @Test
+    fun `somebody without spaces is not told they have nothing`() {
+        runBlocking {
+            rig.data.store.edit { it.withDirectPeople(mapOf("ana" to "Ana"), "Ander") }
+            rig.data.store.update(DIRECT_LEDGER_ID) {
+                it.save(SharedExpense("d", "Taxi", 2_000, "ana", mapOf(self to 2_000L), date = "2026-09-10"))
+            }
+        }
+        rig.show()
+        rig.await(rig.text(R.string.sh_overview_only_people_title))
+        assertTrue(rig.shown(rig.euros(20)) > 0)
+        assertEquals(0, rig.shown(rig.text(R.string.sh_overview_welcome)))
+    }
+
+    @Test
+    fun `people are put in the order the owner wants, without dragging too`() {
+        runBlocking {
+            rig.data.store.edit { it.withDirectPeople(mapOf("ana" to "Ana", "bea" to "Bea", "zoe" to "Zoe"), "Ander") }
+        }
+        rig.show()
+        rig.tap(rig.text(R.string.sh_people))
+        rig.tap(rig.text(R.string.sh_contacts_order))
+        val up = rig.text(R.string.sh_overview_move_up)
+        val down = rig.text(R.string.sh_overview_move_down)
+        val handle = "${rig.text(R.string.sh_overview_reorder)}, Zoe"
+
+        fun steps() =
+            composeRule
+                .onNodeWithContentDescription(handle)
+                .fetchSemanticsNode()
+                .config[SemanticsActions.CustomActions]
+        // The steps left say where the list has drawn the row, which comes after the write.
+        listOf(listOf(up, down), listOf(down)).forEach { left ->
+            val step = steps().single { it.label == up }
+            composeRule.runOnIdle { step.action() }
+            composeRule.waitUntil(5_000L) { steps().map { it.label } == left }
+        }
+
+        assertEquals(
+            listOf("Zoe", "Ana", "Bea"),
+            rig.data
+                .book()
+                .peopleLines()
+                .map { it.contact.name },
+        )
+    }
+
+    @Test
+    fun `a card hides neither side of what is pending`() {
+        val debts =
+            trip(
+                SharedExpense("a", "Taxi", 3_000, self, mapOf("ana" to 3_000L), date = "2026-09-10"),
+                SharedExpense("b", "Lunch", 1_200, "bea", mapOf(self to 1_200L), date = "2026-09-11"),
+            ).copy(id = DIRECT_LEDGER_ID, local = LocalState(direct = true, owner = self))
+        composeRule.setContent { CentsTheme { SpaceCard(debts, self, unreachable = false) {} } }
+        assertTrue(rig.shown(rig.euros(30)) > 0)
+        assertTrue(rig.shown(rig.euros(12)) > 0)
+        assertEquals("nor nets them", 0, rig.shown(rig.euros(18)))
+    }
+
+    @Test
+    fun `a space nothing has happened in is not called settled`() {
+        composeRule.setContent { CentsTheme { SpaceCard(trip(), self, unreachable = false) {} } }
+        assertTrue(rig.shown(rig.text(R.string.sh_overview_quiet)) > 0)
+        assertEquals(0, rig.shown(rig.text(R.string.sh_visual_settled)))
+    }
+
+    @Test
+    fun `a joint account and what is owed there are never one figure`() {
+        rig.data.add(house())
+        rig.show()
+        rig.await(rig.text(R.string.sh_overview_fund))
+        assertTrue(rig.shown(rig.euros(840)) > 0)
+        assertTrue(rig.shown(rig.text(R.string.sh_owe, rig.euros(42))) > 0)
+        assertEquals("a debt carries no sign", 0, rig.shown("−"))
+        assertEquals("nor is it taken from the account", 0, rig.shown(rig.euros(798)))
+    }
+
+    @Test
+    fun `a space that is not here leaves the list and not an empty screen`() {
+        rig.data.add(trip())
+        rig.show(SharedRequest(space = "gone"))
+        rig.await(rig.text(R.string.sh_shared))
+        rig.await("Rome")
+    }
+
+    @Test
+    fun `adding from the list offers each space, a new one and last a movement`() {
+        rig.data.add(trip(), house())
+        rig.show(SharedRequest(add = true))
+        rig.await(rig.text(R.string.sh_overview_add_expense, "Rome"))
+        rig.await(rig.text(R.string.sh_overview_add_expense, "Home"))
+        rig.await(rig.text(R.string.sh_createflow_create))
+        rig.tap(rig.text(R.string.sh_overview_add_own))
+        assertEquals(1, rig.movements)
+        assertEquals(0, rig.shown(rig.text(R.string.sh_overview_add_own)))
+    }
+
+    @Test
+    fun `adding from people is a debt`() {
+        rig.data.add(trip())
+        var request by mutableStateOf<SharedRequest?>(null)
+        rig.show { request }
+        rig.tap(rig.text(R.string.sh_people))
+        request = SharedRequest(add = true)
+        rig.await(rig.text(R.string.sh_overview_add_debt))
+        assertEquals(0, rig.shown(rig.text(R.string.sh_overview_add_expense, "Rome")))
+    }
+
+    @Test
+    fun `adding with nothing yet is a space, and can be left`() {
+        rig.show(SharedRequest(add = true))
+        rig.await(rig.text(R.string.sh_overview_add_own))
+        assertTrue(rig.shown(rig.text(R.string.sh_createflow_create)) > 0)
+        assertEquals(0, rig.shown(rig.text(R.string.sh_overview_add_debt)))
+        rig.tap(rig.text(R.string.action_cancel))
+        assertEquals(0, rig.shown(rig.text(R.string.sh_overview_add_own)))
+    }
+
+    @Test
+    fun `adding inside a space is only about that space`() {
+        rig.data.add(trip(), house())
+        rig.show(SharedRequest(space = "rome", add = true))
+        rig.await(rig.text(R.string.sh_overview_add_expense, "Rome"))
+        assertEquals(0, rig.shown(rig.text(R.string.sh_overview_add_expense, "Home")))
+        assertTrue(rig.shown(rig.text(R.string.sh_overview_add_own)) > 0)
+    }
+
+    @Test
+    fun `beside a joint account an expense says it leaves it alone`() {
+        rig.data.add(house())
+        rig.show(SharedRequest(space = "home", add = true))
+        rig.await(rig.text(R.string.sh_overview_add_split, "Home"))
+        assertTrue(rig.shown(rig.text(R.string.sh_overview_add_split_note)) > 0)
+    }
+
+    @Test
+    fun `what was spent from the joint account needs an amount and a name, and no category`() {
+        rig.data.add(house())
+        rig.show(SharedRequest(space = "home", add = true))
+        rig.tap(rig.text(R.string.sh_core_joint_expense))
+        composeRule.onNodeWithTag(EXPENSE_AMOUNT_TAG).performTextInput("25")
+        rig.await(rig.text(R.string.sh_editor_no_title))
+        composeRule.onNodeWithTag(EXPENSE_TITLE_TAG).performTextInput("Bread")
+        composeRule.onNodeWithText(rig.text(R.string.sh_save)).performClick()
+        composeRule.waitUntil(5_000L) { home().household.entries.any { it.name == "Bread" } }
+        assertEquals(81_500L, home().household.balanceCents)
+        assertEquals(
+            "",
+            home()
+                .household.entries
+                .single { it.name == "Bread" }
+                .category,
+        )
+        assertEquals("what is owed is another matter", -4_200L, home().balances()[self])
+    }
+
+    @Test
+    fun `putting money in raises the joint account and owes nobody anything`() {
+        rig.data.add(house())
+        rig.show(SharedRequest(space = "home", add = true))
+        rig.tap(rig.text(R.string.sh_as_deposit))
+        composeRule.onNodeWithTag(EXPENSE_AMOUNT_TAG).performTextInput("60")
+        composeRule.onNodeWithText(rig.text(R.string.sh_save)).performClick()
+        composeRule.waitUntil(5_000L) { home().household.balanceCents == 90_000L }
+        assertEquals(-4_200L, home().balances()[self])
+    }
+
+    @Test
+    fun `somebody in the breakdown opens as themselves`() {
+        runBlocking {
+            rig.data.store.edit { it.withDirectPeople(mapOf("ana" to "Ana"), "Ander") }
+            rig.data.store.update(DIRECT_LEDGER_ID) {
+                it.save(SharedExpense("d", "Taxi", 2_000, "ana", mapOf(self to 2_000L), date = "2026-09-10"))
+            }
+        }
+        rig.show()
+        rig.tap(rig.euros(20))
+        rig.tap(rig.text(R.string.sh_overview_with, "Ana"))
+        rig.await(rig.text(R.string.sh_contacts_individual))
+    }
+
+    private fun home() = runBlocking { rig.data.store.load() }.spaces.getValue("home")
+
+    companion object {
+        @JvmStatic
+        @ParameterizedRobolectricTestRunner.Parameters(name = "{0}")
+        fun languages() = listOf("en", "es")
+    }
+}

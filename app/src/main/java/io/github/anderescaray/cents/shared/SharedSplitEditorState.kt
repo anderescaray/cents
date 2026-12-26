@@ -1,0 +1,297 @@
+package io.github.anderescaray.cents.shared
+
+import androidx.compose.runtime.saveable.Saver
+import io.github.anderescaray.cents.domain.model.Frequency
+import io.github.anderescaray.cents.ui.util.AmountEntry
+import io.github.anderescaray.cents.ui.util.DecimalEntry
+import kotlinx.serialization.Serializable
+import java.time.LocalDate
+
+/** How a total is shared out. */
+internal enum class SplitMode { EQUAL, AMOUNTS, PERCENT, WEIGHTS }
+
+/** Why a split cannot be saved yet. */
+internal sealed interface SplitProblem {
+    data object NoTotal : SplitProblem
+
+    data object NoTitle : SplitProblem
+
+    data object Nobody : SplitProblem
+
+    /** Nothing passes between the owner and anybody, and outside a space that is all there is to say. */
+    data object NoOthers : SplitProblem
+
+    /** What is left to share out, or with [over] what was shared out too much. */
+    data class Rest(
+        val amount: Long,
+        val mode: SplitMode,
+        val over: Boolean,
+    ) : SplitProblem
+
+    /** Somebody is in it with nothing typed. Nothing is a part too, but it has to be meant. */
+    data class Blank(
+        val who: String,
+    ) : SplitProblem
+
+    data class Percent(
+        val who: String,
+    ) : SplitProblem
+
+    data class Weight(
+        val who: String,
+    ) : SplitProblem
+}
+
+/**
+ * Who takes part and in what way, as it is being typed. The one split there is: a space, people
+ * outside any space and a movement of the bank all go through it.
+ *
+ * Each way of splitting keeps what was typed in it, so going to another and back loses nothing.
+ * Until something is typed in one it follows an even split, whoever comes or goes.
+ */
+@Serializable
+internal data class SplitDraft(
+    val people: Set<String>,
+    val mode: SplitMode = SplitMode.EQUAL,
+    /** The way last used of the ones that are typed, for coming back from an equal split. */
+    val custom: SplitMode = SplitMode.AMOUNTS,
+    val typed: Map<SplitMode, Map<String, String>> = emptyMap(),
+) {
+    fun toggle(id: String) = copy(people = if (id in people) people - id else people + id)
+
+    fun among(ids: Set<String>) = copy(people = people intersect ids)
+
+    fun by(next: SplitMode) = copy(mode = next, custom = if (next == SplitMode.EQUAL) custom else next)
+
+    /** What stands in each person's field. */
+    fun values(total: Long): Map<String, String> {
+        val own = typed[mode] ?: return even(total)
+        return people.associateWith { own[it] ?: if (mode == SplitMode.WEIGHTS) ONE else "" }
+    }
+
+    fun type(
+        id: String,
+        text: String,
+        total: Long,
+    ): SplitDraft {
+        val clean =
+            when (mode) {
+                SplitMode.PERCENT -> DecimalEntry.sanitize(text, PERCENT_DECIMALS, TYPED_DIGITS)
+                SplitMode.WEIGHTS -> text.filter { it in '0'..'9' }.take(TYPED_DIGITS)
+                else -> AmountEntry.sanitize(text)
+            }
+        val kept = typed[mode].orEmpty() + values(total)
+        return copy(typed = typed + (mode to kept + (id to clean)))
+    }
+
+    private fun even(total: Long): Map<String, String> =
+        when {
+            people.isEmpty() -> emptyMap()
+            mode == SplitMode.PERCENT -> evenPoints(people).mapValues { formatPercent(it.value, AmountEntry.SEPARATOR) }
+            mode == SplitMode.WEIGHTS -> people.associateWith { ONE }
+            total <= 0L -> people.associateWith { "" }
+            else -> equalShares(total, people).mapValues { typedCents(it.value) }
+        }
+
+    /** Exactly what each person takes. Empty while the percentages or the weights say nothing yet. */
+    fun shares(total: Long): Map<String, Long> {
+        if (people.isEmpty() || total <= 0L) return emptyMap()
+        return when (mode) {
+            SplitMode.EQUAL -> {
+                equalShares(total, people)
+            }
+
+            SplitMode.AMOUNTS -> {
+                values(total).mapValues { AmountEntry.toMinorUnits(it.value) }
+            }
+
+            SplitMode.PERCENT -> {
+                val points = values(total).mapValues { parsePercent(it.value) ?: 0 }
+                if (points.values.sum() == WHOLE_POINTS) percentShares(total, points) else emptyMap()
+            }
+
+            SplitMode.WEIGHTS -> {
+                val weights = values(total).mapValues { it.value.toIntOrNull() ?: 0 }
+                if (weights.values.all { it in WEIGHTS }) weightedShares(total, weights) else emptyMap()
+            }
+        }
+    }
+
+    fun problem(total: Long): SplitProblem? =
+        when {
+            total <= 0L -> SplitProblem.NoTotal
+            people.isEmpty() -> SplitProblem.Nobody
+            mode == SplitMode.EQUAL -> null
+            else -> typedProblem(values(total), total)
+        }
+
+    private fun typedProblem(
+        values: Map<String, String>,
+        total: Long,
+    ): SplitProblem? {
+        val wrong =
+            when (mode) {
+                SplitMode.WEIGHTS -> {
+                    values.keys.find { values.getValue(it).toIntOrNull() !in WEIGHTS }?.let(SplitProblem::Weight)
+                }
+
+                SplitMode.PERCENT -> {
+                    values.keys
+                        .find { values.getValue(it).isNotBlank() && parsePercent(values.getValue(it)) == null }
+                        ?.let(SplitProblem::Percent)
+                }
+
+                else -> {
+                    null
+                }
+            }
+        val rest = rest(total)
+        return wrong
+            ?: SplitProblem.Rest(if (rest < 0) -rest else rest, mode, rest < 0).takeIf { rest != 0L }
+            ?: values.keys.find { values.getValue(it).isBlank() }?.let(SplitProblem::Blank)
+    }
+
+    companion object {
+        /** The split an expense was saved with: as amounts, unless it is the equal one. */
+        fun of(expense: SharedExpense) =
+            SplitDraft(
+                people = expense.shares.keys,
+                mode = if (expense.usesExactShares()) SplitMode.AMOUNTS else SplitMode.EQUAL,
+                typed =
+                    if (expense.usesExactShares()) {
+                        mapOf(SplitMode.AMOUNTS to expense.shares.mapValues { typedCents(it.value) })
+                    } else {
+                        emptyMap()
+                    },
+            )
+    }
+}
+
+private const val ONE = "1"
+private const val PERCENT_DECIMALS = 2
+
+/** As much of a percentage before its separator, or of a weight, as means anything. */
+private const val TYPED_DIGITS = 3
+
+/** Nothing is typed as a zero here: a blank field is somebody whose part is still to be said. */
+internal fun typedCents(cents: Long): String = AmountEntry.fromMinorUnits(cents).ifEmpty { "0" }
+
+/** Everything the form holds while it is being typed. Saved with the screen, so a turn loses nothing. */
+@Serializable
+internal data class EditorState(
+    /** Decided when the form opens, so that saving twice is saving once. */
+    val id: String,
+    val payer: String,
+    val date: String,
+    val split: SplitDraft,
+    val title: String = "",
+    val amount: String = AmountEntry.EMPTY,
+    val category: String = "",
+    val refund: Boolean = false,
+    val repeats: Frequency? = null,
+    /** Where it goes in the owner's own books: a movement already there, or a new one. */
+    val movementId: Long? = null,
+    val accountId: Long? = null,
+    val categoryId: Long? = null,
+    val remember: Boolean = false,
+) {
+    val total: Long get() = AmountEntry.toMinorUnits(amount)
+    val day: LocalDate get() = LocalDate.parse(date)
+
+    val booking: Booking
+        get() =
+            when {
+                movementId != null -> Booking.Existing(movementId)
+                accountId != null -> Booking.Record(accountId, categoryId, title.trim())
+                else -> Booking.None
+            }
+
+    /** At another amount it is another purchase, and a movement picked for this one is not it any more. */
+    fun costing(raw: String) =
+        copy(amount = raw, movementId = movementId.takeIf { AmountEntry.toMinorUnits(raw) == total })
+
+    fun booked(booking: Booking) =
+        copy(
+            movementId = (booking as? Booking.Existing)?.transactionId,
+            accountId = (booking as? Booking.Record)?.accountId,
+            categoryId = (booking as? Booking.Record)?.categoryId,
+        )
+
+    /** A charge that comes round keeps amounts, and is not something a shop gave back. */
+    fun repeating(frequency: Frequency?) =
+        copy(repeats = frequency, split = if (frequency == null) split else split.inAmounts(total))
+
+    /** What it comes to, or null while something is missing. */
+    fun expense(
+        previous: SharedExpense?,
+        self: String,
+    ): SharedExpense? {
+        if (split.problem(total) != null) return null
+        val shares = split.shares(total)
+        return (previous ?: SharedExpense(id, title, total, payer, shares, by = self)).copy(
+            title = title.trim(),
+            cents = total,
+            payer = payer,
+            shares = shares,
+            category = category.trim(),
+            date = date,
+            refund = refund,
+        )
+    }
+
+    /** The first thing in the way of saving it. */
+    fun problem(
+        self: String,
+        direct: Boolean,
+    ): SplitProblem? {
+        val wrong = split.problem(total)
+        return when {
+            wrong == SplitProblem.NoTotal -> wrong
+
+            // Between two people it needs no name: the row already says who it is with.
+            title.isBlank() && !direct -> SplitProblem.NoTitle
+
+            wrong != null -> wrong
+
+            direct && expense(null, self)?.effectOn(self)?.change == 0L -> SplitProblem.NoOthers
+
+            else -> null
+        }
+    }
+
+    companion object {
+        val Saver = Saver<EditorState, String>({ bookJson.encodeToString(it) }, { bookJson.decodeFromString(it) })
+    }
+}
+
+/** An expense as the form shows it. */
+internal fun Space.editing(expense: SharedExpense) =
+    EditorState(
+        id = expense.id,
+        payer = expense.payer,
+        date = expense.date,
+        split = SplitDraft.of(expense),
+        title = expense.title,
+        amount = AmountEntry.fromMinorUnits(expense.cents),
+        category = categoryName(expense.category),
+        refund = expense.refund,
+    )
+
+/**
+ * A new expense the owner paid. A space starts with everybody in it, or with whoever was
+ * [remembered] and is still there. People outside a space are only ever chosen, never assumed.
+ */
+internal fun Space.newEditor(
+    self: String,
+    today: LocalDate,
+    remembered: Set<String>?,
+): EditorState {
+    val again = remembered.orEmpty() intersect members.keys
+    val people =
+        when {
+            direct -> setOf(self)
+            again.isNotEmpty() -> again
+            else -> members.keys
+        }
+    return EditorState(newId(), self, today.toString(), SplitDraft(people), remember = again.isNotEmpty())
+}

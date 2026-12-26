@@ -290,6 +290,27 @@ class SharedLedgerTest {
         }
 
     @Test
+    fun `a space that goes takes its group along, or leaves it archived, and never a movement`() =
+        runTest {
+            listOf(false, true).forEach { keep ->
+                val space = trip()
+                val group = checkNotNull(db.groupDao().ofSpace(space.id))
+                val dinner = pay(3_000, "2026-09-10")
+                db.transactionDao().update(checkNotNull(db.transactionDao().findById(dinner)).copy(groupId = group.id))
+                assertTrue(store.hasGroup(space.id))
+
+                val deleted = store.remove(checkNotNull(store.load().spaces[space.id]), keepGroup = keep)
+                assertEquals(group.id.takeUnless { keep }, deleted)
+
+                val left = db.groupDao().findById(group.id)
+                assertEquals(keep, left?.archived ?: false)
+                assertEquals(keep, left != null)
+                assertEquals("it is the owner's own from now on", null, left?.spaceId)
+                assertEquals(group.id.takeIf { keep }, checkNotNull(transactions.findById(dinner)).groupId)
+            }
+        }
+
+    @Test
     fun `a household refund never pays down an older personal split`() =
         runTest {
             val space = trip(house = true)

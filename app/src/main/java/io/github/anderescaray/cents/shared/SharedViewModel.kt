@@ -7,12 +7,14 @@ import io.github.anderescaray.cents.R
 import io.github.anderescaray.cents.domain.model.Account
 import io.github.anderescaray.cents.domain.model.Category
 import io.github.anderescaray.cents.domain.model.CategoryKind
+import io.github.anderescaray.cents.domain.model.Frequency
 import io.github.anderescaray.cents.domain.model.takesIncomeAndExpenses
 import io.github.anderescaray.cents.domain.repository.AccountRepository
 import io.github.anderescaray.cents.domain.repository.CategoryRepository
 import io.github.anderescaray.cents.family.FamilySharing
 import io.github.anderescaray.cents.sharedsync.InvalidCode
 import io.github.anderescaray.cents.sharedsync.SyncRefused
+import io.github.anderescaray.cents.ui.filter.TransactionFilterStore
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
@@ -22,6 +24,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.io.IOException
 import javax.inject.Inject
@@ -42,6 +45,7 @@ class SharedViewModel
         internal val family: FamilySharing,
         accountRepository: AccountRepository,
         categoryRepository: CategoryRepository,
+        private val filters: TransactionFilterStore = TransactionFilterStore(),
     ) : ViewModel() {
         val configured get() = store.configured
         val error = MutableStateFlow<Int?>(null)
@@ -71,8 +75,22 @@ class SharedViewModel
         /** What was just deleted, while it can still be brought back. */
         val erased = MutableStateFlow<Erased?>(null)
 
+        /** The payment just recorded, while it can still be taken back. */
+        val recorded = MutableStateFlow<Recorded?>(null)
+
+        /** True while something confirmed is being written. A confirming button waits for it. */
+        val saving = MutableStateFlow(false)
+
         private fun <T> Flow<List<T>>.held() =
             stateIn(viewModelScope, SharingStarted.WhileSubscribed(UNDO_WINDOW), emptyList())
+
+        /** Whether there is a group to ask about when [spaceId] goes. */
+        internal suspend fun hasGroup(spaceId: String): Boolean = store.hasGroup(spaceId)
+
+        /** A list still narrowed to a group that went would read as empty, with nothing to say why. */
+        internal fun forgetGroup(id: Long) {
+            if (filters.filter.value.groupId == id) filters.apply(filters.filter.value.copy(groupId = null))
+        }
 
         /** For what the owner waits for: one at a time, and [done] only once it worked. */
         fun perform(
@@ -97,6 +115,112 @@ class SharedViewModel
         fun record(action: suspend SharedLedger.() -> Unit) {
             viewModelScope.launch { attempt { ledger.action() } }
         }
+
+        /**
+         * Writes what the owner just confirmed. One at a time, so that a double tap is one write, and
+         * [done], which is what closes the form, only once it is on this phone. A failure leaves the
+         * form as it was and says why.
+         */
+        fun submit(
+            done: () -> Unit = {},
+            action: suspend SharedLedger.() -> Unit,
+        ) = confirm(done) { ledger.action() }
+
+        /** [submit] for a payment, which can be taken back whole for a moment. */
+        fun settle(
+            done: () -> Unit = {},
+            action: suspend SharedLedger.() -> Recorded,
+        ) = confirm(done) {
+            val payment = ledger.action()
+            recorded.value = payment
+            viewModelScope.launch {
+                delay(UNDO_WINDOW)
+                recorded.compareAndSet(payment, null)
+            }
+        }
+
+        private fun confirm(
+            done: () -> Unit,
+            action: suspend () -> Unit,
+        ) {
+            if (saving.value) return
+            saving.value = true
+            viewModelScope.launch {
+                try {
+                    if (attempt(action)) done()
+                } finally {
+                    saving.value = false
+                }
+            }
+        }
+
+        fun undoRecorded() {
+            val payment = recorded.value ?: return
+            recorded.value = null
+            record { undo(payment) }
+        }
+
+        /** A new charge, or the rule for one that comes round. Written once, however often it is asked. */
+        internal fun save(
+            space: Space,
+            draft: ExpenseDraft,
+            done: () -> Unit,
+        ) = confirm(done) {
+            val expense = draft.expense
+            if (draft.remember != null) {
+                store.configure {
+                    val others = it.participants - space.id
+                    it.copy(participants = if (draft.remember) others + (space.id to expense.shares.keys) else others)
+                }
+            }
+            val known = store.load().spaces.getValue(space.id)
+            when {
+                expense.id in known.expenses || expense.id in known.rules -> Unit
+                draft.repeats == null -> ledger.pay(space.id, expense, draft.booking)
+                else -> repeat(space.id, expense, draft.repeats)
+            }
+        }
+
+        private suspend fun repeat(
+            spaceId: String,
+            expense: SharedExpense,
+            frequency: Frequency,
+        ) {
+            store.update(spaceId) { current ->
+                val (filed, category) = current.withCategory(expense.category)
+                val rule =
+                    SharedRule(
+                        id = expense.id,
+                        title = expense.title,
+                        cents = expense.cents,
+                        payer = expense.payer,
+                        shares = expense.shares,
+                        frequency = frequency,
+                        start = expense.date,
+                        category = category,
+                    )
+                filed.copy(rules = filed.rules + (rule.id to rule))
+            }
+            store.generate()
+        }
+
+        /** What this phone alone remembers: the order of the list, what was dismissed. */
+        fun configure(change: (BookSettings) -> BookSettings) {
+            viewModelScope.launch { attempt { store.configure(change) } }
+        }
+
+        /** Asks the service again for one space, because the owner tapped its sync state. */
+        fun retry(space: Space) =
+            perform {
+                try {
+                    refresh(space.id)
+                    unreachable.update { it - space.id }
+                } catch (offline: IOException) {
+                    unreachable.update { it + space.id }
+                    throw offline
+                }
+                space.id
+            }
 
         internal suspend fun alike(
             cents: Long,
@@ -128,11 +252,17 @@ class SharedViewModel
 
         internal fun withFamily(action: suspend FamilySharing.() -> Unit) = perform { family.action().let { "" } }
 
-        private suspend fun attempt(action: suspend () -> Unit) {
+        /** True when it worked. What went wrong is said in [error]. */
+        private suspend fun attempt(action: suspend () -> Unit): Boolean {
             try {
                 action()
+                return true
             } catch (cancelled: CancellationException) {
                 throw cancelled
+            } catch (_: Stale) {
+                error.value = R.string.sh_core_changed
+            } catch (_: StillSettled) {
+                error.value = R.string.sh_core_still_settled
             } catch (_: InvalidCode) {
                 error.value = R.string.sh_error_code
             } catch (refused: SyncRefused) {
@@ -149,6 +279,7 @@ class SharedViewModel
             ) {
                 error.value = R.string.sh_error_action
             }
+            return false
         }
 
         /** Keeps an open screen current. What arrives this way is on screen, so nothing announces it. */

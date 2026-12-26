@@ -76,7 +76,6 @@ interface GroupDao {
     @Query("DELETE FROM movement_groups WHERE id = :id")
     suspend fun deleteById(id: Long)
 
-    /** Only for a restore, which replaces everything (`DECISIONS.md` D21). */
     @Query("SELECT * FROM movement_groups WHERE spaceId = :spaceId LIMIT 1")
     suspend fun ofSpace(spaceId: String): GroupEntity?
 
@@ -106,6 +105,7 @@ interface GroupDao {
         if (limit.amountMinor > 0) insertLimit(limit)
     }
 
+    /** Only for a restore, which replaces everything (`DECISIONS.md` D21). */
     @Query("DELETE FROM movement_groups")
     suspend fun deleteAll()
 }

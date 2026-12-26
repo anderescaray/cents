@@ -47,7 +47,6 @@
     <string name="sh_unlink">Unlink</string>
     <string name="sh_direct">Individual expenses</string>
     <string name="sh_account">Account</string>
-    <string name="sh_add_account">Add a joint account</string>
     <string name="sh_add_person">Add a person</string>
     <string name="sh_add_person_note">Keep track of what stands between the two of you. Only you see it.</string>
     <string name="sh_admin">Administrator</string>

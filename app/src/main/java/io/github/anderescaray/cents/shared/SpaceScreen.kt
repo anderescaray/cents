@@ -58,12 +58,16 @@ internal fun SpaceScreen(
         },
     ) {
         item("header") { SpaceHeader(space, book, vm, space.id in unreachable, place) }
-        item("pages") { PageSelector(space.pages, page) { place.turn(space, it) } }
+        item("pages") { PageSelector(space, page) { place.turn(space, it) } }
         val faded = Modifier.graphicsLayer { alpha = fade.value }
         when (page) {
             SpacePage.ACCOUNT -> {
                 item("household") { Column(faded) { HouseholdPanel(space, book.selfId, vm) } }
-                if (space.linked) item("family") { Column(faded) { FamilyPanel(space, book.selfId, vm) } }
+                if (space.linked &&
+                    space.joint
+                ) {
+                    item("family") { Column(faded) { FamilyPanel(space, book.selfId, vm) } }
+                }
             }
 
             SpacePage.EXPENSES -> {

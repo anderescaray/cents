@@ -47,7 +47,6 @@
     <string name="sh_unlink">Desvincular</string>
     <string name="sh_direct">Gastos individuales</string>
     <string name="sh_account">Cuenta</string>
-    <string name="sh_add_account">Añadir una cuenta conjunta</string>
     <string name="sh_add_person">Añadir una persona</string>
     <string name="sh_add_person_note">Lleva la cuenta de lo que hay entre los dos. Solo lo ves tú.</string>
     <string name="sh_admin">Administrador</string>

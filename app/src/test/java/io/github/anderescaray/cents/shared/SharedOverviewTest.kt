@@ -344,7 +344,8 @@ class SharedOverviewTest(
         assertEquals(1, home().household.accounts.size)
         composeRule.onAllNodesWithText(delete).onLast().performClick()
         composeRule.waitUntil(5_000L) { home().household.accounts.isEmpty() }
-        assertTrue("its page stays, to add another", home().isHouse)
+        rig.await(rig.text(R.string.hh_no_account))
+        assertTrue("its page stays, to add another", rig.shown(rig.text(R.string.hh_open)) > 0)
         assertEquals("what is owed is another matter", -4_200L, home().balances()[self])
         rig.data.vm.undo()
         composeRule.waitUntil(5_000L) { home().household.balanceCents == 84_000L }
@@ -355,6 +356,21 @@ class SharedOverviewTest(
         rig.data.add(trip())
         rig.show(SharedRequest(space = "rome", add = true))
         rig.tap(rig.text(R.string.sh_overview_add_account))
+        openJoint()
+    }
+
+    @Test
+    fun `every space has the page of its account, which adds one when there is none`() {
+        rig.data.add(trip())
+        rig.show(SharedRequest(space = "rome"))
+        rig.tap(rig.text(R.string.sh_account))
+        rig.await(rig.text(R.string.hh_no_account))
+        rig.tap(rig.text(R.string.hh_open))
+        openJoint()
+        assertEquals(0, rig.shown(rig.text(R.string.hh_no_account)))
+    }
+
+    private fun openJoint() {
         // The page under the sheet has a field too: the name is the first of the sheet's two.
         val fields = composeRule.onAllNodes(hasSetTextAction())
         fields[fields.fetchSemanticsNodes().size - 2].performTextInput("Joint")

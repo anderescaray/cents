@@ -72,7 +72,7 @@
   <string name="hh_same">It is the same purchase</string>
   <string name="hh_same_note">If it is, one of them is removed.</string>
   <string name="hh_same_title">Is this one purchase?</string>
-  <string name="hh_start">Add the account you share and what is in it today.</string>
+  <string name="hh_no_account">There is no joint account</string>
   <string name="hh_unfiled">To categorize</string>
   <string name="hh_reminder">Today is the day to put in %1$s.</string>
 </resources>

@@ -28,6 +28,7 @@ import io.github.anderescaray.cents.shared.canDeleteAccount
 import io.github.anderescaray.cents.shared.colorOf
 import io.github.anderescaray.cents.shared.displayEuros
 import io.github.anderescaray.cents.shared.unfiled
+import io.github.anderescaray.cents.shared.withAccount
 import io.github.anderescaray.cents.ui.components.CategoryBadge
 import io.github.anderescaray.cents.ui.components.CentsActionRow
 import io.github.anderescaray.cents.ui.components.CentsChip
@@ -54,27 +55,7 @@ internal fun HouseholdPanel(
     var opening by remember { mutableStateOf(false) }
     val current = house.accounts.firstOrNull { it.id == selected } ?: house.accounts.firstOrNull()
     Column(verticalArrangement = Arrangement.spacedBy(CentsDimens.sectionSpacing)) {
-        CentsListSection(
-            header = stringResource(R.string.hh_total) + " · " + displayEuros(house.balanceCents),
-            footer = stringResource(R.string.hh_start).takeIf { house.accounts.isEmpty() },
-        ) {
-            house.accounts.forEach { account ->
-                CentsListRow(
-                    title = account.name,
-                    value = displayEuros(remember(house, account) { house.balance(account.id) }),
-                    leading = {
-                        CategoryBadge(
-                            account.name,
-                            colorOf(account.id),
-                            emoji = account.emoji.ifBlank { null },
-                        )
-                    },
-                    selected = (current == account).takeIf { house.accounts.size > 1 },
-                    onClick = { selected = account.id },
-                )
-            }
-            CentsActionRow(stringResource(R.string.hh_open), { opening = true })
-        }
+        Accounts(house, current, { selected = it }) { opening = true }
         Review(space, vm)
         if (current != null) {
             key(current.id) {
@@ -97,8 +78,42 @@ internal fun HouseholdPanel(
     if (opening) {
         OpeningForm(today, { opening = false }) { entry ->
             selected = entry.accountId
-            vm.change(space) { it.save(entry) }
+            vm.change(space) { it.withAccount(entry) }
         }
+    }
+}
+
+@Composable
+private fun Accounts(
+    house: Household,
+    current: JointAccount?,
+    select: (String) -> Unit,
+    open: () -> Unit,
+) {
+    if (current == null) {
+        CentsListSection(header = stringResource(R.string.sh_account)) {
+            CentsListRow(stringResource(R.string.hh_no_account))
+            CentsActionRow(stringResource(R.string.hh_open), open)
+        }
+        return
+    }
+    CentsListSection(header = stringResource(R.string.hh_total) + " · " + displayEuros(house.balanceCents)) {
+        house.accounts.forEach { account ->
+            CentsListRow(
+                title = account.name,
+                value = displayEuros(remember(house, account) { house.balance(account.id) }),
+                leading = {
+                    CategoryBadge(
+                        account.name,
+                        colorOf(account.id),
+                        emoji = account.emoji.ifBlank { null },
+                    )
+                },
+                selected = (current == account).takeIf { house.accounts.size > 1 },
+                onClick = { select(account.id) },
+            )
+        }
+        CentsActionRow(stringResource(R.string.hh_open), open)
     }
 }
 

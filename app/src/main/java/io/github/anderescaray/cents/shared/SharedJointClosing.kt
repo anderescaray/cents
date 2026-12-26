@@ -23,11 +23,11 @@ internal fun Space.withoutAccount(id: String): Space {
     )
 }
 
-/** Whether the first joint account can be added here. What the space is belongs to an administrator. */
+/** Whether the first joint account is still to be added. */
 internal val Space.canOpenAccount: Boolean
-    get() = !direct && household.accounts.isEmpty() && (isHouse || admin)
+    get() = !direct && household.accounts.isEmpty()
 
-/** With its first joint account, or one more. The page of the accounts comes with it. */
+/** With its first joint account, or one more. What the space is belongs to an administrator. */
 internal fun Space.withAccount(opened: HouseEntry): Space = copy(isHouse = isHouse || admin).save(opened)
 
 /** An administrator can delete any account. Anybody else, one that nothing has been written on yet. */

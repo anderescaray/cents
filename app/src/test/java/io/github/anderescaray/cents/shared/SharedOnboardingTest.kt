@@ -331,6 +331,17 @@ class SharedOnboardingTest(
     }
 
     @Test
+    fun `the settings do not repeat what the space itself offers`() {
+        rig = SharedOnboardingRig()
+        rig.add(trip())
+        show { SpaceSettings(it.spaces.getValue(ID), it, rig.vm, {}, {}) }
+        waitFor(text(R.string.sh_export))
+        listOf(R.string.sh_createflow_invite_row, R.string.sh_overview_add_account).forEach {
+            composeRule.onAllNodesWithText(text(it)).assertCountEquals(0)
+        }
+    }
+
+    @Test
     fun `pinned in Shared and shown on Home are two switches`() {
         rig = SharedOnboardingRig()
         rig.add(trip())

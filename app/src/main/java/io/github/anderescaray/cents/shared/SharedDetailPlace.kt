@@ -27,9 +27,15 @@ internal enum class SpacePage(
     REPORTS(R.string.sh_reports),
 }
 
-/** A house opens on its joint account, anything else on what was spent. */
+/** Every space has the page of its joint account, which says so when there is none. */
 internal val Space.pages: List<SpacePage>
-    get() = if (isHouse || household.accounts.isNotEmpty()) SpacePage.entries else SpacePage.entries - SpacePage.ACCOUNT
+    get() = if (direct) SpacePage.entries - SpacePage.ACCOUNT else SpacePage.entries
+
+/** Whether the joint account is what the space is about, rather than something it could have. */
+internal val Space.joint: Boolean get() = isHouse || household.accounts.isNotEmpty()
+
+/** A house opens on its joint account, anything else on what was spent. */
+private val Space.firstPage: SpacePage get() = if (joint && !direct) SpacePage.ACCOUNT else SpacePage.EXPENSES
 
 /**
  * Where the owner is inside a space: the page, how far down it, and what its expenses are narrowed
@@ -47,7 +53,7 @@ internal class SpacePlace(
     /** Where the pages left from their middle were, to go back to. */
     private val left = mutableMapOf<SpacePage, Pair<Int, Int>>()
 
-    fun page(space: Space): SpacePage = chosen?.takeIf { it in space.pages } ?: space.pages.first()
+    fun page(space: Space): SpacePage = chosen?.takeIf { it in space.pages } ?: space.firstPage
 
     /**
      * Turns to [next]. The selector only shows at the top, so a page chosen there stays there and

@@ -44,7 +44,7 @@ internal fun SpaceSettings(
             if (space.admin && !space.direct) Identity(space, vm)
             People(space, book, vm)
             if (!space.direct) OnThisPhone(space, vm)
-            Organise(space, book, vm, close)
+            Organise(space, book, vm)
             if (space.linked) Alerts(space, vm)
             Endings(space, vm) { ending = it }
         }
@@ -79,21 +79,11 @@ private fun People(
     vm: SharedViewModel,
 ) {
     var members by rememberSaveable { mutableStateOf(false) }
-    var inviting by rememberSaveable { mutableStateOf(false) }
-    val invites = vm.configured && !space.local.lost && !space.direct
     SheetSection(stringResource(R.string.sh_members)) {
-        OpenRow(
-            space.listed(book.selfId).joinToString { it.second },
-            last = !invites && space.members.size < 2,
-        ) { members = true }
-        if (invites) InviteRow(last = space.members.size < 2) { inviting = true }
-        if (!space.direct && space.members.size > 1) AgainRow(space, book, vm)
+        OpenRow(space.listed(book.selfId).joinToString { it.second }, last = true) { members = true }
     }
-    if (!space.direct) {
-        if (space.local.lost) Explanation(stringResource(R.string.sh_sync_lost))
-    }
+    if (!space.direct && space.local.lost) Explanation(stringResource(R.string.sh_sync_lost))
     if (members) MembersSheet(space, book, vm) { members = false }
-    if (inviting) InviteSheet(space, vm) { inviting = false }
 }
 
 /** Two places it can be kept at hand, which have nothing to do with each other or with anybody else. */
@@ -106,12 +96,10 @@ private fun OnThisPhone(
         SwitchRow(
             stringResource(R.string.sh_createflow_favorite),
             space.local.favorite,
-            stringResource(R.string.sh_createflow_favorite_note),
         ) { on -> vm.change(space) { it.local { copy(favorite = on) } } }
         SwitchRow(
             stringResource(R.string.sh_createflow_home),
             space.local.pinned,
-            stringResource(R.string.sh_createflow_home_note),
             showSeparator = false,
         ) { on -> vm.change(space) { it.local { copy(pinned = on) } } }
     }
@@ -122,25 +110,12 @@ private fun Organise(
     space: Space,
     book: SharedBook,
     vm: SharedViewModel,
-    close: () -> Unit,
 ) {
     var categories by rememberSaveable { mutableStateOf(false) }
     var recovery by rememberSaveable { mutableStateOf(false) }
     val export = rememberSpaceExport(space, vm)
     SheetSection(stringResource(R.string.sh_createflow_organise)) {
         OpenRow(stringResource(R.string.categories_title)) { categories = true }
-        if (space.admin && !space.isHouse && !space.direct) {
-            CentsListRow(
-                stringResource(R.string.sh_add_account),
-                subtitle = stringResource(R.string.sh_createflow_account_note),
-                onClick = {
-                    vm.perform({ close() }) {
-                        update(space.id) { it.copy(isHouse = true) }
-                        space.id
-                    }
-                },
-            )
-        }
         if (space.linked) OpenRow(stringResource(R.string.sh_recovery)) { recovery = true }
         OpenRow(stringResource(R.string.sh_export), last = true, onClick = export)
     }
@@ -158,7 +133,6 @@ private fun Endings(
         if (space.archived) {
             CentsListRow(
                 stringResource(R.string.sh_createflow_unarchive),
-                subtitle = stringResource(R.string.sh_createflow_unarchive_note),
                 showSeparator = space.linked || space.admin,
                 onClick = { vm.change(space) { it.local { copy(archived = false) } } },
             )

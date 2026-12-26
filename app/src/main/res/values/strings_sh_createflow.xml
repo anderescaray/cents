@@ -45,17 +45,11 @@
     <string name="sh_createflow_you_admin">Me · Administrator</string>
     <string name="sh_createflow_here">On this phone</string>
     <string name="sh_createflow_favorite">Pin in Shared</string>
-    <string name="sh_createflow_favorite_note">Always at the top of the list</string>
     <string name="sh_createflow_home">Show on Home</string>
-    <string name="sh_createflow_home_note">Its summary, on the Home screen</string>
     <string name="sh_createflow_organise">Organise</string>
-    <string name="sh_createflow_account_note">For money you hold together</string>
-    <string name="sh_createflow_again">New space with these people</string>
-    <string name="sh_createflow_again_note">Only the names: no expenses or balances</string>
     <string name="sh_createflow_end">Close or leave</string>
     <string name="sh_createflow_archive">Archive</string>
     <string name="sh_createflow_unarchive">Unarchive</string>
-    <string name="sh_createflow_unarchive_note">It goes back to the list</string>
     <string name="sh_createflow_leave">Leave the space</string>
     <string name="sh_createflow_leave_note">You lose access. The others carry on without you.</string>
     <string name="sh_createflow_delete">Delete for everyone</string>

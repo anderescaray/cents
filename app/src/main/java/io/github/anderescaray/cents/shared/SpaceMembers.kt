@@ -67,14 +67,13 @@ internal fun MembersSheet(
 
 @Composable
 internal fun InviteRow(
-    leading: (@Composable () -> Unit)? = null,
-    last: Boolean = true,
+    leading: @Composable () -> Unit,
     onClick: () -> Unit,
 ) = OpenRow(
     stringResource(R.string.sh_createflow_invite_row),
     stringResource(R.string.sh_createflow_invite_row_note),
     leading = leading,
-    last = last,
+    last = true,
     onClick = onClick,
 )
 

@@ -72,7 +72,7 @@
   <string name="hh_same">Es la misma compra</string>
   <string name="hh_same_note">Si lo es, se quita una de las dos.</string>
   <string name="hh_same_title">¿Es la misma compra?</string>
-  <string name="hh_start">Añade la cuenta que compartís y lo que hay hoy en ella.</string>
+  <string name="hh_no_account">No tenéis ninguna cuenta conjunta</string>
   <string name="hh_unfiled">Por categorizar</string>
   <string name="hh_reminder">Hoy toca aportar %1$s.</string>
 </resources>

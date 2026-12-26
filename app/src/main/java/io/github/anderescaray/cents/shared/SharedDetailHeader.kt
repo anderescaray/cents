@@ -95,13 +95,14 @@ private fun SoFar(
 /** The pages. As chips that scroll where their names would not fit side by side. */
 @Composable
 internal fun PageSelector(
-    pages: List<SpacePage>,
+    space: Space,
     page: SpacePage,
     turn: (SpacePage) -> Unit,
 ) {
     // Beside a joint account, which has its own purchases, the others are the ones between people.
-    val house = SpacePage.ACCOUNT in pages
-    val labels = pages.map { if (house && it == SpacePage.EXPENSES) R.string.sh_detail_page_split else it.label }
+    val pages = space.pages
+    val split = space.household.accounts.isNotEmpty()
+    val labels = pages.map { if (split && it == SpacePage.EXPENSES) R.string.sh_detail_page_split else it.label }
     if (crowded(pages.size)) {
         Choices {
             // The margin scrolls with them, so that the last one can be seen to go on.

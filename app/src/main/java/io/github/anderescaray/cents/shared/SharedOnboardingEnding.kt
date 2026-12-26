@@ -94,11 +94,7 @@ internal fun EndingSheet(
                 )
             }
         }
-        Column {
-            val again = !space.direct && space.members.size > 1
-            OpenRow(stringResource(R.string.sh_export), last = !again, onClick = export)
-            if (again) AgainRow(space, book, vm)
-        }
+        OpenRow(stringResource(R.string.sh_export), last = true, onClick = export)
         CentsButton(
             title,
             { vm.end(space, how, keepGroup, back) },
@@ -183,26 +179,3 @@ private fun PendingLine(
     style = CentsTheme.typography.headline,
     color = color,
 )
-
-/** The same people in a space of its own, which opens as soon as it is made. */
-@Composable
-internal fun AgainRow(
-    space: Space,
-    book: SharedBook,
-    vm: SharedViewModel,
-    last: Boolean = true,
-) {
-    var creating by rememberSaveable { mutableStateOf(false) }
-    val nav = LocalSharingNavigation.current
-    OpenRow(
-        stringResource(R.string.sh_createflow_again),
-        stringResource(R.string.sh_createflow_again_note),
-        last = last,
-    ) { creating = true }
-    if (creating) {
-        CreateForm(vm, book, "", { creating = false }, {
-            creating = false
-            nav.openSpace(it)
-        }, like = space)
-    }
-}

@@ -4,11 +4,12 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.imeAnimationTarget
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -54,8 +55,8 @@ import io.github.anderescaray.cents.ui.components.CentsSearchField
 import io.github.anderescaray.cents.ui.theme.CentsDimens
 import io.github.anderescaray.cents.ui.theme.CentsTheme
 import io.github.anderescaray.cents.ui.util.AmountEntry
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withTimeoutOrNull
 
 /** From here on a name is quicker typed than found. */
 private const val SEARCH_FROM = 8
@@ -260,23 +261,23 @@ private fun TypedRow(
  * While [typing], takes this to the top of what scrolls, or as near as there is room for: the least
  * scroll that shows a field leaves it against the keyboard, with the other parts out of sight.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun Modifier.raisedWhile(typing: Boolean): Modifier {
     val requester = remember { BringIntoViewRequester() }
     val density = LocalDensity.current
-    val keyboard = WindowInsets.ime
+    val keyboard = WindowInsets.imeAnimationTarget
     LaunchedEffect(typing) {
         if (!typing) return@LaunchedEffect
-        // Once the keyboard stops moving, because until then the room there is keeps changing.
-        snapshotFlow { keyboard.getBottom(density) }.collectLatest {
-            delay(KEYBOARD_SETTLES)
-            requester.bringIntoView(BELOW_THE_FOLD)
-        }
+        // As the keyboard sets off, so that both go up as one. Waiting for it to stop would be a second
+        // move, after the one that keeps the field from being covered. A real keyboard never comes.
+        withTimeoutOrNull(KEYBOARD_COMES) { snapshotFlow { keyboard.getBottom(density) }.first { it > 0 } }
+        requester.bringIntoView(BELOW_THE_FOLD)
     }
     return bringIntoViewRequester(requester)
 }
 
-private const val KEYBOARD_SETTLES = 80L
+private const val KEYBOARD_COMES = 400L
 
 /** Taller than any screen, which is what makes a scroll line up its top. */
 private val BELOW_THE_FOLD = Rect(0f, 0f, 1f, 10_000f)

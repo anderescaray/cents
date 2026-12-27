@@ -50,9 +50,6 @@ android {
     }
 
     buildTypes {
-        if (providers.gradleProperty("sharedPreview").orNull == "true") {
-            getByName("debug") { applicationIdSuffix = ".preview" }
-        }
         release {
             // Through isMinifyEnabled rather than `optimization`: the baseline profile plugin turns
             // minifying off for the profile's build through this one, and `optimization` would

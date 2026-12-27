@@ -58,7 +58,11 @@ A shared expense can have a different personal category for each user. Offer the
 
 ## Household accounts
 
-Where there is a joint account it pays a new expense by default, and nobody owes anything: somebody paying for the rest is the exception. What the owner pays comes out of the account they usually use, unless a bank movement already looks like it.
+Where there is a joint account it pays a new expense by default, and nobody owes anything. An expense added from the space's Expenses page, or from its split report, starts as paid by a person instead. A space that is not a household has no account page until it has an account, which is added from its settings.
+
+What the owner pays comes out of the account they usually use, unless a bank movement already looks like it. It takes a category of theirs and goes into the space's expense group. An expense somebody else wrote that the owner paid is entered in their books from its detail. When somebody else paid, neither is asked.
+
+A split starts equal, and typing over anybody's part changes it: whoever has nothing typed shares what is left. The form has no shop refund. When a shop gives money back, the expense is edited or deleted; refunds already written keep counting.
 
 An administrator can delete a joint account with everything written on it, after a warning and with an undo. Personal movements stay in their owners' books, and the household's limits stay while another account does.
 

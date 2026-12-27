@@ -54,12 +54,16 @@ internal fun ExpenseForm(
     elsewhere: (() -> Unit)? = null,
     /** What somebody else wrote meanwhile is what the form starts from now. */
     onLatest: () -> Unit = {},
+    fund: String? =
+        space.household.accounts
+            .firstOrNull()
+            ?.id,
     save: (ExpenseDraft) -> Unit,
 ) {
     val book by vm.book.collectAsStateWithLifecycle()
     val saving by vm.saving.collectAsStateWithLifecycle()
     val remembered = book?.settings?.participants?.get(space.id)
-    val opening = remember { opening(space, self, previous, movement, remembered) }
+    val opening = remember { opening(space, self, previous, movement, remembered, fund) }
     var first by rememberSaveable(stateSaver = EditorState.Saver) { mutableStateOf(opening) }
     var typed by rememberSaveable(stateSaver = EditorState.Saver) { mutableStateOf(opening) }
     // Whoever left the space while this was open is not in the split any more either.
@@ -123,17 +127,12 @@ private fun opening(
     previous: SharedExpense?,
     movement: Transaction?,
     remembered: Set<String>?,
+    fund: String?,
 ): EditorState {
     if (previous != null) return space.editing(previous)
     val fresh = space.newEditor(self, LocalDate.now(), remembered)
-    // Where there is a joint account it is what pays, and somebody paying for the rest is the exception.
     return if (movement == null) {
-        fresh.copy(
-            joint =
-                space.household.accounts
-                    .firstOrNull()
-                    ?.id,
-        )
+        fresh.copy(joint = fund)
     } else {
         fresh.from(movement, private = space.direct)
     }
@@ -227,6 +226,10 @@ private class Editor(
     /** A new expense the owner paid is the only one with a movement of theirs still to be found. */
     private val books = fresh && !fixed && now.joint == null && now.payer == self && !now.refund && now.repeats == null
 
+    /** A trip that files nothing is not asked what the space files it under until somebody looks for it. */
+    private val hideCategory =
+        !space.direct && !space.joint && now.category.isBlank() && space.categories.values.none { !it.archived }
+
     /** The joint accounts that could pay it. What is already written keeps being whose it was. */
     private val funds = if (fresh && !fixed) space.household.accounts else emptyList()
 
@@ -271,7 +274,7 @@ private class Editor(
             BigAmountField(now.amount, { edit { costing(it, usual) } }, focus = fresh)
         }
         Concept()
-        if (!space.direct) CategoryRow(space, now.category) { edit { copy(category = it) } }
+        if (!space.direct && !hideCategory) CategoryRow(space, now.category) { edit { copy(category = it) } }
         if (!fixed) Payer()
         if (books) OwnAccount()
         if (now.joint == null) {
@@ -333,6 +336,7 @@ private class Editor(
             EDITOR_MORE_TAG,
             { open = !open },
         ) {
+            if (hideCategory) CategoryRow(space, now.category) { edit { copy(category = it) } }
             EditorDetails(space, now, fixed, fresh, edit)
         }
     }

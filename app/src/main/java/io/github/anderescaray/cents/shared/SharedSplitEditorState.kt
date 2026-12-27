@@ -52,15 +52,13 @@ internal sealed interface SplitProblem {
 internal data class SplitDraft(
     val people: Set<String>,
     val mode: SplitMode = SplitMode.EQUAL,
-    /** The way last used of the ones that are typed, for coming back from an equal split. */
-    val custom: SplitMode = SplitMode.AMOUNTS,
     val typed: Map<SplitMode, Map<String, String>> = emptyMap(),
 ) {
     fun toggle(id: String) = copy(people = if (id in people) people - id else people + id)
 
     fun among(ids: Set<String>) = copy(people = people intersect ids)
 
-    fun by(next: SplitMode) = copy(mode = next, custom = if (next == SplitMode.EQUAL) custom else next)
+    fun by(next: SplitMode) = copy(mode = next)
 
     /** What stands in each person's field. */
     fun values(total: Long): Map<String, String> {
@@ -115,6 +113,12 @@ internal data class SplitDraft(
         id: String,
         text: String,
     ): SplitDraft {
+        // Typing over an equal part says that one, and the others share what is left.
+        if (mode ==
+            SplitMode.EQUAL
+        ) {
+            return SplitDraft(people, SplitMode.AMOUNTS, typed - SplitMode.AMOUNTS).type(id, text)
+        }
         val clean =
             when (mode) {
                 SplitMode.PERCENT -> DecimalEntry.sanitize(text, PERCENT_DECIMALS, TYPED_DIGITS)

@@ -72,5 +72,5 @@
     <string name="sh_detail_delete_linked">Tu movimiento se conserva.</string>
     <string name="sh_detail_unlink">Desvincular de mi movimiento</string>
     <string name="sh_detail_unlink_note">El gasto y tu movimiento se quedan como están. Solo dejan de ser lo mismo.</string>
-    <string name="sh_detail_link">Vincular a un movimiento mío</string>
+    <string name="sh_detail_link">Apuntar en mis cuentas</string>
 </resources>

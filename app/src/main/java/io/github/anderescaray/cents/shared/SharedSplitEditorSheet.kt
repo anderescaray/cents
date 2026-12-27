@@ -5,10 +5,16 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.imeAnimationTarget
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
@@ -21,6 +27,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -87,6 +94,7 @@ internal fun PinnedFooter(
                 Modifier
                     .weight(1f, fill = tall)
                     .verticalScroll(scroll)
+                    .keyboardRoom()
                     .padding(vertical = CentsDimens.spacingM),
             verticalArrangement = Arrangement.spacedBy(CentsDimens.spacingL),
             content = content,
@@ -101,6 +109,22 @@ internal fun PinnedFooter(
             verticalArrangement = Arrangement.spacedBy(CentsDimens.spacingM),
             content = footer,
         )
+    }
+}
+
+/**
+ * While the keyboard rises, the room it has still to take, under everything: what scrolls can then go
+ * at once to where it will end, rather than as far as each frame lets it. Nothing once it is up.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun Modifier.keyboardRoom(): Modifier {
+    val now = WindowInsets.navigationBars.union(WindowInsets.ime)
+    val then = WindowInsets.navigationBars.union(WindowInsets.imeAnimationTarget)
+    return layout { measurable, constraints ->
+        val content = measurable.measure(constraints)
+        val room = (then.getBottom(this) - now.getBottom(this)).coerceAtLeast(0)
+        layout(content.width, content.height + room) { content.place(0, 0) }
     }
 }
 

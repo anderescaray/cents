@@ -1,10 +1,11 @@
 package io.github.anderescaray.cents.shared
 
 import android.icu.text.ListFormatter
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -13,10 +14,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.anderescaray.cents.R
 import io.github.anderescaray.cents.ui.components.CentsAlert
-import io.github.anderescaray.cents.ui.components.IconBadge
-import io.github.anderescaray.cents.ui.theme.CentsTheme
+import io.github.anderescaray.cents.ui.components.CentsButton
+import io.github.anderescaray.cents.ui.theme.CentsDimens
 import io.github.anderescaray.cents.ui.util.formatLocale
-import io.github.anderescaray.cents.ui.util.medium
 
 /** What can be done with a record besides changing it, kept apart from what it says. */
 @Composable
@@ -33,7 +33,7 @@ internal fun RecordActions(
         if (linked != null) {
             Unlinking(linked, vm)
         } else if (line.record.type == RecordType.EXPENSE && line.byOwner) {
-            Linking(space, line.record, vm)
+            Entering(space, line.record, vm)
         }
         if (deletable) {
             TextLink(stringResource(R.string.sh_delete), { deleting = true }, destructive = true)
@@ -103,34 +103,48 @@ private fun Unlinking(
     }
 }
 
-/** Offered only when the bank already told the app about something that could be this. */
+/**
+ * The owner paid it and their own books do not know, usually because somebody else wrote it: which
+ * account it left and under what category, or the movement the bank already told the app about.
+ */
 @Composable
-private fun Linking(
+private fun Entering(
     space: Space,
     record: SharedExpense,
     vm: SharedViewModel,
 ) {
+    var open by rememberSaveable { mutableStateOf(false) }
+    TextLink(stringResource(R.string.sh_detail_link), { open = true })
+    if (!open) return
     val saving by vm.saving.collectAsStateWithLifecycle()
-    var alike by remember { mutableStateOf(emptyList<Alike>()) }
-    var choosing by rememberSaveable { mutableStateOf(false) }
-    LaunchedEffect(record.cents, record.date) { alike = vm.alike(record.cents, paying = true, record.day) }
-    if (alike.isEmpty()) return
-    TextLink(stringResource(R.string.sh_detail_link), { choosing = true })
-    if (choosing) {
-        OnboardingSheet(stringResource(R.string.sh_detail_link), { choosing = false }) {
-            Column {
-                alike.forEachIndexed { index, movement ->
-                    SharedRow(
-                        movement.note.ifBlank { record.title },
-                        subtitle = movement.date.medium(),
-                        amount = displayEuros(record.cents),
-                        leading = { IconBadge(R.drawable.ic_tab_transactions, CentsTheme.colors.accent) },
-                        showSeparator = index != alike.lastIndex,
-                    ) {
-                        if (!saving) vm.submit({ choosing = false }) { attach(movement.id, space.id, record.id) }
-                    }
+    val usual by vm.usualAccount.collectAsStateWithLifecycle()
+    var booking by remember { mutableStateOf<Booking>(Booking.None) }
+    var chosen by remember { mutableStateOf(false) }
+    OnboardingSheet(stringResource(R.string.sh_detail_link), { open = false }) {
+        Column(Inset, verticalArrangement = Arrangement.spacedBy(CentsDimens.spacingL)) {
+            key(usual) {
+                BookingPicker(
+                    vm,
+                    record.cents,
+                    paying = true,
+                    record.day,
+                    booking,
+                    withCategory = true,
+                    otherwise = usual?.let { Booking.Record(it) } ?: Booking.None,
+                    untouched = !chosen,
+                ) { value, byOwner ->
+                    booking = value
+                    chosen = byOwner
                 }
             }
+            CentsButton(
+                stringResource(R.string.action_save),
+                {
+                    val named = (booking as? Booking.Record)?.copy(note = record.title) ?: booking
+                    vm.submit({ open = false }) { enter(named, space.id, record.id) }
+                },
+                enabled = booking != Booking.None && !saving,
+            )
         }
     }
 }

@@ -229,6 +229,16 @@ fun List<HouseEntry>.missed(
         }.filterValues { it > 0 }
 }
 
+internal fun List<HouseEntry>.arrears(
+    memberId: String,
+    month: YearMonth,
+) = missed(memberId, month).filterKeys { it < month }
+
+internal fun List<HouseEntry>.deposited(
+    memberId: String,
+    month: YearMonth,
+) = sumOf { if (it.kind == HouseKind.DEPOSIT && it.memberId == memberId && it.month == month) it.cents else 0L }
+
 /** Newer credits cover older obligations first, and what is left over carries forward. */
 fun List<HouseEntry>.contribution(
     memberId: String,

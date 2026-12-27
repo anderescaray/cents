@@ -23,16 +23,16 @@ Then read these, in this order, before writing any code:
 3. **§2 to §4 below**, then the backlog,
    [`docs/next-improvements.md`](docs/next-improvements.md), when choosing what to build.
 
-## 2. Where things stand (2026-12-26)
+## 2. Where things stand (2026-12-27)
 
 - **`main`** is at Room v17. PRD phases 1 to 5 are built, and phase 6 as far as it is wanted. What
   the app does is in [`README.md`](README.md#what-it-does).
 - **Shared finances are merged** (#180, D41), and #187 rebuilt their screens with the owner trying
-  them on the phone. The map of the code is in
-  [`docs/shared-finances.md`](docs/shared-finances.md#where-it-is-built).
+  them on the phone. Trips and the split editor were then made simpler, also tried by the owner. The
+  map of the code is in [`docs/shared-finances.md`](docs/shared-finances.md#where-it-is-built).
 - **Sharing between two phones has not been tried**, nor scanning an invitation or a joint account
   captured from the bank on a real phone.
-- **The owner's phone has this code** (#187 and #186), installed on 2026-12-26 with its data intact.
+- **The owner's phone has this code**, installed on 2026-12-27 with its data intact.
 
 ## 3. Next, in order
 

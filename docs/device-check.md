@@ -637,6 +637,9 @@ refused.
 B in airplane mode adds an expense of 10,01 € for both. It shows at once, with the small sync mark.
 Back online the mark goes, and A sees the same expense and is told about it.
 
+Then B writes an expense that A paid. On A, open it and tap *Add to my accounts*: the movement is in
+the account and category A chose, in the trip's group, and B's phone shows nothing of it.
+
 > **Wrong looks like** two copies, a missing cent, or each phone saying a different balance.
 
 ### S3 · Settle across two months

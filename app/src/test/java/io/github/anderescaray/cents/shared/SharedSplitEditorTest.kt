@@ -16,6 +16,7 @@ import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.anderescaray.cents.R
+import io.github.anderescaray.cents.data.local.category
 import io.github.anderescaray.cents.data.local.entity.TransactionEntity
 import io.github.anderescaray.cents.domain.model.TransactionKind
 import io.github.anderescaray.cents.ui.theme.CentsTheme
@@ -105,10 +106,12 @@ class SharedSplitEditorTest(
     }
 
     @Test
-    fun `an amount is enough, and the category is in sight`() {
+    fun `an amount is enough, and the category is optional`() {
         show()
         rule.onNodeWithTag(EXPENSE_AMOUNT_TAG).performTextInput("40")
-        assertFalse("how it is split stays out of the way", shown(text(R.string.sh_editor_custom)))
+        assertFalse("how it is split stays out of the way", shown(text(R.string.sh_editor_include_me)))
+        assertFalse(shown(text(R.string.sh_category)))
+        unfold(EDITOR_MORE_TAG)
         assertTrue(shown(text(R.string.sh_category)) && shown(text(R.string.sh_editor_category_none)))
         val expense = saved()
         assertEquals("", expense.category)
@@ -118,14 +121,23 @@ class SharedSplitEditorTest(
     }
 
     @Test
-    fun `what the owner pays leaves the account they use, unless they say otherwise`() {
+    fun `what the owner pays leaves their account, under their category and in the trip's group`() {
+        val food =
+            runBlocking {
+                db.categoryDao().insert(category(name = "Eating out"))
+            }
         show()
         type("120")
-        await { shown(text(R.string.sh_book)) }
+        await { shown(text(R.string.sh_book_category)) }
+        press(R.string.sh_book_category)
+        press("Eating out")
         val expense = saved()
-        val movements = runBlocking { db.transactionDao().observeAll().first() }
-        assertEquals(12_000L, movements.single().amountMinor)
-        assertEquals(mapOf(expense.id to movements.single().id), runBlocking { ledger.links.first() })
+        val movement = runBlocking { db.transactionDao().findById(ledger.links.first().getValue(expense.id)) }
+        checkNotNull(movement)
+        assertEquals(12_000L, movement.amountMinor)
+        assertEquals(accountId, movement.accountId)
+        assertEquals(food, movement.categoryId)
+        assertEquals(runBlocking { db.groupDao().ofSpace(TRIP)?.id }, checkNotNull(movement.groupId))
     }
 
     @Test
@@ -136,6 +148,42 @@ class SharedSplitEditorTest(
         press(R.string.sh_book_none)
         saved()
         assertTrue(runBlocking { db.transactionDao().observeAll().first() }.isEmpty())
+    }
+
+    @Test
+    fun `equal parts are changed by typing over one, and come back with a tap`() {
+        show()
+        type("60")
+        unfold(EDITOR_PEOPLE_TAG)
+        rule.onNodeWithTag(shareTag(self)).assertTextEquals("15")
+        share(self, "30")
+        rule.onNodeWithTag(shareTag("ana")).assertTextEquals("10")
+        press(R.string.sh_editor_equal)
+        rule.onNodeWithTag(shareTag(self)).assertTextEquals("15")
+        share("bea", "0")
+        val expected = mapOf(self to 2_000L, "ana" to 2_000L, "luis" to 2_000L, "bea" to 0L)
+        assertEquals(expected, saved().shares)
+    }
+
+    @Test
+    fun `what the owner paid and somebody else wrote is entered from its detail`() {
+        val shares = equalShares(6_000L, setOf(self, "ana"))
+        val theirs = SharedExpense("e", "Hotel", 6_000L, self, shares, by = "ana")
+        runBlocking { store.update(TRIP) { it.save(theirs) } }
+        rule.setContent {
+            CentsTheme {
+                val book by vm.book.collectAsStateWithLifecycle()
+                book?.let { RecordDetailSheet(it.spaces.getValue(TRIP), theirs, it, vm) {} }
+            }
+        }
+        press(R.string.sh_detail_link)
+        await { shown(text(R.string.sh_book_category)) }
+        press(R.string.action_save)
+        await { shown(text(R.string.sh_detail_linked)) }
+        val movement = runBlocking { db.transactionDao().observeAll().first() }.single()
+        assertEquals(6_000L, movement.amountMinor)
+        assertEquals("Hotel", movement.note)
+        assertEquals("the space keeps what it had", shares, trip().expenses.getValue("e").shares)
     }
 
     @Test
@@ -176,16 +224,23 @@ class SharedSplitEditorTest(
     }
 
     @Test
-    fun `what somebody else paid is owed, and a shop refund turns it round`() {
+    fun `what somebody else paid is owed`() {
         show()
         type("120")
         press("Ana")
         val share = text(R.string.sh_editor_share, euros(3_000L))
         summary("$share · ${text(R.string.sh_editor_owe, euros(3_000L))}")
-        unfold(EDITOR_MORE_TAG)
-        press(R.string.sh_editor_refund)
-        val down = text(R.string.sh_editor_share_down, euros(3_000L))
-        summary("$down · ${text(R.string.sh_editor_back, euros(3_000L))}")
+    }
+
+    @Test
+    fun `a refund written before is still one after an edit`() {
+        val back = SharedExpense("e", "Tickets", 4_000L, self, equalShares(4_000L, setOf(self, "ana")), refund = true)
+        runBlocking { store.update(TRIP) { it.save(back) } }
+        var written: SharedExpense? = null
+        show(editing = "e") { written = it.expense }
+        rule.onNodeWithTag(EXPENSE_TITLE_TAG).performTextReplacement("Train")
+        press(R.string.sh_editor_save)
+        assertEquals(back.copy(title = "Train"), written)
     }
 
     @Test
@@ -193,7 +248,8 @@ class SharedSplitEditorTest(
         show()
         type("100")
         unfold(EDITOR_PEOPLE_TAG)
-        press(R.string.sh_editor_custom)
+        assertFalse("equal parts need no choice", shown(text(R.string.sh_editor_percent)))
+        share(self, "40")
         press(R.string.sh_editor_percent)
         share(self, "40")
         share("ana", "70")
@@ -214,9 +270,6 @@ class SharedSplitEditorTest(
             }
         }
         press("Ana")
-        press(R.string.sh_editor_custom)
-        assertFalse("nobody else is asked about", shown("Luis"))
-        assertTrue(shown(text(R.string.sh_you)))
         share("ana", "35")
         rule.onNodeWithTag(shareTag(self)).assertTextEquals("5")
         share(self, "10")
@@ -238,7 +291,6 @@ class SharedSplitEditorTest(
         show()
         type("100")
         unfold(EDITOR_PEOPLE_TAG)
-        press(R.string.sh_editor_custom)
         share(self, "26")
         share("ana", "21")
         share("luis", "25")
@@ -291,7 +343,6 @@ class SharedSplitEditorTest(
         show()
         type("120")
         unfold(EDITOR_PEOPLE_TAG)
-        press(R.string.sh_editor_custom)
         share("ana", "12")
         restorer.emulateSavedInstanceStateRestore()
         rule.onNodeWithTag(EXPENSE_TITLE_TAG).assertTextEquals("Dinner")
@@ -330,7 +381,7 @@ class SharedSplitEditorTest(
         rule.onNodeWithTag(NEW_PERSON_TAG).performTextInput("Marta")
         press(R.string.sh_editor_add)
         // Written first and ticked right after, so what is waited for is what the form says.
-        await { shown(euros(2_000L)) }
+        await { shown("20") }
         val expense = saved()
         val marta =
             trip()

@@ -336,9 +336,8 @@ class SharedOnboardingTest(
         rig.add(trip())
         show { SpaceSettings(it.spaces.getValue(ID), it, rig.vm, {}, {}) }
         waitFor(text(R.string.sh_export))
-        listOf(R.string.sh_createflow_invite_row, R.string.sh_overview_add_account).forEach {
-            composeRule.onAllNodesWithText(text(it)).assertCountEquals(0)
-        }
+        composeRule.onAllNodesWithText(text(R.string.sh_createflow_invite_row)).assertCountEquals(0)
+        composeRule.onAllNodesWithText(text(R.string.sh_overview_add_account)).assertCountEquals(1)
     }
 
     @Test

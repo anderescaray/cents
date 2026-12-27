@@ -350,6 +350,22 @@ class SharedOverviewTest(
     }
 
     @Test
+    fun `the split page starts with the owner paying even in a household`() {
+        rig.data.add(house())
+        var request by mutableStateOf(SharedRequest(space = "home"))
+        rig.show { request }
+        rig.tap(rig.text(R.string.sh_detail_page_split))
+        request = SharedRequest(add = true)
+        rig.tap(rig.text(R.string.sh_overview_add_expense, "Home"))
+        composeRule.onNodeWithTag(EXPENSE_AMOUNT_TAG).performTextInput("20")
+        rig.await(rig.text(R.string.sh_editor_for_all))
+        composeRule.onNodeWithText(rig.text(R.string.sh_editor_save)).performClick()
+        composeRule.waitUntil(5_000L) { home().expenses.size == 2 }
+        assertEquals(84_000L, home().household.balanceCents)
+        assertEquals(-3_200L, home().balances()[self])
+    }
+
+    @Test
     fun `somebody paying for the rest is still possible beside a joint account`() {
         rig.data.add(house())
         rig.show(SharedRequest(space = "home", add = true))
@@ -381,22 +397,20 @@ class SharedOverviewTest(
     }
 
     @Test
-    fun `a space with no joint account can have one added from the add button`() {
+    fun `a trip keeps adding a joint account in settings`() {
         rig.data.add(trip())
-        rig.show(SharedRequest(space = "rome", add = true))
+        rig.show(SharedRequest(space = "rome"))
+        rig.tap(rig.text(R.string.sh_manage))
         rig.tap(rig.text(R.string.sh_overview_add_account))
         openJoint()
     }
 
     @Test
-    fun `every space has the page of its account, which adds one when there is none`() {
+    fun `a trip starts with expenses and has no empty account page`() {
         rig.data.add(trip())
         rig.show(SharedRequest(space = "rome"))
-        rig.tap(rig.text(R.string.sh_account))
-        rig.await(rig.text(R.string.hh_no_account))
-        rig.tap(rig.text(R.string.hh_open))
-        openJoint()
-        assertEquals(0, rig.shown(rig.text(R.string.hh_no_account)))
+        rig.await(rig.text(R.string.sh_expenses))
+        assertEquals(0, rig.shown(rig.text(R.string.sh_account)))
     }
 
     private fun openJoint() {

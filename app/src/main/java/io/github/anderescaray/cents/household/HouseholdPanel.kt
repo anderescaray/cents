@@ -47,27 +47,30 @@ internal fun HouseholdPanel(
     space: Space,
     selfId: String,
     vm: SharedViewModel,
+    selected: String,
+    select: (String) -> Unit,
 ) {
     val house = space.household
     val today = LocalDate.now()
-    var selected by rememberSaveable { mutableStateOf("") }
     var opening by remember { mutableStateOf(false) }
     val current = house.accounts.firstOrNull { it.id == selected } ?: house.accounts.firstOrNull()
     Column(verticalArrangement = Arrangement.spacedBy(CentsDimens.sectionSpacing)) {
-        Accounts(house, current, { selected = it }) { opening = true }
+        Accounts(house, current, select) { opening = true }
         Review(space, vm)
         if (current != null) {
             key(current.id) {
                 val summary = remember(house, current) { house.ledger.summary(current.id) }
                 val scope = HouseContext(space, current, summary, selfId, today)
                 CentsListSection(header = current.name) {
-                    PotRows(summary)
                     HouseActions(scope, vm) { vm.submit(space, it) }
                 }
                 MemberRows(scope)
-                SpaceRules(space, vm, joint = true)
+                if (summary.pots.isNotEmpty()) {
+                    CentsListSection { PotRows(summary) }
+                }
                 ReportRows(space, YearMonth.from(today), current)
                 RecentRows(scope, vm)
+                SpaceRules(space, vm, joint = true)
                 if (space.canDeleteAccount(current.id)) {
                     CentsListSection { DeleteAccountRow(space, current.id, vm) }
                 }
@@ -76,7 +79,7 @@ internal fun HouseholdPanel(
     }
     if (opening) {
         OpeningForm(today, { opening = false }) { entry ->
-            selected = entry.accountId
+            select(entry.accountId)
             vm.change(space) { it.save(entry) }
         }
     }
@@ -259,19 +262,19 @@ private fun MemberRows(scope: HouseContext) {
     CentsListSection(header = stringResource(R.string.hh_contributions) + " · " + monthLabel(month)) {
         scope.space.members.forEach { (id, name) ->
             val position = remember(scope.ledger, id, month) { scope.ledger.contribution(id, month) }
-            val missed = remember(scope.ledger, id, month) { scope.ledger.missed(id, month.minusMonths(1)) }
+            val missed = remember(scope.ledger, id, month) { scope.ledger.arrears(id, month) }
+            val paid = remember(scope.ledger, id, month) { scope.ledger.deposited(id, month) }
             CentsListRow(
                 name,
                 subtitle =
-                    if (position.monthly >
-                        0
-                    ) {
-                        stringResource(R.string.hh_rate, displayEuros(position.monthly))
+                    if (position.monthly > 0) {
+                        stringResource(R.string.hh_progress, displayEuros(paid), displayEuros(position.monthly))
                     } else {
                         null
                     },
                 value =
                     when {
+                        position.monthly == 0L && position.due == 0L -> displayEuros(paid)
                         position.credit > 0 -> stringResource(R.string.hh_credit, displayEuros(position.credit))
                         position.due > 0 -> stringResource(R.string.hh_due, displayEuros(position.due))
                         else -> stringResource(R.string.hh_even)
@@ -293,7 +296,7 @@ private fun MemberRows(scope: HouseContext) {
 }
 
 @Composable
-private fun ReportRows(
+internal fun ReportRows(
     space: Space,
     now: YearMonth,
     current: JointAccount,
@@ -303,7 +306,7 @@ private fun ReportRows(
     val month = now.plusMonths(offset)
     val ledger = space.household.ledger
     val report =
-        remember(ledger, month, only) {
+        remember(ledger, month, only, current.id) {
             // Limits are for the whole household, so one account alone is shown without them.
             if (only) {
                 ledger.filter { it.accountId == current.id && it.kind != HouseKind.BUDGET }.report(month)

@@ -5,11 +5,15 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -17,15 +21,19 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
@@ -34,8 +42,10 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import io.github.anderescaray.cents.R
@@ -44,6 +54,8 @@ import io.github.anderescaray.cents.ui.components.CentsSearchField
 import io.github.anderescaray.cents.ui.theme.CentsDimens
 import io.github.anderescaray.cents.ui.theme.CentsTheme
 import io.github.anderescaray.cents.ui.util.AmountEntry
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
 
 /** From here on a name is quicker typed than found. */
 private const val SEARCH_FROM = 8
@@ -54,8 +66,8 @@ internal fun shareTag(person: String) = "sharedShare-$person"
 
 /**
  * Who a total is shared between and how. [people] are all who could be, the owner first; [adding]
- * is how somebody new comes in, already ticked. Outside a space, [direct], that is everybody the
- * owner knows, so once parts are typed only the ones in it are listed.
+ * is how somebody new comes in, already ticked. It starts equal, and typing over anybody's part is
+ * all it takes to change that. Outside a space, [direct], [people] is everybody the owner knows.
  */
 @Composable
 internal fun SplitEditor(
@@ -68,74 +80,34 @@ internal fun SplitEditor(
     onChange: (SplitDraft) -> Unit,
     adding: @Composable (close: () -> Unit) -> Unit,
 ) {
-    // Who it is between is settled, and what is left is how much each: two names and two amounts.
-    val custom = split.mode != SplitMode.EQUAL
-    var choosing by rememberSaveable(custom) { mutableStateOf(split.people.size < 2) }
-    val settled = custom && !choosing && split.people.size > 1 && (direct || people.size == 2)
-    val listed = if (settled) people.filterKeys { it in split.people } else people
     Column(verticalArrangement = Arrangement.spacedBy(CentsDimens.spacingS)) {
-        WayOfSplitting(split, total, repeats, onChange)
-        if (!settled) Everybody(people, split, direct, onChange, adding)
-        PeopleRows(listed, self, split, total, settled, onChange)
-        if (settled) {
-            WideChoices {
-                CentsChip(
-                    stringResource(R.string.sh_editor_add_person),
-                    { choosing = true },
-                    iconRes = R.drawable.ic_plus,
-                )
-            }
-        }
+        Everybody(people, split, direct, onChange, adding)
+        PeopleRows(people, self, split, total, onChange)
+        // Under the names, so that nothing moves over the part being typed.
+        Expanding(split.mode != SplitMode.EQUAL) { WaysOfSplitting(split, repeats, onChange) }
         SplitRemarks(people, self, split, total, onChange)
     }
 }
 
+/** Back to equal parts, or the parts said another way. A charge that repeats is only kept in amounts. */
 @Composable
-private fun WayOfSplitting(
+private fun WaysOfSplitting(
     split: SplitDraft,
-    total: Long,
     repeats: Boolean,
     onChange: (SplitDraft) -> Unit,
-) {
-    val custom = split.mode != SplitMode.EQUAL
-
-    fun choose(own: Boolean) {
-        val next = split.by(if (own) split.custom else SplitMode.EQUAL)
-        onChange(if (repeats) next.inAmounts(total) else next)
-    }
-    Column(verticalArrangement = Arrangement.spacedBy(CentsDimens.spacingXs)) {
-        if (LocalDensity.current.fontScale > LARGE_FONT) {
-            // Half the width is not enough for a long word in large letters.
-            WideChoices {
-                CentsChip(stringResource(R.string.sh_editor_equal), { choose(false) }, selected = !custom)
-                CentsChip(stringResource(R.string.sh_editor_custom), { choose(true) }, selected = custom)
-            }
-        } else {
-            Box(Inset) {
-                Options(listOf(R.string.sh_editor_equal, R.string.sh_editor_custom), if (custom) 1 else 0) {
-                    choose(it == 1)
-                }
-            }
+) = WideChoices {
+    // Shares are for families of different sizes. Between two they only confuse.
+    val two = split.people.size == 2 && split.mode != SplitMode.WEIGHTS
+    ways
+        .filter { (way) -> way == SplitMode.EQUAL || (!repeats && !(two && way == SplitMode.WEIGHTS)) }
+        .forEach { (way, label) ->
+            CentsChip(stringResource(label), { onChange(split.by(way)) }, selected = split.mode == way)
         }
-        Expanding(custom) {
-            if (repeats) {
-                Note(stringResource(R.string.sh_editor_repeat_ways), Inset.padding(vertical = CentsDimens.spacingXs))
-            } else {
-                WideChoices {
-                    // Shares are for families of different sizes. Between two they only confuse.
-                    val two = split.people.size == 2 && split.mode != SplitMode.WEIGHTS
-                    val offered = if (two) ways.filter { it.first != SplitMode.WEIGHTS } else ways
-                    offered.forEach { (way, label) ->
-                        CentsChip(stringResource(label), { onChange(split.by(way)) }, selected = split.mode == way)
-                    }
-                }
-            }
-        }
-    }
 }
 
 private val ways =
     listOf(
+        SplitMode.EQUAL to R.string.sh_editor_equal,
         SplitMode.AMOUNTS to R.string.sh_editor_amounts,
         SplitMode.PERCENT to R.string.sh_editor_percent,
         SplitMode.WEIGHTS to R.string.sh_editor_weights,
@@ -173,7 +145,6 @@ private fun PeopleRows(
     self: String,
     split: SplitDraft,
     total: Long,
-    settled: Boolean,
     onChange: (SplitDraft) -> Unit,
 ) {
     var query by rememberSaveable { mutableStateOf("") }
@@ -189,11 +160,10 @@ private fun PeopleRows(
         shown.entries.forEachIndexed { index, (id, name) ->
             key(id) {
                 val person = Participant(id, name, id == self, id in split.people, shares[id], index != shown.size - 1)
-                if (split.mode == SplitMode.EQUAL || !person.chosen) {
+                if (!person.chosen) {
                     ChoiceRow(person) { onChange(split.toggle(id)) }
                 } else {
-                    val toggle = { onChange(split.toggle(id)) }.takeUnless { settled }
-                    TypedRow(person, split.mode, values[id].orEmpty(), toggle) {
+                    TypedRow(person, split.mode, values[id].orEmpty(), { onChange(split.toggle(id)) }) {
                         onChange(split.type(id, it))
                     }
                 }
@@ -240,12 +210,12 @@ private fun TypedRow(
     person: Participant,
     mode: SplitMode,
     value: String,
-    /** Null when who is in it is not asked here. */
-    onToggle: (() -> Unit)?,
+    onToggle: () -> Unit,
     onType: (String) -> Unit,
 ) {
     val stacked = LocalDensity.current.fontScale > LARGE_FONT
-    Column {
+    var typing by remember { mutableStateOf(false) }
+    Column(Modifier.raisedWhile(typing)) {
         Row(
             Modifier.padding(horizontal = CentsDimens.rowHorizontalPadding).heightIn(min = TYPED_ROW),
             verticalAlignment = Alignment.CenterVertically,
@@ -254,7 +224,7 @@ private fun TypedRow(
             Row(
                 Modifier
                     .weight(1f)
-                    .then(onToggle?.let { Modifier.toggleable(true, role = Role.Checkbox) { _ -> it() } } ?: Modifier)
+                    .toggleable(true, role = Role.Checkbox) { onToggle() }
                     .padding(vertical = CentsDimens.spacingS),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(CentsDimens.spacingM),
@@ -262,25 +232,54 @@ private fun TypedRow(
                 PersonBadge(person.name, person.id)
                 Column(Modifier.weight(1f)) {
                     Text(person.whose, style = CentsTheme.typography.headline, color = CentsTheme.colors.label)
-                    if (mode != SplitMode.AMOUNTS) person.share?.let { Note(displayEuros(it)) }
+                    if (mode == SplitMode.PERCENT ||
+                        mode == SplitMode.WEIGHTS
+                    ) {
+                        person.share?.let { Note(displayEuros(it)) }
+                    }
                 }
-                if (stacked && onToggle != null) Tick()
+                if (stacked) Tick()
             }
             if (!stacked) {
-                ShareField(person, mode, value, onType)
-                if (onToggle != null) Tick()
+                ShareField(person, mode, value, onType, { typing = it })
+                Tick()
             }
         }
         if (stacked) {
             Box(
                 Modifier.padding(horizontal = CentsDimens.rowHorizontalPadding).padding(bottom = CentsDimens.spacingM),
             ) {
-                ShareField(person, mode, value, onType, Modifier.fillMaxWidth())
+                ShareField(person, mode, value, onType, { typing = it }, Modifier.fillMaxWidth())
             }
         }
         if (person.separator) RowLine(Modifier.padding(start = NAME_START, end = CentsDimens.rowHorizontalPadding))
     }
 }
+
+/**
+ * While [typing], takes this to the top of what scrolls, or as near as there is room for: the least
+ * scroll that shows a field leaves it against the keyboard, with the other parts out of sight.
+ */
+@Composable
+private fun Modifier.raisedWhile(typing: Boolean): Modifier {
+    val requester = remember { BringIntoViewRequester() }
+    val density = LocalDensity.current
+    val keyboard = WindowInsets.ime
+    LaunchedEffect(typing) {
+        if (!typing) return@LaunchedEffect
+        // Once the keyboard stops moving, because until then the room there is keeps changing.
+        snapshotFlow { keyboard.getBottom(density) }.collectLatest {
+            delay(KEYBOARD_SETTLES)
+            requester.bringIntoView(BELOW_THE_FOLD)
+        }
+    }
+    return bringIntoViewRequester(requester)
+}
+
+private const val KEYBOARD_SETTLES = 80L
+
+/** Taller than any screen, which is what makes a scroll line up its top. */
+private val BELOW_THE_FOLD = Rect(0f, 0f, 1f, 10_000f)
 
 private val NAME_START = CentsDimens.rowHorizontalPadding + CentsDimens.badgeSize + CentsDimens.spacingM
 
@@ -306,8 +305,16 @@ private fun ShareField(
     mode: SplitMode,
     value: String,
     onType: (String) -> Unit,
+    onFocus: (Boolean) -> Unit,
     modifier: Modifier = Modifier.width(FIELD_WIDTH),
 ) {
+    val text = AmountEntry.toTypedText(value)
+    var field by remember { mutableStateOf(TextFieldValue(text)) }
+    var focused by remember { mutableStateOf(false) }
+    val shown = if (field.text == text) field else TextFieldValue(text, TextRange(text.length))
+    // What stands there is a suggestion: the first digit typed replaces it. After the tap, which
+    // puts the cursor somewhere.
+    LaunchedEffect(focused) { if (focused) field = TextFieldValue(text, TextRange(0, text.length)) }
     val label = stringResource(R.string.sh_editor_part_of, person.whose)
     val style = CentsTheme.typography.headline.copy(color = CentsTheme.colors.label, textAlign = TextAlign.End)
     Row(
@@ -320,8 +327,12 @@ private fun ShareField(
         horizontalArrangement = Arrangement.spacedBy(CentsDimens.spacingXs),
     ) {
         BasicTextField(
-            value = AmountEntry.toTypedText(value),
-            onValueChange = onType,
+            value = shown,
+            onValueChange = {
+                field = it
+                // Moving the cursor is not typing, and must not turn equal parts into typed ones.
+                if (it.text != shown.text) onType(it.text)
+            },
             singleLine = true,
             textStyle = style,
             cursorBrush = SolidColor(CentsTheme.colors.accent),
@@ -330,7 +341,14 @@ private fun ShareField(
                     keyboardType = if (mode == SplitMode.WEIGHTS) KeyboardType.Number else KeyboardType.Decimal,
                     imeAction = ImeAction.Next,
                 ),
-            modifier = Modifier.weight(1f).testTag(shareTag(person.id)).semantics { contentDescription = label },
+            modifier =
+                Modifier
+                    .weight(1f)
+                    .onFocusChanged {
+                        focused = it.isFocused
+                        onFocus(it.isFocused)
+                    }.testTag(shareTag(person.id))
+                    .semantics { contentDescription = label },
         )
         Text(
             stringResource(

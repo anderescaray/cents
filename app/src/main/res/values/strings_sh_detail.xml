@@ -72,5 +72,5 @@
     <string name="sh_detail_delete_linked">Your own movement stays.</string>
     <string name="sh_detail_unlink">Unlink from my movement</string>
     <string name="sh_detail_unlink_note">The expense and your movement both stay as they are. They just stop being the same thing.</string>
-    <string name="sh_detail_link">Link to a movement of mine</string>
+    <string name="sh_detail_link">Add to my accounts</string>
 </resources>

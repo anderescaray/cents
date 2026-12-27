@@ -331,6 +331,13 @@ class SharedLedger
             transactionId: Long,
             spaceId: String,
             expenseId: String,
+        ) = enter(Booking.Existing(transactionId), spaceId, expenseId)
+
+        /** [attach] for any [booking]: what the owner paid may still have no movement at all. */
+        suspend fun enter(
+            booking: Booking,
+            spaceId: String,
+            expenseId: String,
         ) = database.withTransaction {
             val book = store.load()
             val expense =
@@ -338,7 +345,6 @@ class SharedLedger
                     .getValue(spaceId)
                     .expenses
                     .getValue(expenseId)
-            val booking = Booking.Existing(transactionId)
             if (expense.settlement) {
                 val paying = expense.payer == book.selfId
                 repay(spaceId, expenseId, paying, expense.cents, expense.date, booking)

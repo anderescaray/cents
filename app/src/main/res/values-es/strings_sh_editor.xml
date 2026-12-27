@@ -5,13 +5,11 @@
     <string name="sh_editor_paid_from">Pagado con</string>
     <string name="sh_editor_from_fund">Sale de %1$s. Nadie debe nada.</string>
     <string name="sh_editor_between">Repartir entre</string>
-    <string name="sh_editor_equal">Igual</string>
-    <string name="sh_editor_custom">Personalizar</string>
+    <string name="sh_editor_equal">Partes iguales</string>
     <string name="sh_editor_amounts">Importes</string>
     <string name="sh_editor_percent">Porcentajes</string>
     <string name="sh_editor_weights">Pesos</string>
     <string name="sh_editor_weights_note">Quien tiene un 2 paga el doble que quien tiene un 1.</string>
-    <string name="sh_editor_repeat_ways">Si se repite, solo se reparte igual o por importes.</string>
     <string name="sh_editor_all">Todos</string>
     <string name="sh_editor_none">Ninguno</string>
     <string name="sh_editor_add_person">Añadir persona</string>
@@ -40,7 +38,6 @@
     <string name="sh_editor_date">Fecha</string>
     <string name="sh_editor_category_none">Sin categoría</string>
     <string name="sh_editor_use">Usar</string>
-    <string name="sh_editor_refund">Es una devolución de una tienda</string>
     <string name="sh_editor_remember">Recordar participantes</string>
     <string name="sh_editor_left_out">Sin marcar: %1$s.</string>
     <string name="sh_editor_affects">Esto cambia las cuentas con %1$s.</string>

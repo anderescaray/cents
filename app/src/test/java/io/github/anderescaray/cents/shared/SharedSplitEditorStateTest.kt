@@ -114,6 +114,15 @@ class SharedSplitEditorStateTest {
     }
 
     @Test
+    fun `typing over an equal part leaves the rest to the others, equally`() {
+        val mine = three.type("a", "30")
+        assertEquals(SplitMode.AMOUNTS, mine.mode)
+        assertEquals(mapOf("a" to 3_000L, "b" to 1_500L, "c" to 1_500L), mine.shares(6_000L))
+        val again = mine.by(SplitMode.EQUAL).type("b", "10")
+        assertEquals("equal starts over", mapOf("a" to 2_500L, "b" to 1_000L, "c" to 2_500L), again.shares(6_000L))
+    }
+
+    @Test
     fun `nothing for somebody among more has to be typed on purpose`() {
         val all = three.by(SplitMode.AMOUNTS).type("a", "6").type("b", "4")
         assertEquals(SplitProblem.Blank("c"), all.problem(1_000L))
@@ -125,7 +134,6 @@ class SharedSplitEditorStateTest {
     fun `going to another way of splitting and back keeps what was typed`() {
         val typed = three.by(SplitMode.AMOUNTS).type("a", "50").type("b", "25")
         val away = typed.by(SplitMode.PERCENT).type("a", "10").by(SplitMode.EQUAL)
-        assertEquals(SplitMode.PERCENT, away.custom)
         assertEquals(typed.values(10_000L), away.by(SplitMode.AMOUNTS).values(10_000L))
         assertEquals("10", away.by(SplitMode.PERCENT).values(10_000L)["a"])
     }

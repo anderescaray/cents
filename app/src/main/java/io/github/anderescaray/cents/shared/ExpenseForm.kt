@@ -71,8 +71,7 @@ internal fun ExpenseForm(
     val cost = if (paid && previous != null) AmountEntry.fromMinorUnits(previous.cents) else typed.amount
     val now = typed.copy(amount = cost, split = typed.split.among(space.members.keys))
     // Until it is touched, what the owner pays comes out of the account they use.
-    val preferred by vm.usualAccount.collectAsStateWithLifecycle()
-    val usual = preferred.takeIf { space.direct || space.joint }
+    val usual by vm.usualAccount.collectAsStateWithLifecycle()
     var settled by rememberSaveable { mutableStateOf(previous != null || movement != null) }
     LaunchedEffect(usual) {
         if (!settled && usual != null) {
@@ -225,9 +224,11 @@ private class Editor(
     private val fresh = previous == null
 
     /** A new expense the owner paid is the only one with a movement of theirs still to be found. */
-    private val simple = !space.direct && !space.joint
-    private val hideCategory = simple && now.category.isBlank() && space.categories.values.none { !it.archived }
     private val books = fresh && !fixed && now.joint == null && now.payer == self && !now.refund && now.repeats == null
+
+    /** A trip that files nothing is not asked what the space files it under until somebody looks for it. */
+    private val hideCategory =
+        !space.direct && !space.joint && now.category.isBlank() && space.categories.values.none { !it.archived }
 
     /** The joint accounts that could pay it. What is already written keeps being whose it was. */
     private val funds = if (fresh && !fixed) space.household.accounts else emptyList()
@@ -275,7 +276,7 @@ private class Editor(
         Concept()
         if (!space.direct && !hideCategory) CategoryRow(space, now.category) { edit { copy(category = it) } }
         if (!fixed) Payer()
-        if (books && !simple) OwnAccount()
+        if (books) OwnAccount()
         if (now.joint == null) {
             ForWhom()
             Affected()
@@ -336,7 +337,6 @@ private class Editor(
             { open = !open },
         ) {
             if (hideCategory) CategoryRow(space, now.category) { edit { copy(category = it) } }
-            if (simple && books) OwnAccount()
             EditorDetails(space, now, fixed, fresh, edit)
         }
     }

@@ -5,13 +5,11 @@
     <string name="sh_editor_paid_from">Paid with</string>
     <string name="sh_editor_from_fund">It comes out of %1$s. Nobody owes anything.</string>
     <string name="sh_editor_between">Split between</string>
-    <string name="sh_editor_equal">Equally</string>
-    <string name="sh_editor_custom">Customize</string>
+    <string name="sh_editor_equal">Equal parts</string>
     <string name="sh_editor_amounts">Amounts</string>
     <string name="sh_editor_percent">Percentages</string>
     <string name="sh_editor_weights">Weights</string>
     <string name="sh_editor_weights_note">Somebody with 2 pays twice as much as somebody with 1.</string>
-    <string name="sh_editor_repeat_ways">If it repeats, it is split equally or by amounts.</string>
     <string name="sh_editor_all">Everyone</string>
     <string name="sh_editor_none">No one</string>
     <string name="sh_editor_add_person">Add person</string>
@@ -40,7 +38,6 @@
     <string name="sh_editor_date">Date</string>
     <string name="sh_editor_category_none">No category</string>
     <string name="sh_editor_use">Use it</string>
-    <string name="sh_editor_refund">It is a refund from a shop</string>
     <string name="sh_editor_remember">Remember who shares it</string>
     <string name="sh_editor_left_out">Not ticked: %1$s.</string>
     <string name="sh_editor_affects">This changes what stands with %1$s.</string>

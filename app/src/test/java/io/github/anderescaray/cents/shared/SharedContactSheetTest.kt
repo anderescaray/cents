@@ -15,6 +15,7 @@ import io.github.anderescaray.cents.R
 import io.github.anderescaray.cents.ui.components.HIDDEN_AMOUNT
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
@@ -110,6 +111,36 @@ class SharedContactSheetTest(
         rule.waitForIdle()
         books.shows(books.text(R.string.people_add_debt))
         books.shows(books.text(R.string.sh_payments_pay), times = 0)
+    }
+
+    @Test
+    fun `somebody settled can be removed from the list`() {
+        runBlocking { books.space("rome", "Rome") }
+        books.show { Contacts(it, books.vm) {} }
+
+        books.tap("Laura")
+        books.tap(books.text(R.string.sh_contacts_forget))
+        books.shows(books.text(R.string.sh_contacts_forget_spaces, "Rome"), substring = true)
+        books.tap(books.text(R.string.action_delete))
+
+        rule.waitUntil { books.book.contacts().isEmpty() }
+        assertEquals(
+            setOf(books.self, "laura"),
+            books.book.spaces
+                .getValue("rome")
+                .members.keys,
+        )
+    }
+
+    @Test
+    fun `somebody with something pending stays, and the sheet says why`() {
+        books.lauraBothWays()
+        books.show { Contacts(it, books.vm) {} }
+
+        books.tap("Laura")
+        books.shows(books.text(R.string.sh_contacts_forget_pending))
+        books.tap(books.text(R.string.sh_contacts_forget))
+        books.shows(books.text(R.string.sh_contacts_forget_ask, "Laura"), times = 0)
     }
 
     companion object {

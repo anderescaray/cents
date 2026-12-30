@@ -9,7 +9,9 @@ import io.github.anderescaray.cents.shared.SharedExpense
 import io.github.anderescaray.cents.shared.SharedStore
 import io.github.anderescaray.cents.shared.Space
 import io.github.anderescaray.cents.shared.claim
+import io.github.anderescaray.cents.shared.claimFor
 import io.github.anderescaray.cents.shared.confirm
+import io.github.anderescaray.cents.shared.doubleOf
 import io.github.anderescaray.cents.shared.equalShares
 import io.github.anderescaray.cents.shared.newId
 import io.github.anderescaray.cents.shared.records
@@ -173,6 +175,66 @@ class SupabaseStackTest {
             val eve = phone()
             eve.store.join(ada.store.invite(id), "Eve")
             assertEquals(setOf("Museum", "Secret"), eve.titles(id))
+        }
+
+    @Test
+    fun `somebody who came in twice is removed once, and can be invited again`() =
+        runBlocking {
+            val ada = phone()
+            val id = ada.trip()
+            val old = phone().also { it.store.join(ada.store.invite(id), "Bob") }
+            val bob = phone().also { it.store.join(ada.store.invite(id), "Bob") }
+            bob.spend(id, "Museum")
+            bob.store.refresh(id)
+            ada.store.refresh(id)
+            assertEquals(3, ada.space(id).members.size)
+
+            // Nobody shared anything with the first one but Bob's expense, which it took part in.
+            ada.store.expel(id, old.self())
+            old.store.refresh(id)
+            bob.store.refresh(id)
+            assertTrue(old.space(id).local.lost)
+            assertEquals(setOf(ada.self(), bob.self()), bob.space(id).present.keys)
+            assertEquals(ada.space(id).records(), bob.space(id).records())
+            assertFalse(ada.space(id).pending)
+
+            old.store.join(ada.store.invite(id), "Bob")
+            ada.store.refresh(id)
+            assertEquals(3, ada.space(id).present.size)
+
+            // With nothing to their name, no trace is left.
+            val eve = phone().also { it.store.join(ada.store.invite(id), "Eve") }
+            ada.store.refresh(id)
+            ada.store.expel(id, eve.self())
+            bob.store.refresh(id)
+            assertFalse(eve.self() in bob.space(id).members)
+        }
+
+    @Test
+    fun `two phones of one person become one once the administrator says so`() =
+        runBlocking {
+            val ada = phone()
+            val id = ada.trip()
+            val old = phone().also { it.store.join(ada.store.invite(id), "Bob") }
+            old.spend(id, "Museum")
+            old.store.refresh(id)
+            val bob = phone().also { it.store.join(ada.store.invite(id), "bob") }
+            assertEquals(old.self(), bob.space(id).doubleOf(bob.self()))
+            bob.store.update(id) { it.claim(bob.self(), old.self()) }
+            bob.store.refresh(id)
+            ada.store.refresh(id)
+            assertEquals(bob.self() to old.self(), ada.space(id).claimFor(ada.self()))
+
+            ada.store.same(id, old.self(), bob.self())
+            old.store.refresh(id)
+            bob.store.refresh(id)
+            assertTrue(old.space(id).local.lost)
+            listOf(ada, bob).forEach { phone ->
+                val space = phone.space(id).resolved
+                assertEquals(setOf(ada.self(), bob.self()), space.present.keys)
+                assertEquals(500L, space.balances()[bob.self()])
+                assertEquals(null, space.claimFor(phone.self()) ?: space.doubleOf(phone.self()))
+            }
         }
 
     @Test

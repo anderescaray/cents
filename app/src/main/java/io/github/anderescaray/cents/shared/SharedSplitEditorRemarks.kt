@@ -108,13 +108,21 @@ private fun LeftOver(
     }
 }
 
-/** A name to type. [add] writes it down and hands back who it is, to be ticked at once. */
+/**
+ * A name to type. [add] writes it down and hands back who it is, to be ticked at once. A name one of
+ * [known] has is asked about first, and [same] is told which of them it is.
+ */
 @Composable
 internal fun AddPerson(
     note: String?,
+    known: Map<String, String> = emptyMap(),
+    same: (String) -> Unit = {},
     add: (String) -> Unit,
 ) {
     var name by rememberSaveable { mutableStateOf("") }
+    var asking by rememberSaveable { mutableStateOf(false) }
+    var apart by rememberSaveable { mutableStateOf(false) }
+    val double = known.namesake(name)
     Column(verticalArrangement = Arrangement.spacedBy(CentsDimens.spacingS)) {
         Box(Modifier.clip(RoundedCornerShape(14.dp)).background(CentsTheme.colors.fill)) {
             CentsTextField(
@@ -125,11 +133,17 @@ internal fun AddPerson(
             )
         }
         if (note != null) Note(note)
+        if (apart && double != null) Note(stringResource(R.string.sh_same_tell_apart))
         if (name.isNotBlank()) {
             Choices {
-                CentsChip(stringResource(R.string.sh_editor_add), { add(name.trim()) }, selected = true)
+                CentsChip(stringResource(R.string.sh_editor_add), {
+                    if (double == null) add(name.trim()) else asking = true
+                }, selected = true)
             }
         }
+    }
+    if (asking && double != null) {
+        AlreadyHere(name.trim(), { same(double) }, { apart = true }) { asking = false }
     }
 }
 

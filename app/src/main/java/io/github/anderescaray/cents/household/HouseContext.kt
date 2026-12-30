@@ -41,6 +41,14 @@ internal data class HouseContext(
     val today: LocalDate,
 ) {
     val ledger get() = space.household.ledger
+
+    /** Everybody in it, and whoever left with something still to settle with the account. */
+    val people: Map<String, String> by lazy {
+        val month = YearMonth.from(today)
+        space.members.filterKeys { id ->
+            id in space.present || ledger.contribution(id, month).run { due > 0 || credit > 0 || personalDebt > 0 }
+        }
+    }
     val others get() = space.household.accounts.filter { it != current }
 }
 
@@ -234,7 +242,7 @@ private fun entryOptions(
         val hint = if (kind == HouseKind.POT) R.string.hh_name else R.string.hh_optional
         CentsTextField(name, { name = it }, stringResource(hint))
     }
-    val member = if (kind in memberActions) pick(scope.space.members, scope.selfId, R.string.hh_payer) else ""
+    val member = if (kind in memberActions) pick(scope.people, scope.selfId, R.string.hh_payer) else ""
     val destination =
         if (kind == HouseKind.TRANSFER) {
             pick(scope.others.associate { it.id to it.name }, scope.others.first().id, R.string.hh_choose_account)

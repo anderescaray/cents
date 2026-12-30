@@ -59,6 +59,8 @@ is still outstanding.
 
 | Date | What was wrong | What was done |
 |---|---|---|
+| 2026-12-30 | **The same person joined a space twice, and could not be removed** from the space nor from the list of people | *Remove* was offered only for a name with no phone and no expenses. An administrator can now remove anybody, and a person with nothing pending goes off the list of people. Not yet seen on the phone |
+| 2026-12-30 | **Two people with the same name in a space cannot be told apart** | Adding or joining under a name already there asks whether it is the same person: joined into one once an administrator confirms, or told apart with a surname. Not yet seen on the phone |
 | 2026-12-26 | **Joint accounts: one could not be deleted, nor another added after**, and an expense there was somebody's debt by default | Every space has its *Account* page, with or without an account. An account is deleted from there with an undo, and pays by default. #187 |
 | 2026-12-26 | **An expense in a space asked for a name**, and picked no account | Only the amount is needed. What the owner pays comes out of the account they usually use. The movement form offers joint accounts and sharing with a space too. #187 |
 | 2026-12-26 | **Choices that did nothing** (*Link to an existing one*, *More options*), **and too much text in a space's settings** | Hidden when there is nothing to choose. The settings lost inviting, adding an account and *New space with these people*. #187 |

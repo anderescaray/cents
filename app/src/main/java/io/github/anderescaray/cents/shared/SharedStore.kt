@@ -292,6 +292,55 @@ class SharedStore
             exchange(id)
         }
 
+        /**
+         * Takes [person] out of the space, and their phones with them. Only a phone needs the service:
+         * a name is taken out here and sent like any other change.
+         */
+        suspend fun expel(
+            id: String,
+            person: String,
+        ) = without(id, person) { space, self -> space.expel(person, LocalDate.now(clock), self) }
+
+        /** From here on [entry] is [who], whose phone is the only one of the two that stays. */
+        suspend fun same(
+            id: String,
+            entry: String,
+            who: String,
+        ) = without(id, entry) { space, _ -> space.forgettingPhones(entry).confirm(entry, who) }
+
+        private suspend fun without(
+            id: String,
+            person: String,
+            change: (Space, String) -> Space,
+        ) = network.withLock {
+            require(person != load().selfId)
+            val phones = load().spaces.getValue(id).connected
+            if (person in phones) {
+                // First what they wrote last, which decides whether anything keeps their name.
+                exchange(id)
+                load()
+                    .spaces
+                    .getValue(id)
+                    .local.peers
+                    .filter { it.person == person }
+                    .forEach { transport.removeMember(id, it.user) }
+            }
+            edit { it.replace(change(it.spaces.getValue(id), it.selfId)) }
+            if (person in phones) {
+                // They are out already, and the rest is queued: the next refresh sends it.
+                try {
+                    exchange(id)
+                } catch (_: IOException) {
+                    Unit
+                }
+            }
+        }
+
+        /** Takes [contact] off the list of people, on this phone only. */
+        internal suspend fun forget(contact: ContactEntry) {
+            edit { it.forget(contact) }
+        }
+
         /** Becomes the person a lost phone was, in every space it was in. */
         suspend fun recover(code: String): String =
             network.withLock {

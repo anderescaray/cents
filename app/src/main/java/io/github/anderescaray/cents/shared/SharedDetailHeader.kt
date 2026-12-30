@@ -48,7 +48,7 @@ internal fun SpacePeople(
         itemVerticalAlignment = Alignment.CenterVertically,
     ) {
         AvatarStack(
-            space.members,
+            space.present,
             Modifier.tappable({ members = true }, label = stringResource(R.string.sh_members)),
         )
         if (!space.direct) {
@@ -130,7 +130,7 @@ internal fun EmptySpace(
 ) {
     var members by rememberSaveable { mutableStateOf(false) }
     var inviting by rememberSaveable { mutableStateOf(false) }
-    val alone = space.members.size < 2
+    val alone = space.present.size < 2
     CentsCard(Modifier.screenMargin()) {
         Column(verticalArrangement = Arrangement.spacedBy(CentsDimens.spacingM)) {
             Heading(stringResource(if (alone) R.string.sh_detail_alone_title else R.string.sh_detail_empty_title))

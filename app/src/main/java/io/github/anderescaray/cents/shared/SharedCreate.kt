@@ -173,7 +173,7 @@ private fun NewSpace(
         Explanation(stringResource(R.string.sh_createflow_seen))
     }
     CentsButton(stringResource(R.string.sh_createflow_create), {
-        val people = like?.members.orEmpty() - book.selfId
+        val people = like?.present.orEmpty() - book.selfId
         val members = mapOf(book.selfId to draft.self.trim()) + people
         val space = Space(draft.id, draft.name.trim(), members, isHouse = house, icon = draft.icon)
         vm.perform(open) {
@@ -194,7 +194,7 @@ private fun SamePeople(
     val asked = rememberSaveable { like?.id.orEmpty() }
     val known =
         remember(book) {
-            book.ordered.filter { !it.direct && it.members.size > 1 }.sortedByDescending { it.id == asked }
+            book.ordered.filter { !it.direct && it.present.size > 1 }.sortedByDescending { it.id == asked }
         }
     if (known.isEmpty()) return
     Column(Modifier.screenMargin(), verticalArrangement = Arrangement.spacedBy(CentsDimens.spacingXs)) {
@@ -212,7 +212,7 @@ private fun SamePeople(
             }
         }
         if (like != null) {
-            val names = (like.members - book.selfId).values.joinToString()
+            val names = (like.present - book.selfId).values.joinToString()
         }
     }
 }

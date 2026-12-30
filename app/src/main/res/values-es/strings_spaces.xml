@@ -98,7 +98,12 @@ O escribe este código: %3$s</string>
     <string name="sh_recurring_stop">Dejar de repetir</string>
     <string name="sh_recurring_stop_note">No se volverá a añadir. Lo que ya está se conserva.</string>
     <string name="sh_refund">Reembolso</string>
+    <string name="sh_remove_access">Pierde el acceso desde ahora.</string>
+    <string name="sh_remove_ask">¿Eliminar a %1$s del espacio?</string>
+    <string name="sh_remove_kept">Sus gastos y lo que quede por pagar se mantienen. Los cargos recurrentes y las aportaciones en los que participa se detienen.</string>
     <string name="sh_remove_member">Quitar</string>
+    <string name="sh_remove_person">Eliminar del espacio</string>
+    <string name="sh_remove_unused">No hay nada a su nombre en el espacio.</string>
     <string name="sh_rename">Cambiar nombre</string>
     <string name="sh_repeat">Repetir</string>
     <string name="sh_repeat_never">No se repite</string>
@@ -120,4 +125,15 @@ O escribe este código: %3$s</string>
     <string name="sh_news_unnamed">%1$s: gasto de %2$s</string>
     <string name="sh_category_new">Nueva categoría</string>
     <string name="sh_category_archived">Archivada</string>
+    <string name="sh_same_add_ask">¿Es la misma persona o es otra?</string>
+    <string name="sh_same_claim_note">Dice que es %1$s, que ya estaba en el espacio. Si lo confirmas, pasan a ser una sola persona con los gastos de ambas, y el móvil anterior pierde el acceso.</string>
+    <string name="sh_same_claim_title">¿Es %1$s la misma persona?</string>
+    <string name="sh_same_later">Ahora no</string>
+    <string name="sh_same_me">Sí, soy yo</string>
+    <string name="sh_same_me_ask">¿Eres tú, de antes o desde otro móvil?</string>
+    <string name="sh_same_no">No, es otra persona</string>
+    <string name="sh_same_not_me">No, cambiar mi nombre</string>
+    <string name="sh_same_tell_apart">Añade algo para distinguir los dos nombres, como el apellido.</string>
+    <string name="sh_same_title">Ya hay alguien en el espacio que se llama %1$s</string>
+    <string name="sh_same_yes">Sí, es la misma persona</string>
 </resources>

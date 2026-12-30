@@ -69,7 +69,7 @@ internal fun ExpenseForm(
     // Whoever left the space while this was open is not in the split any more either.
     // What the bank paid is the record's to say, and not the form's, even once somebody changes it.
     val cost = if (paid && previous != null) AmountEntry.fromMinorUnits(previous.cents) else typed.amount
-    val now = typed.copy(amount = cost, split = typed.split.among(space.members.keys))
+    val now = typed.copy(amount = cost, split = typed.split.among(space.offered(previous).keys))
     // Until it is touched, what the owner pays comes out of the account they use.
     val usual by vm.usualAccount.collectAsStateWithLifecycle()
     var settled by rememberSaveable { mutableStateOf(previous != null || movement != null) }
@@ -237,7 +237,8 @@ private class Editor(
 
     /** The owner first, because whether they are in it is the first thing to settle. */
     private val people: Map<String, String> =
-        space.members
+        space
+            .offered(previous)
             .filterKeys { !space.direct || now.payer == self || it == self || it == now.payer }
             .entries
             .sortedWith(compareBy({ it.key != self }, { vm.book.value?.placeOf(it.key) }))
@@ -379,7 +380,7 @@ private class Editor(
                         emoji = it.emoji.ifBlank { null },
                     )
                 }
-                space.members.entries.sortedByDescending { it.key == self }.forEach { (id, name) ->
+                space.offered(previous).entries.sortedByDescending { it.key == self }.forEach { (id, name) ->
                     val label = if (id == self) stringResource(R.string.sh_you) else name
                     CentsChip(label, { paidBy(id) }, selected = fund == null && id == now.payer)
                 }
@@ -399,11 +400,12 @@ private class Editor(
         val change = { split: SplitDraft -> edit { copy(split = split) } }
         SplitEditor(people, self, now.split, now.total, repeats, space.direct, change) { close ->
             val you = stringResource(R.string.sh_you)
-            AddPerson(null) { name ->
-                vm.perform({ id ->
-                    onAdded(id)
-                    close()
-                }) { if (space.direct) addDirectPerson(name, you) else addMember(space.id, name) }
+            val tick = { id: String ->
+                onAdded(id)
+                close()
+            }
+            AddPerson(null, space.present - self, tick) { name ->
+                vm.perform(tick) { if (space.direct) addDirectPerson(name, you) else addMember(space.id, name) }
             }
         }
     }
@@ -430,6 +432,10 @@ private class Editor(
 }
 
 private val FIELD = RoundedCornerShape(14.dp)
+
+/** Who can be in it: everybody in the space, and whoever has left it and already was in [previous]. */
+private fun Space.offered(previous: SharedExpense?): Map<String, String> =
+    members.filterKeys { it in present || it == previous?.payer || previous?.shares?.containsKey(it) == true }
 
 /** Adds [name] to the space and hands back who they are in it. */
 private suspend fun SharedStore.addMember(

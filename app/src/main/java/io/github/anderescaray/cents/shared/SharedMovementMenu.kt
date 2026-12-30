@@ -138,7 +138,7 @@ internal fun SplitWhere(
                 SharedRow(
                     title = space.name,
                     subtitle =
-                        space.members
+                        space.present
                             .filterKeys { it != meeting.book.selfId }
                             .values
                             .joinToString()

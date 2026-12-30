@@ -57,4 +57,9 @@
     <string name="sh_contacts_discard_no">Seguir</string>
     <string name="sh_contacts_total">Total %1$s</string>
     <string name="sh_contacts_order">Ordenar personas</string>
+    <string name="sh_contacts_forget">Eliminar de mis personas</string>
+    <string name="sh_contacts_forget_ask">¿Eliminar a %1$s de tus personas?</string>
+    <string name="sh_contacts_forget_note">Solo en este móvil. Los gastos y pagos pasados se mantienen, y vuelve a la lista si hay algo pendiente otra vez.</string>
+    <string name="sh_contacts_forget_pending">Para eliminar a esta persona, primero salda lo pendiente o borra esas deudas.</string>
+    <string name="sh_contacts_forget_spaces">Sigue en %1$s: para sacarla, usa los participantes del espacio.</string>
 </resources>

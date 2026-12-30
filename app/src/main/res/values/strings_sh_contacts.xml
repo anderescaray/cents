@@ -57,4 +57,9 @@
     <string name="sh_contacts_discard_no">Keep editing</string>
     <string name="sh_contacts_total">Total %1$s</string>
     <string name="sh_contacts_order">Order people</string>
+    <string name="sh_contacts_forget">Remove from my people</string>
+    <string name="sh_contacts_forget_ask">Remove %1$s from your people?</string>
+    <string name="sh_contacts_forget_note">Only on this phone. Past expenses and payments stay, and they come back to the list if something is pending again.</string>
+    <string name="sh_contacts_forget_pending">To remove this person, first settle what is pending or delete those debts.</string>
+    <string name="sh_contacts_forget_spaces">They are still in %1$s: to take them out, use the participants of the space.</string>
 </resources>

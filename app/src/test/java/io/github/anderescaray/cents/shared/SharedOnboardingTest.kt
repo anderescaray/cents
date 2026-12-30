@@ -112,6 +112,14 @@ class SharedOnboardingTest(
 
     private fun tap(id: Int) = tap(text(id))
 
+    /** In a dialog or a short sheet, which have nowhere to scroll. */
+    private fun choose(words: String) {
+        waitFor(words)
+        composeRule.onAllNodesWithText(words).onFirst().performClick()
+    }
+
+    private fun choose(id: Int) = choose(text(id))
+
     @Composable
     private fun Create(
         book: SharedBook,
@@ -338,6 +346,68 @@ class SharedOnboardingTest(
         waitFor(text(R.string.sh_export))
         composeRule.onAllNodesWithText(text(R.string.sh_createflow_invite_row)).assertCountEquals(0)
         composeRule.onAllNodesWithText(text(R.string.sh_overview_add_account)).assertCountEquals(1)
+    }
+
+    @Test
+    fun `an administrator can remove somebody with expenses, once they confirm`() {
+        rig = SharedOnboardingRig()
+        rig.add(trip())
+        val pending = rig.book().totals.inSpace(ID)
+        show { MembersSheet(it.spaces.getValue(ID), it, rig.vm) {} }
+        choose("Bea")
+        choose(R.string.sh_remove_person)
+        waitFor(text(R.string.sh_remove_ask, "Bea"))
+        waitFor(text(R.string.sh_remove_kept))
+        assertTrue("bea" in space().present)
+        choose(R.string.sh_remove_person)
+        composeRule.waitUntil(TIMEOUT) { "bea" !in space().present }
+
+        assertEquals(3, space().expenses.size)
+        assertEquals(pending, rig.book().totals.inSpace(ID))
+        // Offered again among the people already known, and back with one tap.
+        choose("Bea")
+        composeRule.waitUntil(TIMEOUT) { "bea" in space().present }
+    }
+
+    @Test
+    fun `a name already in the space is asked about and has to be told apart`() {
+        rig = SharedOnboardingRig()
+        rig.add(trip())
+        show { MembersSheet(it.spaces.getValue(ID), it, rig.vm) {} }
+        waitFor("Bea")
+        val add = { composeRule.onNodeWithContentDescription(text(R.string.sh_createflow_add_action)).performClick() }
+        composeRule.onNodeWithTag(ADD_NAME_TAG).performTextInput("bea")
+        add()
+        choose(R.string.sh_same_no)
+        waitFor(text(R.string.sh_same_tell_apart))
+        assertEquals(3, space().members.size)
+
+        composeRule.onNodeWithTag(ADD_NAME_TAG).performTextReplacement("Bea Ruiz")
+        add()
+        composeRule.waitUntil(TIMEOUT) { "Bea Ruiz" in space().members.values }
+
+        composeRule.onNodeWithTag(ADD_NAME_TAG).performTextInput("Luis")
+        add()
+        choose(R.string.sh_same_yes)
+        composeRule.waitForIdle()
+        assertEquals(4, space().members.size)
+    }
+
+    @Test
+    fun `whoever joins under a name already there says who they are`() {
+        rig = SharedOnboardingRig()
+        rig.add(
+            trip().copy(members = trip().members + (rig.self to "Bea")).local { copy(linked = true, admin = false) },
+        )
+        show { NamesakeQuestions(it.spaces.getValue(ID), it, rig.vm) }
+        choose(R.string.sh_same_not_me)
+        waitFor(text(R.string.sh_rename))
+        composeRule.onNodeWithText(text(R.string.sh_save)).assertIsNotEnabled()
+        composeRule.onAllNodes(hasSetTextAction()).onFirst().performTextReplacement("Bea Ruiz")
+        choose(R.string.sh_save)
+        composeRule.waitUntil(TIMEOUT) { space().members[rig.self] == "Bea Ruiz" }
+        composeRule.waitForIdle()
+        composeRule.onAllNodesWithText(text(R.string.sh_same_title, "Bea")).assertCountEquals(0)
     }
 
     @Test

@@ -349,12 +349,12 @@ internal fun Space.newEditor(
     today: LocalDate,
     remembered: Set<String>?,
 ): EditorState {
-    val again = remembered.orEmpty() intersect members.keys
+    val again = remembered.orEmpty() intersect present.keys
     val people =
         when {
             direct -> setOf(self)
             again.isNotEmpty() -> again
-            else -> members.keys
+            else -> present.keys
         }
     return EditorState(newId(), self, today.toString(), SplitDraft(people), remember = again.isNotEmpty())
 }

@@ -25,13 +25,14 @@ private const val CATEGORY = "category/"
 private const val RULE = "rule/"
 private const val CLAIM = "claim/"
 private const val MERGE = "merge/"
+private const val GONE = "gone/"
 internal const val DELETED = "null"
 
 /** Marks a charge written by a rule, whose id every phone works out the same. */
 internal const val GENERATED = "rule:"
 
-/** A record only an administrator may write: what the space is, and who is who in it. */
-internal fun isGuarded(id: String) = id == HEADER || id.startsWith(MERGE)
+/** A record only an administrator may write: what the space is, who is who in it, and who is out. */
+internal fun isGuarded(id: String) = id == HEADER || id.startsWith(MERGE) || id.startsWith(GONE)
 
 /** Every record as a value that can be compared, encoded only when asked. */
 internal fun Space.items(): Map<String, () -> String> = encoders().mapValues { it.value.second }
@@ -52,6 +53,7 @@ private fun Space.encoders(): Map<String, Pair<Any, () -> String>> =
         rules.forEach { (id, rule) -> add(RULE + id, rule) { bookJson.encodeToString(it) } }
         claims.forEach { (id, target) -> add(CLAIM + id, target) { bookJson.encodeToString(it) } }
         merges.forEach { (id, person) -> add(MERGE + id, person) { bookJson.encodeToString(it) } }
+        gone.forEach { id -> add(GONE + id, true) { it.toString() } }
     }
 
 internal fun memberRecord(person: String) = MEMBER + person
@@ -98,6 +100,7 @@ internal fun decodeSpace(
         budget = live[BUDGET]?.toLongOrNull() ?: 0L,
         claims = live.items(CLAIM),
         merges = live.items(MERGE),
+        gone = live.items<Boolean>(GONE).keys,
         local = local,
     )
 }

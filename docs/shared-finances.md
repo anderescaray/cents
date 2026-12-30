@@ -40,6 +40,10 @@ Deleting a pot releases its balance. Ordinary spending may leave unreserved fund
 
 ## Expenses and people
 
+**Taking somebody out.** An administrator removes anybody from a space after a confirmation. Their phone loses access and the key changes. Whoever nothing depends on leaves no trace. Anybody else keeps their expenses and what is still to be paid, is offered for nothing new, and stops being part of recurring charges and contributions. Joining again brings them back. Taking somebody off the list of people changes only the owner's phone, needs nothing pending, and lasts until something is pending again.
+
+**Two people under one name.** Adding a name the space already has asks whether it is the same person. If it is, nobody is added. If it is not, the name has to be told apart. Whoever joins under a name already there is asked the same on their own phone. When they say it is them, an administrator confirms it: both entries count as one, and the earlier phone loses access. An administrator's own place is never offered this way.
+
 Use a compact share sheet from an existing or newly captured movement, its notification, or a space. Preserve the original bank record when sharing, editing or unsharing. Resolve affected settlements before reversing a settled allocation.
 
 - One payer, any nonempty subset of participants, including a subset that excludes the payer. Start with everyone splitting equally. Allocate leftover cents in deterministic participant order. Accept exact amounts totaling the expense. Reject invalid totals and duplicate participants.
@@ -124,6 +128,7 @@ S8), and what surprises on purpose in [`known-limitations.md`](known-limitations
 | --- | --- |
 | Split categories, savings pots, private group limits | `data/local` (Room v16), `data/repository/RoomPots`, `RoomGroupLimits` |
 | A space and its rules: balances, payments, recurring charges | `shared/SharedBook`, `SharedRules` |
+| Removing people, and two under one name | `shared/Removal`, `shared/Namesakes` |
 | Storage (Room v17), the queue of changes, the order they are applied in | `shared/SharedStore`, `SpaceRecords`, `SpaceSync` |
 | What a shared expense does to the owner's own books | `shared/SharedLedger`, `PersonalSide`, the view `expense_refunds` |
 | Joint accounts, contributions, duplicates | `household` |

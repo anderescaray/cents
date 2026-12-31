@@ -155,6 +155,8 @@ data class BookSettings(
     val dismissed: Set<Long> = emptySet(),
     /** People in the order the owner put them, first the one they are with most. */
     val people: List<String> = emptyList(),
+    /** Entries taken out of a space that the owner said were not them, though the name is the same. */
+    val strangers: Set<String> = emptySet(),
     /** Entries the owner took off the list of people, while nothing is pending with them. */
     val hidden: Set<String> = emptySet(),
 )
@@ -299,15 +301,27 @@ data class Space(
     val nameable: Map<String, String> get() = if (admin) present + members.filterKeys { it in gone } else present
 
     /** Everyone whose name nothing in the space depends on. */
-    fun isUnused(person: String): Boolean = person !in connected && person !in merges.values && hasNothing(person)
-
-    /** No expense, recurring charge or joint movement names [person]. */
-    fun hasNothing(person: String): Boolean =
-        expenses.values.none { it.payer == person || person in it.shares } &&
+    fun isUnused(person: String): Boolean =
+        person !in connected && person !in merges.values &&
+            expenses.values.none { it.payer == person || person in it.shares } &&
             rules.values.none { it.payer == person || person in it.shares } &&
             household.entries.none { it.memberId == person }
 
-    fun save(entry: HouseEntry): Space = copy(household = household.put(entry))
+    fun save(entry: HouseEntry): Space =
+        stopsReplacedBy(entry).fold(this) { space, id -> space.without(id) }.let {
+            it.copy(household = it.household.put(entry))
+        }
+
+    /** What is agreed with somebody who came back stands, whatever was to end when they were taken out. */
+    private fun stopsReplacedBy(plan: HouseEntry): List<String> =
+        if (plan.kind != HouseKind.PLAN || plan.cents == 0L) {
+            emptyList()
+        } else {
+            resolved.household.entries
+                .filter { it.id.startsWith(STOPPED) && it.accountId == plan.accountId && it.date >= plan.date }
+                .filter { it.memberId == plan.memberId }
+                .map { it.id }
+        }
 
     fun categoryName(id: String): String = categories[id]?.name ?: id
 

@@ -4,7 +4,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
@@ -20,7 +19,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.anderescaray.cents.R
-import io.github.anderescaray.cents.domain.model.searchKey
 import io.github.anderescaray.cents.ui.components.CentsChip
 import io.github.anderescaray.cents.ui.components.RoundIconButton
 import io.github.anderescaray.cents.ui.components.screenMargin
@@ -66,15 +64,23 @@ internal fun AddByName(
         verticalAlignment = Alignment.Bottom,
         horizontalArrangement = Arrangement.spacedBy(CentsDimens.spacingS),
     ) {
-        NameField(name, knownName, clear, { known = "" }) { name = it }
+        LabelledField(
+            stringResource(R.string.sh_createflow_add),
+            name,
+            { if (it.isEmpty()) clear() else name = it },
+            Modifier.weight(1f),
+            Modifier.testTag(ADD_NAME_TAG),
+        )
         AddButton(name.isNotBlank() && !busy) {
             val typed = name.trim()
             // Read again here: a second tap finds the field already empty.
             if (typed.isNotEmpty() && double != null) {
                 asking = true
             } else if (typed.isNotEmpty()) {
+                // Another name typed over theirs is somebody else, and not them under it.
+                val still = known.takeIf { typed.words().any { it in knownName.words() } }
                 vm.perform({ clear() }) {
-                    update(space.id) { it.readmit(known.ifEmpty(::newId), typed) }
+                    update(space.id) { it.readmit(still ?: newId(), typed) }
                     space.id
                 }
             }
@@ -111,25 +117,6 @@ private fun bringBack(
     }
     done()
 }
-
-/** The name being typed. [other] when it is no longer an edit of [knownName], but somebody else's. */
-@Composable
-private fun RowScope.NameField(
-    name: String,
-    knownName: String,
-    clear: () -> Unit,
-    other: () -> Unit,
-    change: (String) -> Unit,
-) = LabelledField(
-    stringResource(R.string.sh_createflow_add),
-    name,
-    { typed ->
-        if (typed.isEmpty()) clear() else change(typed)
-        if (knownName.searchKey() !in typed.searchKey()) other()
-    },
-    Modifier.weight(1f),
-    Modifier.testTag(ADD_NAME_TAG),
-)
 
 @Composable
 private fun AddButton(

@@ -279,10 +279,8 @@ class SharedLedger
         ) = database.withTransaction {
             val known = store.load().spaces[spaceId] ?: throw Stale()
             // Somebody may have been taken out of it while the form was open. What names them already still can.
-            val named =
-                known.resolved.expenses[expense.id]
-                    ?.let { it.shares.keys + it.payer }
-                    .orEmpty()
+            val written = listOfNotNull(known.expenses[expense.id], known.resolved.expenses[expense.id])
+            val named = written.flatMap { it.shares.keys + it.payer }
             if (!(known.present.keys + named).containsAll(expense.shares.keys + expense.payer)) throw Stale()
             store.update(spaceId) { it.saveNamed(expense) }
             val filed =

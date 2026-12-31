@@ -25,12 +25,15 @@ internal fun Map<String, String>.namesake(
 /**
  * Somebody who was here under the owner's name before the owner was, and whom they have not said
  * they are. Of two phones only the last to arrive is asked: the other was nobody's double. Somebody
- * taken out counts only for whoever has just arrived, and has nothing to their own name yet.
+ * taken out counts too, unless the owner said they are one of [strangers].
  */
-internal fun Space.doubleOf(self: String): String? {
+internal fun Space.doubleOf(
+    self: String,
+    strangers: Set<String> = emptySet(),
+): String? {
     val name = present[self].takeIf { linked && !local.lost } ?: return null
     val arrived = local.peers.map { it.person }
-    val here = if (hasNothing(self)) present + members.filterKeys { it in gone } else present
+    val here = present + members.filterKeys { it in gone && it !in strangers }
     return here.keys.find { id ->
         id != self && claims[self] != id && here.getValue(id).searchKey() == name.searchKey() &&
             (id !in connected || arrived.indexOf(id) < arrived.indexOf(self))
@@ -57,7 +60,7 @@ internal fun NamesakeQuestions(
     // Put off until the space is opened again, and never forgotten.
     var later by rememberSaveable { mutableStateOf(setOf<String>()) }
     var renaming by rememberSaveable { mutableStateOf(false) }
-    val double = space.doubleOf(self)
+    val double = space.doubleOf(self, book.settings.strangers)
     val claim = space.claimFor(self)
     if (!shown) return
     when {
@@ -93,7 +96,18 @@ private fun AskSelf(
                 space.id
             }
         })
-    val other = CentsSheetAction(stringResource(R.string.sh_same_not_me), rename)
+    // Nobody has to change their name for somebody who is not here any more.
+    val other =
+        if (double in space.present) {
+            CentsSheetAction(stringResource(R.string.sh_same_not_me), rename)
+        } else {
+            CentsSheetAction(stringResource(R.string.sh_same_no), {
+                vm.perform {
+                    configure { it.copy(strangers = it.strangers + double) }
+                    space.id
+                }
+            })
+        }
     CentsActionSheet(
         title = stringResource(R.string.sh_same_title, space.members.getValue(double)),
         message = stringResource(if (mayBe) R.string.sh_same_me_ask else R.string.sh_same_tell_apart),

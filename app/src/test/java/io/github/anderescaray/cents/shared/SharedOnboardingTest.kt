@@ -424,8 +424,26 @@ class SharedOnboardingTest(
 
         beas().onLast().performClick()
         choose(R.string.sh_same_no)
+        // Retyped a letter at a time, their name is lost for a moment and they are not.
+        composeRule.onNodeWithTag(ADD_NAME_TAG).performTextReplacement("Be")
         add("Bea Ruiz")
         composeRule.waitUntil(TIMEOUT) { space().members["other-bea"] == "Bea Ruiz" }
+    }
+
+    @Test
+    fun `whoever is not the person taken out says so once and keeps their name`() {
+        rig = SharedOnboardingRig()
+        rig.add(
+            trip()
+                .copy(members = trip().members + (rig.self to "Bea"), gone = setOf("bea"))
+                .local { copy(linked = true, admin = false) },
+        )
+        show { NamesakeQuestions(it.spaces.getValue(ID), it, rig.vm) }
+        choose(R.string.sh_same_no)
+        composeRule.waitUntil(TIMEOUT) { "bea" in rig.book().settings.strangers }
+        composeRule.waitForIdle()
+        composeRule.onAllNodesWithText(text(R.string.sh_same_title, "Bea")).assertCountEquals(0)
+        assertEquals("Bea", space().members[rig.self])
     }
 
     @Test

@@ -111,7 +111,7 @@ private fun couldBeOne(
     one.isNotEmpty() && other.isNotEmpty() &&
         (one == other || (minOf(one.size, other.size) == 1 && one.first() == other.first()))
 
-private fun String.words(): List<String> = searchKey().split(Regex("[^\\p{L}\\p{N}]+")).filter { it.isNotEmpty() }
+internal fun String.words(): List<String> = searchKey().split(Regex("[^\\p{L}\\p{N}]+")).filter { it.isNotEmpty() }
 
 /** What stands individually with this very entry, which is what a new debt with it changes. */
 internal fun SharedBook.individualWith(personId: String): Long =

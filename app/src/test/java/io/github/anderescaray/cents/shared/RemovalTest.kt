@@ -106,6 +106,18 @@ class RemovalTest {
     }
 
     @Test
+    fun `what is agreed after coming back is not stopped by having been taken out`() {
+        val left = home(plan(500, "2026-08-05"), plan(600, "2026-11-05")).expel("bea", today, "me")
+        val back = left.readmit("bea", "Bea").save(plan(400, "2026-09-20"))
+
+        // August at 500, and 400 a month from September to March.
+        assertEquals(500L + 7 * 400L, back.owedBy2027())
+        // An end somebody agreed stays.
+        val agreed = home(plan(500, "2026-08-05"), plan(0, "2026-11-05")).save(plan(400, "2026-09-20"))
+        assertEquals(500L + 2 * 400L, agreed.owedBy2027())
+    }
+
+    @Test
     fun `whoever joins again is in for good, and only an administrator writes it down`() {
         val left = trip.save(dinner()).expel("bea", today, "me")
         val answer =

@@ -357,6 +357,14 @@ class SharedPaymentsTest {
                     .transactionId,
             )
             assertFalse("new" in rome().expenses)
+
+            // Back under another entry, confirmed to be the same person.
+            val lunch = dinner(2_000, setOf(self, "laura"), id = "lunch")
+            store.update("rome") {
+                it.save(lunch).copy(members = it.members + ("again" to "Laura")).confirm("laura", "again")
+            }
+            ledger.share(pay(2_000, "2026-08-16"), "rome", lunch)
+            assertEquals(1, db.sharedDao().linksTo("rome", "lunch").size)
         }
 
     @Test

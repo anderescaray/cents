@@ -48,8 +48,9 @@ class NamesakesTest {
 
         assertEquals("bea", out.doubleOf("again"))
         assertEquals("again" to "bea", out.claim("again", "bea").local { copy(admin = true) }.claimFor("ana"))
-        // Not somebody who has been here all along.
-        assertNull(out.save(dinner.copy(id = "lunch", shares = mapOf("again" to 1_000L))).doubleOf("again"))
+        // Being split with meanwhile answers nothing. Saying it was somebody else does.
+        assertEquals("bea", out.save(dinner.copy(id = "l", shares = mapOf("again" to 1_000L))).doubleOf("again"))
+        assertNull(out.doubleOf("again", strangers = setOf("bea")))
         // Only an administrator could bring them back, so only an administrator is asked when adding.
         assertNull(out.namesake("Bea", except = "again"))
         assertEquals("bea", out.local { copy(admin = true) }.namesake("Bea", except = "again"))

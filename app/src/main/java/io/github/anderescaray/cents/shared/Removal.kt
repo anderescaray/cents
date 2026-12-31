@@ -5,6 +5,9 @@ import io.github.anderescaray.cents.household.HouseKind
 import java.time.LocalDate
 import java.time.YearMonth
 
+/** Marks where a contribution ends because its person was taken out, and not because anybody agreed it. */
+internal const val STOPPED = "stopped:"
+
 /** Whether taking [person] out of the space leaves their name on what already happened. */
 internal fun Space.keepsHistoryOf(person: String): Boolean = !forgettingPhones(person).isUnused(person)
 
@@ -54,15 +57,11 @@ private fun Space.stopContribution(
             minOf(LocalDate.parse(current.date).dayOfMonth, month.lengthOfMonth()) <= today.dayOfMonth
     val end = if (due) month.plusMonths(1).atDay(1) else today
     val (before, later) = rates.partition { it.month < YearMonth.from(end) }
-    val cancelled =
-        household.entries
-            .filter { entry -> entry.cents > 0 && later.any { it.id == entry.id } }
-            .fold(this) { space, entry -> space.save(entry.copy(cents = 0)) }
+    val cancelled = later.fold(this) { space, plan -> space.without(plan.id) }
     val last = before.lastOrNull()
-    if (last == null || last.cents == 0L || later.any { it.month == YearMonth.from(end) }) return cancelled
-    return cancelled.save(
-        HouseEntry(HouseKind.PLAN, last.accountId, 0, end.toString(), memberId = person, by = by),
-    )
+    if (last == null || last.cents == 0L) return cancelled
+    val stop = HouseEntry(HouseKind.PLAN, last.accountId, 0, end.toString(), memberId = person, by = by)
+    return cancelled.save(stop.copy(id = STOPPED + stop.id))
 }
 
 /** Before the service says so, as if their phones were already out. */

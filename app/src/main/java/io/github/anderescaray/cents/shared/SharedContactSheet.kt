@@ -20,6 +20,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.anderescaray.cents.R
 import io.github.anderescaray.cents.ui.components.ButtonStyle
+import io.github.anderescaray.cents.ui.components.CentsAlert
 import io.github.anderescaray.cents.ui.components.CentsButton
 import io.github.anderescaray.cents.ui.components.CentsCard
 import io.github.anderescaray.cents.ui.components.CentsListSection
@@ -64,6 +65,7 @@ internal fun PersonSheet(
         }
         PersonActivity(events, contact) { viewing = it.key }
         JoinRow(book, contact) { panel = PersonPanel.JOIN }
+        ForgetPerson(book, line, vm, close)
     }
     val shut = { panel = null }
     when (panel) {
@@ -142,6 +144,55 @@ private fun Side(
         Note(sideLabel(signed))
         LeadAmount(displayEuros(if (signed < 0L) -signed else signed), style, pendingColor(signed))
     }
+}
+
+/** Off the list of people. Not while something is pending: it would go on counting out of sight. */
+@Composable
+private fun ForgetPerson(
+    book: SharedBook,
+    line: PersonLine,
+    vm: SharedViewModel,
+    close: () -> Unit,
+) {
+    val contact = line.contact
+    val busy by vm.busy.collectAsStateWithLifecycle()
+    var asking by rememberSaveable { mutableStateOf(false) }
+    val settled = line.pending.settled
+    Column(verticalArrangement = Arrangement.spacedBy(CentsDimens.spacingS)) {
+        TextLink(
+            stringResource(R.string.sh_contacts_forget),
+            { asking = true },
+            enabled = settled && !busy,
+            destructive = true,
+        )
+        if (!settled) Note(stringResource(R.string.sh_contacts_forget_pending), Modifier.screenMargin())
+    }
+    if (!asking) return
+    val spaces =
+        remember(book, contact) {
+            book.spacesWith(contact).filter { space -> contact.memberIds.any { it in space.present } }
+        }
+    CentsAlert(
+        title = stringResource(R.string.sh_contacts_forget_ask, contact.name),
+        message =
+            listOfNotNull(
+                stringResource(R.string.sh_contacts_forget_note),
+                spaces
+                    .takeIf { it.isNotEmpty() }
+                    ?.let { all -> stringResource(R.string.sh_contacts_forget_spaces, all.joinToString { it.name }) },
+            ).joinToString(" "),
+        confirmLabel = stringResource(R.string.action_delete),
+        onConfirm = {
+            asking = false
+            vm.perform({ close() }) {
+                forget(contact)
+                contact.id
+            }
+        },
+        onDismiss = { asking = false },
+        dismissLabel = stringResource(R.string.action_cancel),
+        destructive = true,
+    )
 }
 
 /** The tick, and what it means here. */

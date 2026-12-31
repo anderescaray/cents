@@ -337,6 +337,37 @@ class SharedPaymentsTest {
         }
 
     @Test
+    fun `a movement can still be tied to an expense of somebody taken out since`() =
+        runBlocking {
+            newRome()
+            val dinner = dinner(3_000, setOf(self, "laura"))
+            ledger.pay("rome", dinner, Booking.None)
+            store.update("rome") { it.expel("laura", today, self) }
+            assertFalse("laura" in rome().present)
+
+            refused { ledger.pay("rome", dinner(1_000, setOf(self, "laura"), id = "new"), Booking.None) }
+            val movement = pay(3_000, "2026-08-15")
+            ledger.share(movement, "rome", rome().expenses.getValue("dinner"))
+            assertEquals(
+                movement,
+                db
+                    .sharedDao()
+                    .linksTo("rome", "dinner")
+                    .single()
+                    .transactionId,
+            )
+            assertFalse("new" in rome().expenses)
+
+            // Back under another entry, confirmed to be the same person.
+            val lunch = dinner(2_000, setOf(self, "laura"), id = "lunch")
+            store.update("rome") {
+                it.save(lunch).copy(members = it.members + ("again" to "Laura")).confirm("laura", "again")
+            }
+            ledger.share(pay(2_000, "2026-08-16"), "rome", lunch)
+            assertEquals(1, db.sharedDao().linksTo("rome", "lunch").size)
+        }
+
+    @Test
     fun `unlinking and deleting leave the bank's movement as it was`() =
         runBlocking {
             newRome()

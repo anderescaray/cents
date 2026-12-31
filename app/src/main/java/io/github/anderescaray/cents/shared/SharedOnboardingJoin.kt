@@ -141,7 +141,7 @@ internal fun RecoverySheet(
             read = true
         }) { transport.recoveryCode().orEmpty() }
     }
-    val make = { vm.perform({ code = it }) { transport.createRecoveryCode(book.selfId) } }
+    val make: () -> Unit = { vm.perform({ code = it }) { transport.createRecoveryCode(book.selfId) } }
     OnboardingSheet(stringResource(R.string.sh_recovery), close) {
         Explanation(stringResource(R.string.sh_recovery_note))
         if (code.isBlank()) {

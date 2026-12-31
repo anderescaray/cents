@@ -230,7 +230,10 @@ private fun EverybodysBalance(
     space: Space,
     self: String,
 ) {
-    val balances = remember(space) { space.balances().entries.toList() }
+    val balances =
+        remember(space) {
+            space.balances().entries.filter { (id, cents) -> cents != 0L || id in space.present }
+        }
     val simplified = space.members.size > 2 && space.payments().isNotEmpty()
     CentsListSection(
         header = stringResource(R.string.sh_payments_everybody),

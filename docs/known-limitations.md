@@ -146,6 +146,8 @@ Nothing is backfilled, because that would mean inventing rows the owner never sa
   connects, and what somebody exported or photographed is theirs.
 - **A lost phone with no recovery code, no backup and nobody else in the space is a lost space.** With
   somebody else in it, an invitation and *This is me* bring the person back.
+- **Typing the name of somebody taken off the list of people makes a second entry**, because nobody is
+  matched by name alone. Once both are listed, the two can be joined from *People*.
 - **Restoring a backup brings back spaces but not their keys**, which are never in a file. They stay on
   the phone, unlinked, until a recovery code or a new invitation connects them.
 - **Supabase sees who writes and when**, though not what ([`supabase.md`](supabase.md)).

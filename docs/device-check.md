@@ -665,8 +665,13 @@ online it is gone, with every figure built from it.
 
 ### S7 · Remove, leave and recover
 
-A removes B's phone: B is told, and gets nothing written later. Then, on a phone with a recovery
-code, reinstall the app and enter the code: the spaces come back, and the old phone is out of them.
+On A, *Participants* › B › *Remove from the space*: B is told, and gets nothing written later. B's
+expenses and debts are still on A. Invite B again, and B is back.
+
+Then join from a third phone under B's name. That phone asks *Is it you?*; say yes, and A is asked to
+confirm. One B is left, with the expenses of both, and B's first phone is out.
+
+On a phone with a recovery code, reinstall the app and enter the code: the spaces come back, and the old phone is out of them.
 
 ### S8 · An update over the old version
 

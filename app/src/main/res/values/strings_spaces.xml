@@ -98,7 +98,12 @@ Or type this code: %3$s</string>
     <string name="sh_recurring_stop">Stop repeating</string>
     <string name="sh_recurring_stop_note">It is not added any more. What is already there stays.</string>
     <string name="sh_refund">Refund</string>
+    <string name="sh_remove_access">They lose access from now on.</string>
+    <string name="sh_remove_ask">Remove %1$s from the space?</string>
+    <string name="sh_remove_kept">Their expenses and anything still to be paid stay. Recurring charges and contributions they were part of stop.</string>
     <string name="sh_remove_member">Remove</string>
+    <string name="sh_remove_person">Remove from the space</string>
+    <string name="sh_remove_unused">Nothing in the space has their name on it.</string>
     <string name="sh_rename">Rename</string>
     <string name="sh_repeat">Repeat</string>
     <string name="sh_repeat_never">Does not repeat</string>
@@ -120,4 +125,15 @@ Or type this code: %3$s</string>
     <string name="sh_news_unnamed">%1$s: expense of %2$s</string>
     <string name="sh_category_new">New category</string>
     <string name="sh_category_archived">Archived</string>
+    <string name="sh_same_add_ask">Is it the same person, or somebody else?</string>
+    <string name="sh_same_claim_note">They say they are the %1$s who was already in the space. If you confirm it, both become one with their expenses together, and the earlier phone loses access.</string>
+    <string name="sh_same_claim_title">Is %1$s the same person?</string>
+    <string name="sh_same_later">Not now</string>
+    <string name="sh_same_me">Yes, it is me</string>
+    <string name="sh_same_me_ask">Is it you, from before or from another phone?</string>
+    <string name="sh_same_no">No, somebody else</string>
+    <string name="sh_same_not_me">No, change my name</string>
+    <string name="sh_same_tell_apart">Add something to tell the two names apart, such as a surname.</string>
+    <string name="sh_same_title">There is already a %1$s in the space</string>
+    <string name="sh_same_yes">Yes, the same person</string>
 </resources>

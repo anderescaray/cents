@@ -14,6 +14,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.anderescaray.cents.R
 import io.github.anderescaray.cents.ui.components.CategoryBadge
 import io.github.anderescaray.cents.ui.components.CentsActionSheet
+import io.github.anderescaray.cents.ui.components.CentsAlert
 import io.github.anderescaray.cents.ui.components.CentsButton
 import io.github.anderescaray.cents.ui.components.CentsListRow
 import io.github.anderescaray.cents.ui.components.CentsSheetAction
@@ -59,7 +60,7 @@ internal fun MembersSheet(
             }
         }
     }
-    selected?.takeIf { it in space.members }?.let { id ->
+    selected?.takeIf { it in space.present }?.let { id ->
         MemberActions(space, id, book.selfId, vm) { selected = null }
     }
     if (inviting) InviteSheet(space, vm) { inviting = false }
@@ -105,36 +106,78 @@ private fun MemberActions(
 ) {
     var renaming by rememberSaveable { mutableStateOf(false) }
     if (renaming) {
-        RenameForm(space, person, vm, close)
+        RenameForm(space, person, vm, close = close)
+        return
+    }
+    var removing by rememberSaveable { mutableStateOf(false) }
+    if (removing) {
+        ConfirmRemoval(space, person, vm, close)
         return
     }
     val chosen = Chosen(space, person, self, vm, close)
     CentsActionSheet(
         title = space.members[person].orEmpty(),
         message = if (chosen.managed) stringResource(R.string.sh_disconnect_note) else "",
-        actions = chosen.actions { renaming = true },
+        actions = chosen.actions({ renaming = true }) { removing = true },
         cancelLabel = stringResource(R.string.sh_close),
         onDismiss = close,
     )
 }
 
+/** What goes with them and what does not, before they are out. */
 @Composable
-private fun RenameForm(
+private fun ConfirmRemoval(
     space: Space,
     person: String,
     vm: SharedViewModel,
     close: () -> Unit,
 ) {
+    val busy by vm.busy.collectAsStateWithLifecycle()
+    val note =
+        listOfNotNull(
+            stringResource(R.string.sh_remove_access).takeIf { person in space.connected },
+            stringResource(if (space.keepsHistoryOf(person)) R.string.sh_remove_kept else R.string.sh_remove_unused),
+        ).joinToString(" ")
+    CentsAlert(
+        title = stringResource(R.string.sh_remove_ask, space.members[person].orEmpty()),
+        message = note,
+        confirmLabel = stringResource(R.string.sh_remove_person),
+        onConfirm = {
+            val started =
+                vm.perform {
+                    expel(space.id, person)
+                    space.id
+                }
+            if (started) close()
+        },
+        confirmEnabled = !busy,
+        onDismiss = close,
+        dismissLabel = stringResource(R.string.action_cancel),
+        destructive = true,
+    )
+}
+
+@Composable
+internal fun RenameForm(
+    space: Space,
+    person: String,
+    vm: SharedViewModel,
+    note: String? = null,
+    close: () -> Unit,
+) {
     var name by rememberSaveable { mutableStateOf(space.members[person].orEmpty()) }
     val busy by vm.busy.collectAsStateWithLifecycle()
+    val taken = remember(space, name) { space.namesake(name, except = person) != null }
     OnboardingSheet(stringResource(R.string.sh_rename), close, stringResource(R.string.action_cancel)) {
+        if (note != null) Explanation(note)
         LabelledField(stringResource(R.string.sh_member_name), name, { name = it }, Modifier.screenMargin())
+        if (taken) FieldProblem(stringResource(R.string.sh_same_tell_apart))
         CentsButton(stringResource(R.string.sh_save), {
             vm.perform({ close() }) {
                 update(space.id) { it.copy(members = it.members + (person to name.trim())) }
                 space.id
             }
-        }, Modifier.screenMargin(), enabled = name.isNotBlank() && !busy)
+        }, Modifier.screenMargin(), enabled = name.isNotBlank() && !taken && !busy)
     }
 }
 
@@ -159,13 +202,19 @@ private class Chosen(
         !other || typed || managed || (space.admin && (person in space.claims.values || person in space.merges.values))
 
     @Composable
-    fun actions(rename: () -> Unit): List<CentsSheetAction> =
+    fun actions(
+        rename: () -> Unit,
+        remove: () -> Unit,
+    ): List<CentsSheetAction> =
         buildList {
             if (!other || typed) add(CentsSheetAction(stringResource(R.string.sh_rename), rename))
             if (space.linked && other && typed) add(claiming())
             if (space.admin) addAll(identity())
             if (managed) addAll(access())
-            if (other && space.isUnused(person)) add(removal())
+            // Anybody can take back a name nothing depends on. The rest is the administrator's to decide.
+            if (other && (space.admin || space.isUnused(person))) {
+                add(CentsSheetAction(stringResource(R.string.sh_remove_person), remove, destructive = true))
+            }
         }
 
     private fun change(edit: (Space) -> Space): () -> Unit =
@@ -177,11 +226,12 @@ private class Chosen(
     private fun onPhones(action: suspend SharedStore.(String) -> Unit): () -> Unit =
         {
             val phones = space.local.peers.filter { it.person == person }
-            vm.perform {
-                phones.forEach { action(it.user) }
-                space.id
-            }
-            close()
+            val started =
+                vm.perform {
+                    phones.forEach { action(it.user) }
+                    space.id
+                }
+            if (started) close()
         }
 
     /** An entry somebody typed in for the owner before they had the app. */
@@ -195,10 +245,17 @@ private class Chosen(
     @Composable
     private fun identity(): List<CentsSheetAction> {
         val claims =
-            space.claims.filterValues { it == person }.keys.map { who ->
+            space.claims.filterValues { it == person && other }.keys.map { who ->
                 CentsSheetAction(
                     stringResource(R.string.sh_confirm_claim, space.members[who].orEmpty()),
-                    change { it.confirm(person, who) },
+                    {
+                        val started =
+                            vm.perform {
+                                same(space.id, person, who)
+                                space.id
+                            }
+                        if (started) close()
+                    },
                 )
             }
         if (person !in space.merges.values) return claims
@@ -221,14 +278,6 @@ private class Chosen(
             ),
         )
     }
-
-    @Composable
-    private fun removal() =
-        CentsSheetAction(
-            stringResource(R.string.sh_remove_member),
-            change { it.copy(members = it.members - person, claims = it.claims.filterValues { id -> id != person }) },
-            destructive = true,
-        )
 }
 
 /** Says that [self] is the entry [person], or takes it back. An administrator needs nobody's word. */
@@ -247,6 +296,7 @@ internal fun Space.confirm(
     entry: String,
     who: String,
 ): Space {
-    require(admin && entry !in connected && entry != who && merges[who] == null)
-    return copy(merges = merges + (entry to who), claims = claims.filter { it.key != who && it.value != entry })
+    // Somebody with a phone is themselves, whatever they were once merged into.
+    require(admin && entry !in connected && entry != who && (who in connected || merges[who] == null))
+    return copy(merges = merges - who + (entry to who), claims = claims.filter { it.key != who && it.value != entry })
 }

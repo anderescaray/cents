@@ -84,7 +84,7 @@ private fun Invitation(
     var code by remember { mutableStateOf("") }
     var state by remember { mutableStateOf(InviteState.IDLE) }
     val busy by vm.busy.collectAsStateWithLifecycle()
-    val revoke = {
+    val revoke: () -> Unit = {
         vm.perform({
             code = ""
             state = InviteState.REVOKED

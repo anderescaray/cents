@@ -80,7 +80,7 @@ internal fun SpaceCard(
                 // Nothing has been shared there yet, which is not the same as having settled it.
                 space.expenses.isNotEmpty() -> Standing(pending)
             }
-            AvatarStack(space.members)
+            AvatarStack(space.present)
         }
         if (fund && !pending.settled) {
             Text(

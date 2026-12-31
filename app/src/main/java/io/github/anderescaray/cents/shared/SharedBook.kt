@@ -48,11 +48,15 @@ data class SharedBook(
         val all = people()
         return all.keys
             .groupBy(::contact)
+            .filter { (canonical, ids) -> ids.any(::isListed) || !totals.with(canonical).settled }
             .map { (canonical, ids) ->
                 val name = all[canonical] ?: all.getValue(ids.first())
                 ContactEntry(canonical, name, ids.toSet())
             }.sortedWith(compareBy<ContactEntry> { placeOf(it.id) }.thenBy(String.CASE_INSENSITIVE_ORDER) { it.name })
     }
+
+    /** Not taken off the list by the owner, nor out of every space they were in. */
+    private fun isListed(id: String): Boolean = id !in settings.hidden && spaces.values.any { id in it.present }
 
     /** Where the owner put [person] among the people, under any of their entries, and last if nowhere. */
     fun placeOf(person: String): Int =
@@ -118,7 +122,12 @@ data class SharedBook(
                 members = mergedMembers,
                 local = LocalState(direct = true, owner = selfId),
             )
-        return copy(spaces = spaces + (DIRECT_LEDGER_ID to directSpace))
+        // Whoever something is written with is on the list again.
+        val used = people.keys.mapTo(mutableSetOf(), ::contact)
+        return copy(
+            spaces = spaces + (DIRECT_LEDGER_ID to directSpace),
+            settings = settings.copy(hidden = settings.hidden.filterTo(mutableSetOf()) { contact(it) !in used }),
+        )
     }
 
     /** The spaces in the owner's order: the ones never moved come after, in the order they were made. */
@@ -146,6 +155,10 @@ data class BookSettings(
     val dismissed: Set<Long> = emptySet(),
     /** People in the order the owner put them, first the one they are with most. */
     val people: List<String> = emptyList(),
+    /** Entries taken out of a space that the owner said were not them, though the name is the same. */
+    val strangers: Set<String> = emptySet(),
+    /** Entries the owner took off the list of people, while nothing is pending with them. */
+    val hidden: Set<String> = emptySet(),
 )
 
 enum class SpaceAlert { EXPENSE, PAYMENT, MEMBER }
@@ -174,6 +187,8 @@ data class LocalState(
     val user: String = "",
     val peers: List<Peer> = emptyList(),
     val cursor: Long = 0L,
+    /** The [RECORD_KINDS] this phone knew when it last read the space from the beginning. */
+    val kinds: Int = 0,
     /** Records changed here and not yet named in a batch. */
     val dirty: Set<String> = emptySet(),
     val outbox: Batch? = null,
@@ -219,6 +234,8 @@ data class Space(
     val claims: Map<String, String> = emptyMap(),
     /** Entries an administrator confirmed to be a connected person: the entry, and who it is. */
     val merges: Map<String, String> = emptyMap(),
+    /** Whoever was taken out and still has a name on something. See [present]. */
+    val gone: Set<String> = emptySet(),
     val currency: String = "EUR",
     val local: LocalState = LocalState(),
 ) {
@@ -243,7 +260,11 @@ data class Space(
             copy(
                 members = members + (now to members.getValue(before)),
                 merges = merges + (before to now),
-                local = if (local.owner == before) local.copy(owner = now) else local,
+                local =
+                    local.copy(
+                        owner = if (local.owner == before) now else local.owner,
+                        peers = local.peers.filter { it.person != before },
+                    ),
             )
         }
 
@@ -271,6 +292,14 @@ data class Space(
     /** The people with a phone in the space. */
     val connected: Set<String> get() = local.peers.mapTo(mutableSetOf()) { it.person }
 
+    /** Who is in the space now. Somebody taken out who joins again is back without anybody saying so. */
+    val present: Map<String, String> by lazy {
+        if (gone.isEmpty()) members else members.filterKeys { it !in gone || it in connected }
+    }
+
+    /** Whose names are taken: [present], and after them whoever an administrator could bring back. */
+    val nameable: Map<String, String> get() = if (admin) present + members.filterKeys { it in gone } else present
+
     /** Everyone whose name nothing in the space depends on. */
     fun isUnused(person: String): Boolean =
         person !in connected && person !in merges.values &&
@@ -278,7 +307,21 @@ data class Space(
             rules.values.none { it.payer == person || person in it.shares } &&
             household.entries.none { it.memberId == person }
 
-    fun save(entry: HouseEntry): Space = copy(household = household.put(entry))
+    fun save(entry: HouseEntry): Space =
+        stopsReplacedBy(entry).fold(this) { space, id -> space.without(id) }.let {
+            it.copy(household = it.household.put(entry))
+        }
+
+    /** What is agreed with somebody who came back stands, whatever was to end when they were taken out. */
+    private fun stopsReplacedBy(plan: HouseEntry): List<String> =
+        if (plan.kind != HouseKind.PLAN || plan.cents == 0L) {
+            emptyList()
+        } else {
+            resolved.household.entries
+                .filter { it.id.startsWith(STOPPED) && it.accountId == plan.accountId && it.date >= plan.date }
+                .filter { it.memberId == plan.memberId }
+                .map { it.id }
+        }
 
     fun categoryName(id: String): String = categories[id]?.name ?: id
 
@@ -296,6 +339,9 @@ data class Space(
     val resolved: Space by lazy { if (merges.isEmpty()) complete() else merged().complete() }
 
     private fun merged(): Space {
+        // An entry whose phone is let in again is somebody apart once more, or it would show nobody as its owner.
+        val merges = merges.filterKeys { it !in connected }
+
         fun who(id: String): String = generateSequence(id) { merges[it] }.take(merges.size + 1).last()
 
         fun Map<String, Long>.combined() =

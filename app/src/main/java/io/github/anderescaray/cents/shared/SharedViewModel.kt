@@ -103,17 +103,21 @@ class SharedViewModel
             if (filters.filter.value.groupId == id) filters.apply(filters.filter.value.copy(groupId = null))
         }
 
-        /** For what the owner waits for: one at a time, and [done] only once it worked. */
+        /**
+         * For what the owner waits for: one at a time, and [done] only once it worked. False when
+         * something else was still going on and this was not even started.
+         */
         fun perform(
             done: (String) -> Unit = {},
             action: suspend SharedStore.() -> String,
-        ) {
-            if (busy.value) return
+        ): Boolean {
+            if (busy.value) return false
             busy.value = true
             viewModelScope.launch {
                 attempt { done(store.action()) }
                 busy.value = false
             }
+            return true
         }
 
         fun change(

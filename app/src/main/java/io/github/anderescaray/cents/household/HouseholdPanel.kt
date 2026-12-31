@@ -260,7 +260,7 @@ private fun PotRows(summary: AccountSummary) {
 private fun MemberRows(scope: HouseContext) {
     val month = YearMonth.from(scope.today)
     CentsListSection(header = stringResource(R.string.hh_contributions) + " · " + monthLabel(month)) {
-        scope.space.members.forEach { (id, name) ->
+        scope.people.forEach { (id, name) ->
             val position = remember(scope.ledger, id, month) { scope.ledger.contribution(id, month) }
             val missed = remember(scope.ledger, id, month) { scope.ledger.arrears(id, month) }
             val paid = remember(scope.ledger, id, month) { scope.ledger.deposited(id, month) }

@@ -29,7 +29,7 @@ internal const val ADD_NAME_TAG = "sharedAddName"
 
 /** The owner first and the rest by name. Records come back in no order anybody would recognise. */
 internal fun Space.listed(self: String): List<Pair<String, String>> =
-    members.toList().sortedWith(
+    present.toList().sortedWith(
         compareByDescending<Pair<String, String>> { it.first == self }.thenBy(
             String.CASE_INSENSITIVE_ORDER,
         ) { it.second },
@@ -47,6 +47,18 @@ internal fun AddByName(
     val data by vm.book.collectAsStateWithLifecycle()
     val busy by vm.busy.collectAsStateWithLifecycle()
     var name by rememberSaveable { mutableStateOf("") }
+    // Somebody already known whose name has to be told apart first. Blank for somebody new.
+    var known by rememberSaveable { mutableStateOf("") }
+    var knownName by rememberSaveable { mutableStateOf("") }
+    var asking by rememberSaveable { mutableStateOf(false) }
+    var apart by rememberSaveable { mutableStateOf(false) }
+    val double = remember(space, name) { space.namesake(name) }
+    val clear = {
+        name = ""
+        known = ""
+        knownName = ""
+        apart = false
+    }
     Row(
         Modifier.screenMargin().fillMaxWidth(),
         verticalAlignment = Alignment.Bottom,
@@ -55,52 +67,94 @@ internal fun AddByName(
         LabelledField(
             stringResource(R.string.sh_createflow_add),
             name,
-            { name = it },
+            { if (it.isEmpty()) clear() else name = it },
             Modifier.weight(1f),
             Modifier.testTag(ADD_NAME_TAG),
         )
-        RoundIconButton(
-            R.drawable.ic_plus,
-            stringResource(R.string.sh_createflow_add_action),
-            {
-                val typed = name.trim()
-                // Read again here: a second tap finds the field already empty.
-                if (typed.isNotEmpty()) {
-                    vm.perform({ name = "" }) {
-                        update(space.id) { it.copy(members = it.members + (newId() to typed)) }
-                        space.id
-                    }
+        AddButton(name.isNotBlank() && !busy) {
+            val typed = name.trim()
+            // Read again here: a second tap finds the field already empty.
+            if (typed.isNotEmpty() && double != null) {
+                asking = true
+            } else if (typed.isNotEmpty()) {
+                // Another name typed over theirs is somebody else, and not them under it.
+                val still = known.takeIf { typed.words().any { it in knownName.words() } }
+                vm.perform({ clear() }) {
+                    update(space.id) { it.readmit(still ?: newId(), typed) }
+                    space.id
                 }
-            },
-            Modifier.padding(bottom = 3.dp),
-            filled = name.isNotBlank() && !busy,
-            background = CentsTheme.colors.fill,
-            enabled = name.isNotBlank() && !busy,
-        )
+            }
+        }
     }
-    data?.let { KnownPeople(space, it, vm) }
+    if (apart && double != null) FieldProblem(stringResource(R.string.sh_same_tell_apart))
+    if (asking) {
+        val forget = { if (known.isNotEmpty()) clear() }
+        AlreadyHere(name.trim(), { bringBack(space, vm, double, clear) }, { apart = true }, forget) { asking = false }
+    }
+    data?.let { book ->
+        KnownPeople(space, book) { id, called ->
+            if (space.namesake(called, except = id) == null) {
+                vm.change(space) { it.readmit(id, called) }
+            } else {
+                name = called
+                known = id
+                knownName = called
+                asking = true
+            }
+        }
+    }
 }
+
+/** Whoever is here already is nobody to add. Whoever was taken out comes back as who they were. */
+private fun bringBack(
+    space: Space,
+    vm: SharedViewModel,
+    person: String?,
+    done: () -> Unit,
+) {
+    if (person != null && person !in space.present) {
+        vm.change(space) { it.readmit(person, it.members.getValue(person)) }
+    }
+    done()
+}
+
+@Composable
+private fun AddButton(
+    enabled: Boolean,
+    add: () -> Unit,
+) = RoundIconButton(
+    R.drawable.ic_plus,
+    stringResource(R.string.sh_createflow_add_action),
+    add,
+    Modifier.padding(bottom = 3.dp),
+    filled = enabled,
+    background = CentsTheme.colors.fill,
+    enabled = enabled,
+)
 
 @Composable
 private fun KnownPeople(
     space: Space,
     book: SharedBook,
-    vm: SharedViewModel,
+    add: (String, String) -> Unit,
 ) {
     // One chip a person, however many entries the owner has for them, and none for who is here.
     val known =
         remember(space, book) {
-            val here = space.members.keys + space.merges.keys
+            // Only an administrator can bring back somebody who was taken out.
+            val here = (if (space.admin) space.present else space.members).keys + space.merges.keys
             book.contacts().filter { contact -> contact.memberIds.none { it in here } }
         }
     if (known.isEmpty()) return
     SheetSection(stringResource(R.string.sh_createflow_known)) {
         Box(Modifier.screenMargin()) {
             Choices {
-                known.forEach { (id, name) ->
+                known.forEach { (id, name, entries) ->
+                    // Under the entry they had here, when the owner has them under several.
+                    val back = entries.find { it in space.gone && it in space.members }
                     CentsChip(
                         name,
-                        { vm.change(space) { it.copy(members = it.members + (id to name)) } },
+                        { add(back ?: id, name) },
                         colorArgb = colorOf(id),
                     )
                 }

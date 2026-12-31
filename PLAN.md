@@ -23,7 +23,7 @@ Then read these, in this order, before writing any code:
 3. **§2 to §4 below**, then the backlog,
    [`docs/next-improvements.md`](docs/next-improvements.md), when choosing what to build.
 
-## 2. Where things stand (2026-12-30)
+## 2. Where things stand (2026-12-31)
 
 - **`main`** is at Room v17. PRD phases 1 to 5 are built, and phase 6 as far as it is wanted. What
   the app does is in [`README.md`](README.md#what-it-does).
@@ -31,11 +31,11 @@ Then read these, in this order, before writing any code:
   them on the phone. Trips and the split editor were then made simpler, also tried by the owner. The
   map of the code is in [`docs/shared-finances.md`](docs/shared-finances.md#where-it-is-built).
 - **Inviting has been tried on real phones**, by link and by QR. The same person came in twice, which
-  led to removing people and to the question about repeated names. Both wait on
-  `claude/quirky-edison-lf76x5`, not merged and not yet tried on a phone.
+  led to removing people and to the question about repeated names (#190), which the owner tried on
+  the phone.
 - **The rest of sharing between two phones has not been tried**, nor a joint account captured from
   the bank on a real phone.
-- **The owner's phone has `main`**, installed on 2026-12-27 with its data intact, without that branch.
+- **The owner's phone has #190**, installed on 2026-12-31 with its data intact.
 
 ## 3. Next, in order
 
@@ -48,8 +48,8 @@ Then read these, in this order, before writing any code:
 
 ## 4. Waiting on the owner
 
-- **Review and merge the branch that removes people**, then install that build on every phone of the
-  space: the question about a repeated name is asked on the phone that joined last.
+- **Install #190 on every other phone of the space:** the question about a repeated name is asked on
+  the phone that joined last.
 - **Two phones for S1 to S8**, and then closing #173 to #178.
 - **Checks on the phone from before:** H5, H7, H8, C1, R3, G1, G2 and X2 for items 15 to 19, A4 and
   M2 for items 13 and 14 (`docs/device-check.md`), and the steps in #163, #164 and #167.

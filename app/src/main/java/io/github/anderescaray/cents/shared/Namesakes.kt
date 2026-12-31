@@ -11,11 +11,11 @@ import io.github.anderescaray.cents.domain.model.searchKey
 import io.github.anderescaray.cents.ui.components.CentsActionSheet
 import io.github.anderescaray.cents.ui.components.CentsSheetAction
 
-/** Who is in the space under [name] already, case and accents aside. */
+/** Who is or was in the space under [name] already, case and accents aside. */
 internal fun Space.namesake(
     name: String,
     except: String? = null,
-): String? = present.namesake(name, except)
+): String? = nameable.namesake(name, except)
 
 internal fun Map<String, String>.namesake(
     name: String,
@@ -24,13 +24,15 @@ internal fun Map<String, String>.namesake(
 
 /**
  * Somebody who was here under the owner's name before the owner was, and whom they have not said
- * they are. Of two phones only the last to arrive is asked: the other was nobody's double.
+ * they are. Of two phones only the last to arrive is asked: the other was nobody's double. Somebody
+ * taken out counts only for whoever has just arrived, and has nothing to their own name yet.
  */
 internal fun Space.doubleOf(self: String): String? {
     val name = present[self].takeIf { linked && !local.lost } ?: return null
     val arrived = local.peers.map { it.person }
-    return present.keys.find { id ->
-        id != self && claims[self] != id && present.getValue(id).searchKey() == name.searchKey() &&
+    val here = if (hasNothing(self)) present + members.filterKeys { it in gone } else present
+    return here.keys.find { id ->
+        id != self && claims[self] != id && here.getValue(id).searchKey() == name.searchKey() &&
             (id !in connected || arrived.indexOf(id) < arrived.indexOf(self))
     }
 }
@@ -39,7 +41,7 @@ internal fun Space.doubleOf(self: String): String? {
 internal fun Space.claimFor(self: String): Pair<String, String>? =
     claims.entries
         .takeIf { linked && admin && !local.lost }
-        ?.find { (who, entry) -> who in present && entry in present && entry != self }
+        ?.find { (who, entry) -> who in present && entry in members && entry != self }
         ?.toPair()
 
 /** What two people under one name need settled, asked to whoever can answer it. */
@@ -48,6 +50,8 @@ internal fun NamesakeQuestions(
     space: Space,
     book: SharedBook,
     vm: SharedViewModel,
+    /** False while something else is open. What was put off stays put off. */
+    shown: Boolean = true,
 ) {
     val self = book.selfId
     // Put off until the space is opened again, and never forgotten.
@@ -55,6 +59,7 @@ internal fun NamesakeQuestions(
     var renaming by rememberSaveable { mutableStateOf(false) }
     val double = space.doubleOf(self)
     val claim = space.claimFor(self)
+    if (!shown) return
     when {
         renaming -> {
             RenameForm(space, self, vm, stringResource(R.string.sh_same_tell_apart)) { renaming = false }
@@ -90,7 +95,7 @@ private fun AskSelf(
         })
     val other = CentsSheetAction(stringResource(R.string.sh_same_not_me), rename)
     CentsActionSheet(
-        title = stringResource(R.string.sh_same_title, space.present.getValue(double)),
+        title = stringResource(R.string.sh_same_title, space.members.getValue(double)),
         message = stringResource(if (mayBe) R.string.sh_same_me_ask else R.string.sh_same_tell_apart),
         actions = if (mayBe) listOf(same, other) else listOf(other),
         cancelLabel = stringResource(R.string.sh_same_later),
@@ -108,7 +113,7 @@ private fun AskAdministrator(
     val (who, entry) = claim
     CentsActionSheet(
         title = stringResource(R.string.sh_same_claim_title, space.present.getValue(who)),
-        message = stringResource(R.string.sh_same_claim_note, space.present.getValue(entry)),
+        message = stringResource(R.string.sh_same_claim_note, space.members.getValue(entry)),
         actions =
             listOf(
                 CentsSheetAction(stringResource(R.string.sh_same_yes), {
@@ -132,6 +137,7 @@ internal fun AlreadyHere(
     name: String,
     same: () -> Unit,
     other: () -> Unit,
+    cancel: (() -> Unit)? = null,
     close: () -> Unit,
 ) = CentsActionSheet(
     title = stringResource(R.string.sh_same_title, name),
@@ -148,5 +154,8 @@ internal fun AlreadyHere(
             }),
         ),
     cancelLabel = stringResource(R.string.action_cancel),
-    onDismiss = close,
+    onDismiss = {
+        close()
+        cancel?.invoke()
+    },
 )

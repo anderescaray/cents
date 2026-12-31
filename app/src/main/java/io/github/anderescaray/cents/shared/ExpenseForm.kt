@@ -404,7 +404,17 @@ private class Editor(
                 onAdded(id)
                 close()
             }
-            AddPerson(null, space.present - self, tick) { name ->
+            val same: (String) -> Unit = { id ->
+                if (id in space.present) {
+                    tick(id)
+                } else {
+                    vm.perform(tick) {
+                        update(space.id) { it.readmit(id, it.members.getValue(id)) }
+                        id
+                    }
+                }
+            }
+            AddPerson(null, space.nameable - self, same) { name ->
                 vm.perform(tick) { if (space.direct) addDirectPerson(name, you) else addMember(space.id, name) }
             }
         }

@@ -94,7 +94,7 @@ internal fun SpaceScreen(
             }
         }
     }
-    if (!settings && !adding) NamesakeQuestions(space, book, vm)
+    NamesakeQuestions(space, book, vm, shown = !settings && !adding)
     if (settings) SpaceSettings(space, book, vm, { settings = false }, back)
     if (filtering) FilterSheet(space, place.filter, { place.filter = it }) { filtering = false }
     if (adding) NewExpense(space, book, vm, { place.turn(space, SpacePage.ACCOUNT) }) { adding = false }

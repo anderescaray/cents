@@ -25,8 +25,11 @@ private const val CATEGORY = "category/"
 private const val RULE = "rule/"
 private const val CLAIM = "claim/"
 private const val MERGE = "merge/"
-private const val GONE = "gone/"
+internal const val GONE = "gone/"
 internal const val DELETED = "null"
+
+/** Goes up with every new kind of record. Phones that did not know it skipped the ones they were sent. */
+internal const val RECORD_KINDS = 1
 
 /** Marks a charge written by a rule, whose id every phone works out the same. */
 internal const val GENERATED = "rule:"

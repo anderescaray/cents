@@ -31,8 +31,8 @@ Then read these, in this order, before writing any code:
   them on the phone. Trips and the split editor were then made simpler, also tried by the owner. The
   map of the code is in [`docs/shared-finances.md`](docs/shared-finances.md#where-it-is-built).
 - **Inviting has been tried on real phones**, by link and by QR. The same person came in twice, which
-  led to removing people and to the question about repeated names (#190), which the owner tried on
-  the phone.
+  led to removing people and to the question about repeated names (#190). The owner tried the
+  first version; the fixes its review asked for came after.
 - **The rest of sharing between two phones has not been tried**, nor a joint account captured from
   the bank on a real phone.
 - **The owner's phone has #190**, installed on 2026-12-31 with its data intact.

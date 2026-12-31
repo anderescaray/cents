@@ -34,6 +34,10 @@ internal fun Space.queue(
     }
 }
 
+/** From the beginning once, after an update that knows records the version before it left out. */
+internal fun Space.readAgain(): Space =
+    if (local.kinds >= RECORD_KINDS) this else local { copy(cursor = 0L, kinds = RECORD_KINDS) }
+
 /**
  * Names the next batch if none is waiting. It is stored before it is sent and sent again
  * unchanged until the service has answered, so a lost answer cannot make a change count twice or
@@ -91,8 +95,18 @@ internal fun Space.receive(answer: Exchange): Space {
             outbox = if (answer.accepted) null else local.outbox,
             removed = local.removed + gone,
         )
-    if (arrived.isEmpty()) return copy(local = next)
-    return decodeSpace(id, records() + arrived, next)
+    val read = if (arrived.isEmpty()) copy(local = next) else decodeSpace(id, records() + arrived, next)
+    return read.welcomeBack()
+}
+
+/**
+ * Whoever was taken out and has a phone here again is in for good, not only while it is connected.
+ * An administrator's phone writes it down, since nobody else may.
+ */
+private fun Space.welcomeBack(): Space {
+    val back = gone intersect connected
+    if (!local.admin || back.isEmpty()) return this
+    return copy(gone = gone - back).local { copy(dirty = dirty + back.map { GONE + it }) }
 }
 
 /** The id of a charge a rule wrote, or null for anything else. */

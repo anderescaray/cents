@@ -4,6 +4,7 @@ import io.github.anderescaray.cents.domain.model.Frequency
 import io.github.anderescaray.cents.household.HouseEntry
 import io.github.anderescaray.cents.household.HouseKind
 import io.github.anderescaray.cents.household.contribution
+import io.github.anderescaray.cents.sharedsync.Exchange
 import io.github.anderescaray.cents.sharedsync.Peer
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -68,12 +69,94 @@ class RemovalTest {
 
         assertEquals(null, house.rules.getValue("rent").next(today))
         assertEquals(gym, house.rules["gym"])
+        // August's and September's had both fallen due by then.
+        assertEquals(1_000L, house.owedBy2027())
+    }
+
+    private fun Space.owedBy2027() = household.ledger.contribution("bea", YearMonth.of(2027, 3)).due
+
+    private fun plan(
+        cents: Long,
+        date: String,
+    ) = HouseEntry(HouseKind.PLAN, "joint", cents, date, memberId = "bea")
+
+    private fun home(vararg plans: HouseEntry) =
+        plans.fold(
+            trip.save(HouseEntry(HouseKind.OPEN, "joint", 0, "2026-08-01", "Joint")),
+        ) { all, plan -> all.save(plan) }
+
+    @Test
+    fun `this month's contribution goes only if its day has not come`() {
+        assertEquals(500L, home(plan(500, "2026-08-25")).expel("bea", today, "me").owedBy2027())
+        assertEquals(1_000L, home(plan(500, "2026-08-20")).expel("bea", today, "me").owedBy2027())
+        // The 31st falls on the last day of a shorter month.
+        val end = LocalDate.parse("2026-09-30")
+        assertEquals(1_000L, home(plan(500, "2026-08-31")).expel("bea", end, "me").owedBy2027())
+    }
+
+    @Test
+    fun `a change agreed for later never happens, and does not keep the old one going`() {
+        listOf(600L, 0L).forEach { next ->
+            listOf("2026-10-05", "2026-11-05").forEach { from ->
+                val left = home(plan(500, "2026-08-05"), plan(next, from)).expel("bea", today, "me")
+                assertEquals("$next from $from", 1_000L, left.owedBy2027())
+            }
+        }
+        assertEquals(0L, home(plan(500, "2026-11-05")).expel("bea", today, "me").owedBy2027())
+    }
+
+    @Test
+    fun `whoever joins again is in for good, and only an administrator writes it down`() {
+        val left = trip.save(dinner()).expel("bea", today, "me")
+        val answer =
+            Exchange(
+                accepted = true,
+                cursor = 9,
+                more = false,
+                records = emptyList(),
+                peers = trip.local.peers,
+                self = "phone-0",
+                admin = true,
+            )
+        val back = left.receive(answer)
+
+        assertTrue(back.gone.isEmpty())
         assertEquals(
-            500L,
-            house.household.ledger
-                .contribution("bea", YearMonth.of(2027, 3))
-                .due,
+            DELETED,
+            back
+                .nextBatch()
+                .local.outbox
+                ?.changes
+                ?.get(GONE + "bea")
+                ?.value,
         )
+        assertTrue("bea" in back.forgettingPhones("bea").present)
+        assertEquals(setOf("bea"), left.receive(answer.copy(admin = false)).gone)
+    }
+
+    @Test
+    fun `an update reads the space once from the beginning`() {
+        val old = trip.local { copy(cursor = 40) }
+
+        assertEquals(0L, old.readAgain().local.cursor)
+        assertEquals(
+            40L,
+            old
+                .readAgain()
+                .local { copy(cursor = 40) }
+                .readAgain()
+                .local.cursor,
+        )
+    }
+
+    @Test
+    fun `somebody off the list is on it again once something is written with them`() {
+        val paid = SharedExpense("paid", "", 1_000, "bea", mapOf("me" to 1_000L), settlement = true)
+        val book = SharedBook("me", mapOf("trip" to trip.save(dinner()).save(paid)))
+        val left = book.forget(book.contacts().single { it.id == "bea" })
+
+        assertFalse("bea" in left.contacts().map { it.id })
+        assertTrue("bea" in left.withDirectPeople(mapOf("bea" to "Bea"), "Me").contacts().map { it.id })
     }
 
     @Test

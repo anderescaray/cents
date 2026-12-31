@@ -318,7 +318,10 @@ class SharedStore
             if (person in phones) {
                 // First what they wrote last, which decides whether anything keeps their name.
                 exchange(id)
-                load()
+                val latest = load()
+                // Nobody loses their phone to a change that could not be made afterwards.
+                change(latest.spaces.getValue(id), latest.selfId)
+                latest
                     .spaces
                     .getValue(id)
                     .local.peers
@@ -383,7 +386,13 @@ class SharedStore
             val book =
                 edit(queue = false) { book ->
                     val space = book.spaces[id]
-                    if (space == null || !space.linked || space.local.lost) book else book.replace(space.nextBatch())
+                    if (space == null || !space.linked ||
+                        space.local.lost
+                    ) {
+                        book
+                    } else {
+                        book.replace(space.readAgain().nextBatch())
+                    }
                 }
             val space = book.spaces[id]?.takeIf { it.linked && !it.local.lost }
             return when {

@@ -42,6 +42,30 @@ class NamesakesTest {
     }
 
     @Test
+    fun `whoever comes back as somebody new is asked about who was taken out`() {
+        val dinner = SharedExpense("dinner", "Dinner", 1_000, "ana", mapOf("bea" to 1_000L))
+        val out = trip.save(dinner).copy(gone = setOf("bea")).forgettingPhones("bea")
+
+        assertEquals("bea", out.doubleOf("again"))
+        assertEquals("again" to "bea", out.claim("again", "bea").local { copy(admin = true) }.claimFor("ana"))
+        // Not somebody who has been here all along.
+        assertNull(out.save(dinner.copy(id = "lunch", shares = mapOf("again" to 1_000L))).doubleOf("again"))
+        // Only an administrator could bring them back, so only an administrator is asked when adding.
+        assertNull(out.namesake("Bea", except = "again"))
+        assertEquals("bea", out.local { copy(admin = true) }.namesake("Bea", except = "again"))
+    }
+
+    @Test
+    fun `an entry merged once and let in again can be the one that stays`() {
+        val dinner = SharedExpense("dinner", "Dinner", 1_000, "ana", mapOf("again" to 1_000L))
+        val merged = trip.save(dinner).copy(merges = mapOf("bea" to "again")).local { copy(admin = true) }
+        val one = merged.forgettingPhones("again").confirm("again", "bea")
+
+        assertEquals(mapOf("again" to "bea"), one.merges)
+        assertEquals(-1_000L, one.resolved.balances()["bea"])
+    }
+
+    @Test
     fun `an entry whose phone is let in again is apart once more`() {
         val dinner = SharedExpense("dinner", "Dinner", 1_000, "ana", mapOf("bea" to 1_000L))
         val one = trip.save(dinner).copy(merges = mapOf("bea" to "again"))

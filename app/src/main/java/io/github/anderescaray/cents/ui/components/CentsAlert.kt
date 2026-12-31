@@ -46,6 +46,7 @@ fun CentsAlert(
     onDismiss: () -> Unit,
     dismissLabel: String? = null,
     destructive: Boolean = false,
+    confirmEnabled: Boolean = true,
 ) {
     Dialog(onDismissRequest = onDismiss) {
         Column(
@@ -69,6 +70,7 @@ fun CentsAlert(
                 dismissLabel = dismissLabel,
                 onDismiss = onDismiss,
                 destructive = destructive,
+                confirmEnabled = confirmEnabled,
             )
         }
     }
@@ -106,6 +108,7 @@ private fun AlertActions(
     dismissLabel: String?,
     onDismiss: () -> Unit,
     destructive: Boolean,
+    confirmEnabled: Boolean,
 ) {
     Row(modifier = Modifier.height(IntrinsicSize.Min)) {
         if (dismissLabel != null) {
@@ -128,6 +131,7 @@ private fun AlertActions(
             onClick = onConfirm,
             emphasised = true,
             destructive = destructive,
+            enabled = confirmEnabled,
             modifier = Modifier.weight(1f),
         )
     }
@@ -140,11 +144,12 @@ private fun AlertAction(
     emphasised: Boolean,
     modifier: Modifier = Modifier,
     destructive: Boolean = false,
+    enabled: Boolean = true,
 ) {
     Box(
         modifier =
             modifier
-                .clickable(role = Role.Button, onClick = onClick)
+                .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
                 .heightIn(min = CentsDimens.minRowHeight)
                 .padding(horizontal = CentsDimens.spacingS),
         contentAlignment = Alignment.Center,
@@ -153,7 +158,12 @@ private fun AlertAction(
             text = label,
             style = CentsTheme.typography.body,
             fontWeight = if (emphasised) FontWeight.SemiBold else FontWeight.Normal,
-            color = if (destructive) CentsTheme.colors.destructiveText else CentsTheme.colors.accentText,
+            color =
+                when {
+                    !enabled -> CentsTheme.colors.secondaryLabel
+                    destructive -> CentsTheme.colors.destructiveText
+                    else -> CentsTheme.colors.accentText
+                },
             textAlign = TextAlign.Center,
         )
     }

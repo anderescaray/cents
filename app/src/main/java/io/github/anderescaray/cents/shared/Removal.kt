@@ -3,6 +3,7 @@ package io.github.anderescaray.cents.shared
 import io.github.anderescaray.cents.household.HouseEntry
 import io.github.anderescaray.cents.household.HouseKind
 import java.time.LocalDate
+import java.time.YearMonth
 
 /** Whether taking [person] out of the space leaves their name on what already happened. */
 internal fun Space.keepsHistoryOf(person: String): Boolean = !forgettingPhones(person).isUnused(person)
@@ -27,16 +28,41 @@ internal fun Space.expel(
             val live = rule.end == null || LocalDate.parse(rule.end) > today
             if (id in involved && live) rule.copy(end = today.toString()) else rule
         }
-    val plans =
-        resolved.household.ledger
-            .filter { it.kind == HouseKind.PLAN && it.memberId == person }
-            .associateBy { it.accountId }
-            .values
-            .filter { it.cents > 0 }
-    return plans.fold(left.copy(gone = gone + person, rules = stopped)) { space, plan ->
-        val date = maxOf(today, LocalDate.parse(plan.date)).toString()
-        space.save(HouseEntry(HouseKind.PLAN, plan.accountId, 0, date, memberId = person, by = by))
-    }
+    return resolved.household.ledger
+        .filter { it.kind == HouseKind.PLAN && it.memberId == person }
+        .groupBy { it.accountId }
+        .values
+        .fold(left.copy(gone = gone + person, rules = stopped)) { space, rates ->
+            space.stopContribution(person, rates, today, by)
+        }
+}
+
+/**
+ * Ends what [person] puts into one account every month, whose [rates] come oldest first. This month
+ * still counts once its day has come, and a change agreed for later never happens.
+ */
+private fun Space.stopContribution(
+    person: String,
+    rates: List<HouseEntry>,
+    today: LocalDate,
+    by: String,
+): Space {
+    val month = YearMonth.from(today)
+    val current = rates.lastOrNull { it.month <= month }
+    val due =
+        current != null &&
+            minOf(LocalDate.parse(current.date).dayOfMonth, month.lengthOfMonth()) <= today.dayOfMonth
+    val end = if (due) month.plusMonths(1).atDay(1) else today
+    val (before, later) = rates.partition { it.month < YearMonth.from(end) }
+    val cancelled =
+        household.entries
+            .filter { entry -> entry.cents > 0 && later.any { it.id == entry.id } }
+            .fold(this) { space, entry -> space.save(entry.copy(cents = 0)) }
+    val last = before.lastOrNull()
+    if (last == null || last.cents == 0L || later.any { it.month == YearMonth.from(end) }) return cancelled
+    return cancelled.save(
+        HouseEntry(HouseKind.PLAN, last.accountId, 0, end.toString(), memberId = person, by = by),
+    )
 }
 
 /** Before the service says so, as if their phones were already out. */

@@ -122,7 +122,12 @@ data class SharedBook(
                 members = mergedMembers,
                 local = LocalState(direct = true, owner = selfId),
             )
-        return copy(spaces = spaces + (DIRECT_LEDGER_ID to directSpace))
+        // Whoever something is written with is on the list again.
+        val used = people.keys.mapTo(mutableSetOf(), ::contact)
+        return copy(
+            spaces = spaces + (DIRECT_LEDGER_ID to directSpace),
+            settings = settings.copy(hidden = settings.hidden.filterTo(mutableSetOf()) { contact(it) !in used }),
+        )
     }
 
     /** The spaces in the owner's order: the ones never moved come after, in the order they were made. */
@@ -180,6 +185,8 @@ data class LocalState(
     val user: String = "",
     val peers: List<Peer> = emptyList(),
     val cursor: Long = 0L,
+    /** The [RECORD_KINDS] this phone knew when it last read the space from the beginning. */
+    val kinds: Int = 0,
     /** Records changed here and not yet named in a batch. */
     val dirty: Set<String> = emptySet(),
     val outbox: Batch? = null,
@@ -288,10 +295,15 @@ data class Space(
         if (gone.isEmpty()) members else members.filterKeys { it !in gone || it in connected }
     }
 
+    /** Whose names are taken: [present], and after them whoever an administrator could bring back. */
+    val nameable: Map<String, String> get() = if (admin) present + members.filterKeys { it in gone } else present
+
     /** Everyone whose name nothing in the space depends on. */
-    fun isUnused(person: String): Boolean =
-        person !in connected && person !in merges.values &&
-            expenses.values.none { it.payer == person || person in it.shares } &&
+    fun isUnused(person: String): Boolean = person !in connected && person !in merges.values && hasNothing(person)
+
+    /** No expense, recurring charge or joint movement names [person]. */
+    fun hasNothing(person: String): Boolean =
+        expenses.values.none { it.payer == person || person in it.shares } &&
             rules.values.none { it.payer == person || person in it.shares } &&
             household.entries.none { it.memberId == person }
 

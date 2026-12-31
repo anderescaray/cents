@@ -132,6 +132,7 @@ private fun ConfirmRemoval(
     vm: SharedViewModel,
     close: () -> Unit,
 ) {
+    val busy by vm.busy.collectAsStateWithLifecycle()
     val note =
         listOfNotNull(
             stringResource(R.string.sh_remove_access).takeIf { person in space.connected },
@@ -142,12 +143,14 @@ private fun ConfirmRemoval(
         message = note,
         confirmLabel = stringResource(R.string.sh_remove_person),
         onConfirm = {
-            vm.perform {
-                expel(space.id, person)
-                space.id
-            }
-            close()
+            val started =
+                vm.perform {
+                    expel(space.id, person)
+                    space.id
+                }
+            if (started) close()
         },
+        confirmEnabled = !busy,
         onDismiss = close,
         dismissLabel = stringResource(R.string.action_cancel),
         destructive = true,
@@ -223,11 +226,12 @@ private class Chosen(
     private fun onPhones(action: suspend SharedStore.(String) -> Unit): () -> Unit =
         {
             val phones = space.local.peers.filter { it.person == person }
-            vm.perform {
-                phones.forEach { action(it.user) }
-                space.id
-            }
-            close()
+            val started =
+                vm.perform {
+                    phones.forEach { action(it.user) }
+                    space.id
+                }
+            if (started) close()
         }
 
     /** An entry somebody typed in for the owner before they had the app. */
@@ -245,11 +249,12 @@ private class Chosen(
                 CentsSheetAction(
                     stringResource(R.string.sh_confirm_claim, space.members[who].orEmpty()),
                     {
-                        vm.perform {
-                            same(space.id, person, who)
-                            space.id
-                        }
-                        close()
+                        val started =
+                            vm.perform {
+                                same(space.id, person, who)
+                                space.id
+                            }
+                        if (started) close()
                     },
                 )
             }
@@ -291,6 +296,7 @@ internal fun Space.confirm(
     entry: String,
     who: String,
 ): Space {
-    require(admin && entry !in connected && entry != who && merges[who] == null)
-    return copy(merges = merges + (entry to who), claims = claims.filter { it.key != who && it.value != entry })
+    // Somebody with a phone is themselves, whatever they were once merged into.
+    require(admin && entry !in connected && entry != who && (who in connected || merges[who] == null))
+    return copy(merges = merges - who + (entry to who), claims = claims.filter { it.key != who && it.value != entry })
 }
